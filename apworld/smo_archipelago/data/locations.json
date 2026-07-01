@@ -187,7 +187,7 @@
             "Cascade Peace"
         ],
         "region": "Cascade Kingdom",
-        "requires": "{ScaleAWall()}"
+        "requires": ""
     },
     {
         "name": "Cascade: Good Morning, Captain Toad!",
@@ -220,7 +220,6 @@
         "category": [
             "Cascade Kingdom",
             "Cascade Peace"
-            
         ],
         "region": "Cascade Kingdom",
         "requires": []
@@ -418,7 +417,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Ground Pound)}"
+        "requires": ""
     },
     {
         "name": "Sand: Top of a Dune",
@@ -426,7 +425,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Ground Pound)}"
+        "requires": ""
     },
     {
         "name": "Sand: Lost in the Luggage",
@@ -434,7 +433,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Ground Pound)}"
+        "requires": ""
     },
     {
         "name": "Sand: Bullet Bill Breakthrough",
@@ -476,7 +475,7 @@
             "Sand Peace"
         ],
         "region": "Sand Kingdom",
-        "requires": "{SandPeace()} and {OptOne(Ground Pound)}"
+        "requires": "{SandPeace()}"
     },
     {
         "name": "Sand: The Treasure of Jaxi Ruins",
@@ -492,7 +491,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Sand: Desert Gardening: Ruins Seed",
@@ -500,7 +499,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Sand: Desert Gardening: Seed on the Cliff",
@@ -508,7 +507,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Sand: Sand Kingdom Timer Challenge 1",
@@ -544,7 +543,7 @@
             "Sand Peace"
         ],
         "region": "Sand Kingdom",
-        "requires": "{SandPeace()} and {OptOne(Ground Pound)}"
+        "requires": "{SandPeace()}"
     },
     {
         "name": "Sand: Taking Notes: Jump on the Palm",
@@ -586,7 +585,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Jaxi)}"
+        "requires": ""
     },
     {
         "name": "Sand: You're Quite a Catch, Captain Toad!",
@@ -604,7 +603,7 @@
             "Sand Peace"
         ],
         "region": "Sand Kingdom",
-        "requires": "{SandPeace()} and {OptOne(Jaxi)}"
+        "requires": "{SandPeace()}"
     },
     {
         "name": "Sand: Welcome Back, Jaxi!",
@@ -613,7 +612,7 @@
             "Sand Peace"
         ],
         "region": "Sand Kingdom",
-        "requires": "{SandPeace()} and {OptOne(Jaxi)}"
+        "requires": "{SandPeace()}"
     },
     {
         "name": "Sand: Wandering Cactus",
@@ -704,7 +703,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Sand: Sphynx's Treasure Vault",
@@ -721,7 +720,7 @@
             "Sand Kingdom"
         ],
         "region": "Sand Kingdom",
-        "requires": "{OptOne(Ground Pound)}"
+        "requires": ""
     },
     {
         "name": "Sand: Dancing with New Friends",
@@ -862,7 +861,7 @@
             "Ground Pound"
         ],
         "region": "Lake Kingdom",
-        "requires": "{OptOne(Ground Pound)}"
+        "requires": ""
     },
     {
         "name": "Lake: From the Broken Pillar",
@@ -870,7 +869,7 @@
             "Lake Kingdom"
         ],
         "region": "Lake Kingdom",
-        "requires": "{CheepCheepOrGroundPound()} and {LakeDifficult()}"
+        "requires": "{LakeDifficult()}"
     },
     {
         "name": "Lake: Treasure in the Spiky Waterway",
@@ -878,7 +877,7 @@
             "Lake Kingdom"
         ],
         "region": "Lake Kingdom",
-        "requires": "{SwimOrCheepCheep()} and {LakeDifficult()}"
+        "requires": "{LakeDifficult()}"
     },
     {
         "name": "Lake: Lake Gardening: Spiky Passage Seed",
@@ -896,7 +895,7 @@
             "Lake Peace"
         ],
         "region": "Lake Kingdom",
-        "requires": "{LakeDifficult()} and {OptOne(Ground Pound)}"
+        "requires": "{LakeDifficult()}"
     },
     {
         "name": "Lake: Lake Kingdom Timer Challenge 2",
@@ -905,7 +904,7 @@
             "Lake Peace"
         ],
         "region": "Lake Kingdom",
-        "requires": "{LakeDifficult()} and {ScaleAWallNoTripleJump()}"
+        "requires": "{LakeDifficult()}"
     },
     {
         "name": "Lake: Moon Shards in the Lake",
@@ -913,7 +912,7 @@
             "Lake Kingdom"
         ],
         "region": "Lake Kingdom",
-        "requires": "{SwimOrCheepCheep()} and {LakeDifficult()}"
+        "requires": "{LakeDifficult()}"
     },
     {
         "name": "Lake: Taking Notes: Dive and Swim",
@@ -921,7 +920,7 @@
             "Lake Kingdom"
         ],
         "region": "Lake Kingdom",
-        "requires": "{OptOne(Swim)}"
+        "requires": ""
     },
     {
         "name": "Lake: Taking Notes: In the Cliffside",
@@ -963,7 +962,7 @@
             "Lake Kingdom"
         ],
         "region": "Lake Kingdom",
-        "requires": "{CheepCheepOrGroundPound()} and ({LakeDifficult()} OR {DifficultMode()})"
+        "requires": "{LakeDifficult()} or {DifficultMode()}"
     },
     {
         "name": "Lake: Shopping in Lake Lamode",
@@ -1042,7 +1041,7 @@
             "Hint Art"
         ],
         "region": "Lake Kingdom",
-        "requires": "{LakeDifficult()} and {OptOne(Ground Pound)}"
+        "requires": "{LakeDifficult()}"
     },
     {
         "name": "Wooded: Road to Sky Garden",
@@ -1118,7 +1117,7 @@
             "Wooded Kingdom"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{WoodedDifficult()} and {OptOne(GroundPound)}"
+        "requires": "{WoodedDifficult()}"
     },
     {
         "name": "Wooded: Atop the Tall Tree",
@@ -1274,7 +1273,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Wooded: Glowing in the Deep Woods",
@@ -1283,7 +1282,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Wooded: Past the Peculiar Pipes",
@@ -1292,7 +1291,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Wooded: By the Babbling Brook in Deep Woods",
@@ -1301,7 +1300,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptAll(|T-Rex| or |Coin Coffer|)} and {OptOne(Hold/Throw)}"
+        "requires": "{OptAll(|T-Rex| or |Coin Coffer|)}"
     },
     {
         "name": "Wooded: The Hard Rock in Deep Woods",
@@ -1310,7 +1309,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptAll(|T-Rex| or |Coin Coffer|)} and {OptOne(Hold/Throw)}"
+        "requires": "{OptAll(|T-Rex| or |Coin Coffer|)}"
     },
     {
         "name": "Wooded: A Treasure Made from Coins",
@@ -1319,7 +1318,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)} and {OptOne(Coin Coffer)}"
+        "requires": "{OptOne(Coin Coffer)}"
     },
     {
         "name": "Wooded: Beneath the Roots of the Moving Tree",
@@ -1328,7 +1327,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)} and {OptOne(Tree)}"
+        "requires": "{OptOne(Tree)}"
     },
     {
         "name": "Wooded: Deep Woods Treasure Trap",
@@ -1337,7 +1336,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Wooded: Exploring for Treasure",
@@ -1346,7 +1345,7 @@
             "Deep Woods"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Wooded: Wooded Kingdom Timer Challenge 1",
@@ -1409,7 +1408,7 @@
             "Long Course"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{WoodedDifficult()} and ({OptOne(Wall Jump)})"
+        "requires": "{WoodedDifficult()}"
     },
     {
         "name": "Wooded: Flower Road Reach",
@@ -1473,7 +1472,7 @@
             "Hint Art"
         ],
         "region": "Wooded Kingdom",
-        "requires": "{OptOne(Ground Pound)}"
+        "requires": ""
     },
     {
         "name": "Cloud: Picture Match: Basically a Goomba",
@@ -1547,7 +1546,7 @@
             "Wall Jump"
         ],
         "region": "Lost Kingdom",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Lost: On the Mountain Road",
@@ -1580,7 +1579,7 @@
             "Wall Jump"
         ],
         "region": "Lost Kingdom",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Lost: Caught Hopping in the Jungle!",
@@ -1597,7 +1596,7 @@
             "Wall Jump"
         ],
         "region": "Lost Kingdom",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Lost: Moon Shards in the Jungle",
@@ -1633,7 +1632,7 @@
             "Wall Jump"
         ],
         "region": "Lost Kingdom",
-        "requires": "({OptOne(Wall Jump)}) and {OptOne(Glydon)}"
+        "requires": "{OptOne(Glydon)}"
     },
     {
         "name": "Lost: The Caged Gold",
@@ -1659,7 +1658,7 @@
             "Wall Jump"
         ],
         "region": "Lost Kingdom",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Metro: New Donk City's Pest Problem",
@@ -1747,7 +1746,7 @@
             "Metro Kingdom"
         ],
         "region": "Night Metro",
-        "requires": "{ShermOrLongJump()}"
+        "requires": ""
     },
     {
         "name": "Metro: Glittering Above the Pool",
@@ -1804,7 +1803,7 @@
             "Metro Peace"
         ],
         "region": "Metro Kingdom",
-        "requires": "{WallJumpOrPole()} and {MetroPeace()}"
+        "requires": "{MetroPeace()}"
     },
     {
         "name": "Metro: How Do They Take Out the Trash?",
@@ -1830,7 +1829,7 @@
             "Metro Peace"
         ],
         "region": "Metro Kingdom",
-        "requires": "{MetroPeace()} and ({OptOne(Motor scooter)})"
+        "requires": "{MetroPeace()}"
     },
     {
         "name": "Metro: City Gardening: Building Planter",
@@ -1838,7 +1837,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Metro: City Gardening: Plaza Planter",
@@ -1846,7 +1845,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Metro: City Gardening: Rooftop Planter",
@@ -1854,7 +1853,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Hold/Throw)} and {WallJumpOrPole()}"
+        "requires": ""
     },
     {
         "name": "Metro: How You Doin', Captain Toad?",
@@ -1871,7 +1870,7 @@
             "Metro Peace"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Motor scooter)}"
+        "requires": ""
     },
     {
         "name": "Metro: Bench Friends",
@@ -1947,7 +1946,7 @@
             "Metro Kingdom"
         ],
         "region": "Night Metro",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Metro: Sewer Treasure",
@@ -2028,7 +2027,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Manhole)} and {ScaleAWall()}"
+        "requires": "{OptOne(Manhole)}"
     },
     {
         "name": "Metro: Hanging from a High-Rise",
@@ -2044,7 +2043,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Mini Rocket)} and {OptOne(Wall Jump)}"
+        "requires": "{OptOne(Mini Rocket)}"
     },
     {
         "name": "Metro: Bullet Billding",
@@ -2068,7 +2067,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Motor scooter)}"
+        "requires": ""
     },
     {
         "name": "Metro: Big Jump: Escape!",
@@ -2076,7 +2075,7 @@
             "Metro Kingdom"
         ],
         "region": "Metro Kingdom",
-        "requires": "{OptOne(Motor scooter)}"
+        "requires": ""
     },
     {
         "name": "Metro: Secret Path to New Donk City!",
@@ -2163,7 +2162,7 @@
             "post-metro"
         ],
         "region": "Snow Kingdom",
-        "requires": "{ScaleAWall()}"
+        "requires": ""
     },
     {
         "name": "Snow: Behind Snowy Mountain",
@@ -2190,7 +2189,7 @@
             "post-metro"
         ],
         "region": "Snow Kingdom",
-        "requires": "{DifficultMode()} OR {TyfooOrScaleATallWall()}"
+        "requires": "{DifficultMode()}"
     },
     {
         "name": "Snow: Caught Hopping in the Snow!",
@@ -2238,7 +2237,7 @@
             "post-metro"
         ],
         "region": "Snow Kingdom",
-        "requires": "{SnowPeace()} and {OptOne(Swim)}"
+        "requires": "{SnowPeace()}"
     },
     {
         "name": "Snow: Moon Shards in the Snow",
@@ -2357,7 +2356,7 @@
             "post-metro"
         ],
         "region": "Snow Kingdom",
-        "requires": "{SnowPeace()} and {OptOne(Swim)}"
+        "requires": "{SnowPeace()}"
     },
     {
         "name": "Snow: Freezing Water Near the Ceiling",
@@ -2367,7 +2366,7 @@
             "post-metro"
         ],
         "region": "Snow Kingdom",
-        "requires": "{SnowPeace()} and {OptOne(Swim)}"
+        "requires": "{SnowPeace()}"
     },
     {
         "name": "Snow: Blowing and Sliding",
@@ -2502,7 +2501,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: Ocean-Bottom Maze: Hidden Room",
@@ -2511,7 +2510,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: Underwater Highway Tunnel",
@@ -2556,7 +2555,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: Bonjour, Dorrie!",
@@ -2575,7 +2574,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: What the Waves Left Behind",
@@ -2620,7 +2619,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: Treasure Trap Hidden in the Inlet",
@@ -2629,7 +2628,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: Sea Gardening: Inlet Seed",
@@ -2638,7 +2637,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{OptOne(Swim)}"
+        "requires": ""
     },
     {
         "name": "Seaside: Sea Gardening: Canyon Seed",
@@ -2665,7 +2664,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{OptOne(Swim)}"
+        "requires": ""
     },
     {
         "name": "Seaside: Seaside Kingdom Timer Challenge 1",
@@ -2703,7 +2702,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{OptOne(Swim)}"
+        "requires": ""
     },
     {
         "name": "Seaside: Taking Notes: Ocean Surface Dash",
@@ -2750,7 +2749,7 @@
             "Minigame"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{SwimOrCheepCheep()}"
+        "requires": ""
     },
     {
         "name": "Seaside: Shopping in Bubblaine",
@@ -2759,7 +2758,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{OptOne(Swim)}"
+        "requires": ""
     },
     {
         "name": "Seaside: Beach Volleyball: Champ",
@@ -2799,7 +2798,7 @@
             "post-metro"
         ],
         "region": "Seaside Kingdom",
-        "requires": "{OptOne(Swim)}"
+        "requires": ""
     },
     {
         "name": "Seaside: A Rumble on the Seaside Floor",
@@ -2980,7 +2979,7 @@
             "Luncheon Kingdom"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{ScaleAWall()}"
+        "requires": ""
     },
     {
         "name": "Luncheon: Atop a Column in a Row",
@@ -3034,7 +3033,7 @@
             "Luncheon Kingdom"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Luncheon: Golden Turnip Recipe 2",
@@ -3043,7 +3042,7 @@
             "Luncheon Kingdom"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{OptOne(Hold/Throw)}"
+        "requires": ""
     },
     {
         "name": "Luncheon: Golden Turnip Recipe 3",
@@ -3052,7 +3051,7 @@
             "Luncheon Kingdom"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{OptOne(Hold/Throw)} and {OptOne(Hammer Bro)}"
+        "requires": "{OptOne(Hammer Bro)}"
     },
     {
         "name": "Luncheon: Luncheon Kingdom Timer Challenge 1",
@@ -3062,7 +3061,7 @@
             "Wall Jump"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{OptOne(Wall Jump)}"
+        "requires": ""
     },
     {
         "name": "Luncheon: Luncheon Kingdom Timer Challenge 2",
@@ -3080,7 +3079,7 @@
             "Luncheon Kingdom"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{LuncheonPeace()} and {JumpHigh()}"
+        "requires": "{LuncheonPeace()}"
     },
     {
         "name": "Luncheon: Beneath the Rolling Vegetables",
@@ -3352,7 +3351,7 @@
             "Hint Art"
         ],
         "region": "Luncheon Kingdom",
-        "requires": "{Meat()} and {SwimOrCheepCheep()}"
+        "requires": "{Meat()}"
     },
     {
         "name": "Mushroom: Secret Path to Peach's Castle!",
@@ -3470,7 +3469,7 @@
             "Bowser's Kingdom"
         ],
         "region": "Bowser's Kingdom",
-        "requires": "{ScaleAWall()} and {OptOne(Pokio)}"
+        "requires": "{OptOne(Pokio)}"
     },
     {
         "name": "Bowser's: Sunken Treasure in the Moat",
@@ -3479,7 +3478,7 @@
             "Bowser's Kingdom"
         ],
         "region": "Bowser's Kingdom",
-        "requires": "{OptOne(Swim)} and {OptOne(Pokio)}"
+        "requires": "{OptOne(Pokio)}"
     },
     {
         "name": "Bowser's: Past the Moving Wall",
@@ -3499,7 +3498,7 @@
             "Bowser's Peace"
         ],
         "region": "Bowser's Kingdom",
-        "requires": "{BowserPeace()} and {NiceFrame()}"
+        "requires": "{BowserPeace()}"
     },
     {
         "name": "Bowser's: Knocking Down the Nice Frame",
@@ -3509,7 +3508,7 @@
             "Bowser's Peace"
         ],
         "region": "Bowser's Kingdom",
-        "requires": "{BowserPeace()} and {NiceFrame()}"
+        "requires": "{BowserPeace()}"
     },
     {
         "name": "Bowser's: Caught on the Iron Fence",
@@ -3738,7 +3737,7 @@
             "Precision Capture"
         ],
         "region": "Bowser's Kingdom",
-        "requires": "{BowserPeace()} and {OptOne(Jizo)} and {OptOne(Wall Jump)}"
+        "requires": "{BowserPeace()} and {OptOne(Jizo)}"
     },
     {
         "name": "Bowser's: Jizo and the Hidden Room",
@@ -3749,7 +3748,7 @@
             "Precision Capture"
         ],
         "region": "Bowser's Kingdom",
-        "requires": "{BowserPeace()} and {OptOne(Jizo)} and {OptOne(Wall Jump)}"
+        "requires": "{BowserPeace()} and {OptOne(Jizo)}"
     },
     {
         "name": "Bowser's: Dashing Above the Clouds",
@@ -3796,7 +3795,7 @@
             "Moon Kingdom"
         ],
         "region": "Moon Kingdom",
-        "requires": "{DifficultMode()} OR ({OptOne(Parabones)} and {OptOne(Banzai Bill)} and ({OptOne(Wall Jump)}))"
+        "requires": "{DifficultMode()} or ({OptOne(Parabones)} and {OptOne(Banzai Bill)})"
     },
     {
         "name": "Moon: Rolling Rock on the Moon",
@@ -3898,7 +3897,7 @@
             "Wall Jump"
         ],
         "region": "Moon Kingdom",
-        "requires": "{OptOne(Parabones)} and {OptOne(Banzai Bill)} and ({OptOne(Wall Jump)})"
+        "requires": "{OptOne(Parabones)} and {OptOne(Banzai Bill)}"
     },
     {
         "name": "Arrive in the Mushroom Kingdom",
@@ -4059,7 +4058,7 @@
             "Capture"
         ],
         "region": "Wooded Kingdom",
-        "requires": "({WoodedPeace()} or {OptOne(Hold/Throw)}) AND |Coin Coffer|"
+        "requires": "|Coin Coffer|"
     },
     {
         "name": "Capture: Tree",
@@ -4067,7 +4066,7 @@
             "Capture"
         ],
         "region": "Wooded Kingdom",
-        "requires": "({OptOne(Hold/Throw)}) AND |Tree|"
+        "requires": "|Tree|"
     },
     {
         "name": "Capture: Boulder",
@@ -4075,7 +4074,7 @@
             "Capture"
         ],
         "region": "Wooded Kingdom",
-        "requires": "({OptOne(Hold/Throw)}) AND |Boulder|"
+        "requires": "|Boulder|"
     },
     {
         "name": "Capture: Picture Match Part",
