@@ -1,0 +1,84 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.coverage
+htmlcov/
+
+# Client runtime (formerly the bridge directory; bridge/ was deleted in
+# the Phase 4 merge that moved the bridge into apworld/smo_archipelago/
+# client/. The dev venv now lives at repo-root `.venv/` (covered by the
+# Python block above). Keeping `bridge/` ignored so leftover seeds /
+# config.local.toml don't drift in.).
+bridge/
+apworld/smo_archipelago/client/logs/
+apworld/smo_archipelago/client/*.log
+
+# Switch build (NOT submodule paths — those are tracked via .gitmodules)
+switch-mod/build/
+switch-mod/sd-overlay/atmosphere/contents/*/exefs/subsdk9
+switch-mod/sd-overlay/atmosphere/contents/*/exefs/main.npdm
+switch-mod/sd-overlay/atmosphere/contents/*/romfs/ap_config.json
+switch-mod/src/ap/capture_table.h
+# shine_table.h joins committed locations.json with the gitignored
+# shine_map.json (extracted Nintendo IP). Each column is individually
+# allowed by CLAUDE.md, but the joined (stage, obj_id) → English-name
+# mapping IS the load-bearing content of shine_map.json — keep it out
+# of git for the same reason capture_table.h is out.
+switch-mod/src/ap/shine_table.h
+
+# Symbol dumps - never commit, contain copyrighted material
+docs/main-*.nso
+docs/symbols-*.json
+docs/ghidra/
+
+# Game data extracted from SMO romfs — copyrighted Nintendo content, must
+# regenerate on each user's machine. See docs/extract-moon-data.md.
+apworld/smo_archipelago/client/data/shine_map.json
+apworld/smo_archipelago/client/data/shine_map_review.json
+apworld/smo_archipelago/client/data/capture_map.json
+apworld/smo_archipelago/client/data/capture_map_review.json
+
+# Live-AP loopback test artifacts (generated seeds; regenerated on demand
+# by apworld/smo_archipelago/tests/test_ap_loopback.py).
+apworld/smo_archipelago/tests/seeds/out/
+.romfs-cache/
+scripts/.extract-venv/
+
+# PopTracker pack build artifacts (generated from apworld data; re-run
+# scripts/build_poptracker_pack.py to regenerate).
+poptracker/build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local clones we don't track (submodules go in vendor/ instead)
+third_party/
+
+# Nix / direnv. `.envrc` itself IS tracked (it's the two-word `use flake`
+# that docs/build-linux.md tells direnv users to `direnv allow`); the
+# per-checkout cache it builds and `nix build`'s result symlink are not.
+.direnv/
+result
+result-*
+
+# vendor/ holds submodules — tracked via .gitmodules. Don't ignore the dir.
+# Common build artifacts inside Archipelago should still be ignored.
+vendor/Archipelago/host.yaml
+vendor/Archipelago/Players/
+vendor/Archipelago/output/
+vendor/*/__pycache__/
+
+.claude/worktrees/
