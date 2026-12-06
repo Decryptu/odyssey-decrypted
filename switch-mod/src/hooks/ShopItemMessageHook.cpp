@@ -52,9 +52,9 @@ namespace smoap::hooks {
 
 namespace {
 
-// BL offsets inside SMO 1.0.0 main.nso (ShopLayoutInfo::updateItemPartsData).
-inline constexpr ptrdiff_t kShopMsgPatchA = 0x2089C4;
-inline constexpr ptrdiff_t kShopMsgPatchB = 0x208A44;
+// BL offsets inside SMO 1.4.0 main.nso (ShopLayoutInfo::updateItemPartsData).
+inline constexpr ptrdiff_t kShopMsgPatchA = 0x1E438C;
+inline constexpr ptrdiff_t kShopMsgPatchB = 0x1E4410;
 
 // AArch64 unconditional branch-link opcode: top 6 bits = 0b100101 (37).
 // Reuses the same shape Hakkun's InstrUtil.h emits for `writeBranchLink*`.

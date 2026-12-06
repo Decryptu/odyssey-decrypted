@@ -21,7 +21,7 @@ include(config/config.cmake)
 # binary that can't reach the bridge. The wizard auto-detects via PowerShell
 # and passes it via -DBRIDGE_HOST=...; manual / CI builds must pass it.
 # ---------------------------------------------------------------------------
-set(SMO_VERSION            "1.0.0"         CACHE STRING "Target SMO version")
+set(SMO_VERSION            "1.4.0"         CACHE STRING "Target SMO version")
 set(SMO_AP_MOD_VERSION     "0.1.0"         CACHE STRING "Module version baked into HELLO")
 set(BRIDGE_HOST            ""              CACHE STRING "PC LAN IP — used as subnet sweep seed (REQUIRED; pass -DBRIDGE_HOST=<ip>)")
 set(BRIDGE_PORT            17777           CACHE STRING "Bridge TCP port")

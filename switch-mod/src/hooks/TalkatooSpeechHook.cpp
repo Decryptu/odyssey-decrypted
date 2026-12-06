@@ -47,6 +47,7 @@
 #include "../ap/shine_lookup.hpp"
 #include "../game/KingdomUnlock.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 #include "../util/MsgFontSafe.hpp"
 #include "HookSymbols.hpp"
 
@@ -439,7 +440,7 @@ void installTalkatooSpeechHook() {
     // Orig because actorIsPoetter() returns false). That keeps the module
     // running on a hypothetical future SMO patch that renames the vtable —
     // vanilla speech survives, only Talkatoo% silently disables.
-    const ptr vt_addr = hk::ro::lookupSymbol(smoap::sym::kPoetterVTable);
+    const ptr vt_addr = smoap::util::lookupSymbol(smoap::sym::kPoetterVTable);
     if (vt_addr == 0) {
         SMOAP_LOG_ERROR("[talkatoo] lookupSymbol FAILED sym=%s — "
                         "Talkatoo%% mode will be inert (vanilla speech)",

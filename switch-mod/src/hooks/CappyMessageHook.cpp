@@ -6,6 +6,7 @@
 
 #include "../ui/CappyMessenger.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 
 namespace al { class IUseMessageSystem; }
 
@@ -97,7 +98,7 @@ void installCappyMessageTextHooks() {
 }
 
 void installCappyMessengerSymbols() {
-    const ptr addr_tryShow = hk::ro::lookupSymbol(
+    const ptr addr_tryShow = smoap::util::lookupSymbol(
         "_ZN2rs28tryShowCapMessagePriorityLowEPKN2al18IUseSceneObjHolderEPKcii");
     if (addr_tryShow == 0) {
         SMOAP_LOG_ERROR("[cappy] tryShowCapMessagePriorityLow LookupSymbol FAILED");
@@ -106,7 +107,7 @@ void installCappyMessengerSymbols() {
     SMOAP_LOG_INFO("[cappy] tryShowCapMessagePriorityLow @ 0x%lx",
                    static_cast<unsigned long>(addr_tryShow));
 
-    const ptr addr_isActive = hk::ro::lookupSymbol(
+    const ptr addr_isActive = smoap::util::lookupSymbol(
         "_ZN2rs18isActiveCapMessageEPKN2al18IUseSceneObjHolderE");
     if (addr_isActive == 0) {
         SMOAP_LOG_ERROR("[cappy] isActiveCapMessage LookupSymbol FAILED");

@@ -1,149 +1,87 @@
-// Gate 6 of the Hakkun spike: full ingest of switch-mod/src/hooks/HookSymbols.hpp
-// into a sail .sym file. SMO 1.0.0 is build-id 3ca12dfaaf9c82da064d1698df79cda1
-// per VersionList.sym (@smo:100). All entries below are compact form — sail
-// resolves them against main.nso's dynsym at link time.
+// SMO 1.4.0 (build-id b424be150a8e7d78701cbe7a439d9ebf) symbol table.
+// SMO 1.4.0's main.nso is stripped of dynamic symbols, so every entry below
+// is an explicit main-module offset under @smo:140 verified against the
+// extracted 1.4.0 main.nso and cross-checked with 1.0.0.
 
-@smo:100
+@smo:140
 
-_ZNK16HakoniwaSequence8drawMainEv
-_ZN10GameSystem4initEv
-_ZN2al5Scene7endInitERKNS_13ActorInitInfoE
-_ZN12GameDataFile11setGotShineEPK9ShineInfo
-_ZNK12GameDataFile10isGotShineEi
-_ZN16PlayerHackKeeper9startHackEPN2al9HitSensorES2_PNS0_9LiveActorE
-_ZN16PlayerHackKeeper13forceKillHackEv
-_ZN16PlayerHackKeeper13tryEscapeHackEv
-_ZNK16PlayerHackKeeper21isActiveHackStartDemoEv
-_ZN12GameDataFile17setMainScenarioNoEi
-_ZN12GameDataFile14initializeDataEv
-_ZN18PlayerHitPointData4killEv
-_ZN16GameDataFunction18getCurrentShineNumE22GameDataHolderAccessor
-_ZN16GameDataFunction14getGotShineNumE22GameDataHolderAccessori
-_ZN16GameDataFunction11addPayShineE20GameDataHolderWriteri
-_ZN16GameDataFunction21addPayShineCurrentAllE20GameDataHolderWriter
-_ZN16GameDataFunction26getCurrentWorldIdNoDevelopE22GameDataHolderAccessor
-_ZN16GameDataFunction14getPayShineNumE22GameDataHolderAccessori
-_ZN16GameDataFunction17addHackDictionaryE20GameDataHolderWriterPKc
-_ZN16GameDataFunction23isExistInHackDictionaryE22GameDataHolderAccessorPKc
-_ZN23StageSceneStateGetShine10exeDemoGetEv
-_ZN27StageSceneStateGetShineMain15exeDemoGetStartEv
-_ZN28StageSceneStateGetShineGrand15exeDemoGetStartEv
-_ZN2al19setPaneStringFormatEPNS_10IUseLayoutEPKcS3_z
-_ZN2al27isExistLabelInSystemMessageEPKNS_17IUseMessageSystemEPKcS4_
-_ZN2al22getSystemMessageStringEPKNS_17IUseMessageSystemEPKcS4_
-_ZN2al26isExistLabelInStageMessageEPKNS_17IUseMessageSystemEPKcS4_
-_ZN2al21getStageMessageStringEPKNS_17IUseMessageSystemEPKcS4_
-_ZN2rs28tryShowCapMessagePriorityLowEPKN2al18IUseSceneObjHolderEPKcii
-_ZN2rs18isActiveCapMessageEPKN2al18IUseSceneObjHolderE
-_ZN5Shine4initERKN2al13ActorInitInfoE
-_ZN2al23setMaterialProgrammableEPNS_9LiveActorE
-_ZN2al29setModelMaterialParameterRgbaEPKNS_9LiveActorEPKcS4_RKN4sead7Color4fE
-_ZN2al28setModelMaterialParameterF32EPKNS_9LiveActorEPKcS4_f
-_ZN2al15isExistMaterialEPKNS_9LiveActorEPKc
-_ZN2al12isExistModelEPKNS_9LiveActorE
-_ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al11LayoutActorEi
-_ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al5SceneEi
-_ZN16GameDataFunction35tryChangeNextStageWithDemoWorldWarpE20GameDataHolderWriterPKc
-_ZN16GameDataFunction35tryChangeNextStageWithWorldWarpHoleE20GameDataHolderWriterPKc
+// Core sequence / scene / system hooks
+_ZNK16HakoniwaSequence8drawMainEv = 0x4b1cb0
+_ZN10GameSystem4initEv = 0x4e1720
+_ZN2al5Scene7endInitERKNS_13ActorInitInfoE = 0x74cc20
+_ZN2al5Scene18initDrawSystemInfoERKNS_13SceneInitInfoE = 0x74ca50
 
-// CreditsStartHook (Strategy A): patches the BL @+0x4C54A4 inside
-// StaffRollScene::init to call our onCreditsStart, which then chain-calls
-// the original target — al::Scene::initDrawSystemInfo. Sail needs to
-// resolve initDrawSystemInfo so our callback can reach it.
-_ZN2al5Scene18initDrawSystemInfoERKNS_13SceneInitInfoE
+// GameDataFile hooks & helpers
+_ZN12GameDataFile14initializeDataEv = 0x4c2ef0
+_ZNK12GameDataFile10isGotShineEi = 0x4c9850
+_ZN12GameDataFile11setGotShineEPK9ShineInfo = 0x4c9880
+_ZN12GameDataFile18tryUnlockShineNameEii = 0x4cd900
+_ZNK12GameDataFile9findShineEii = 0x4cec60
+_ZNK12GameDataFile15isOpenShineNameEii = 0x4cede0
+_ZN12GameDataFile17setMainScenarioNoEi = 0x4d12f0
 
-// Talkatoo% mode (Phase 3): substitution at the speech-resolve chokepoint.
-// GameDataFunction::tryFindShineMessage(actor*, sys*, world_id, index)
-// returns the per-shine display char16_t* for the speech bubble. We
-// trampoline it and replace the return value with an AP-pool moon name
-// when the caller is a Poetter (Talkatoo) actor.
-_ZN16GameDataFunction19tryFindShineMessageEPKN2al9LiveActorEPKNS0_17IUseMessageSystemEii
+// PlayerHackKeeper / PlayerHitPointData
+_ZN16PlayerHackKeeper9startHackEPN2al9HitSensorES2_PNS0_9LiveActorE = 0x3ebcc0
+_ZNK16PlayerHackKeeper21isActiveHackStartDemoEv = 0x3ec210
+_ZN16PlayerHackKeeper13tryEscapeHackEv = 0x3ec330
+_ZNK16PlayerHackKeeper18getCurrentHackNameEv = 0x3ec7d0
+// Helpers used to replicate dead-stripped PlayerHackKeeper::forceKillHack on 1.4.0
+_ZN2rs17sendMsgCancelHackEPN2al9HitSensorES2_ = 0x5229e0
+_ZN2al16startHitReactionEPKNS_9LiveActorEPKc = 0x6577d0
+_ZN18PlayerHitPointData4killEv = 0x4e4ac0
 
-// Poetter (Talkatoo) primary vtable. Read at install time via
-// hk::ro::lookupSymbol — used as a range filter to scope substitution to
-// Talkatoo-only callsites. The trampoline above runs for every caller
-// (cutscenes, pause menu, hint UI), so without this we'd substitute moon
-// names project-wide.
-_ZTV7Poetter
+// GameDataFunction hooks & helpers
+_ZN16GameDataFunction35tryChangeNextStageWithDemoWorldWarpE20GameDataHolderWriterPKc = 0x4d2d30
+_ZN16GameDataFunction35tryChangeNextStageWithWorldWarpHoleE20GameDataHolderWriterPKc = 0x4d2d50
+_ZN16GameDataFunction19getCurrentStageNameE22GameDataHolderAccessor = 0x4d2df0
+_ZN16GameDataFunction26getCurrentWorldIdNoDevelopE22GameDataHolderAccessor = 0x4d3480
+_ZN16GameDataFunction14getGotShineNumE22GameDataHolderAccessori = 0x4d3c20
+_ZN16GameDataFunction18getCurrentShineNumE22GameDataHolderAccessor = 0x4d3c60
+_ZN16GameDataFunction11addPayShineE20GameDataHolderWriteri = 0x4d4450
+_ZN16GameDataFunction21addPayShineCurrentAllE20GameDataHolderWriter = 0x4d4460
+_ZN16GameDataFunction14getPayShineNumE22GameDataHolderAccessori = 0x4d4480
+_ZN16GameDataFunction11unlockWorldE20GameDataHolderWriteri = 0x4d6170
+_ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al5SceneEi = 0x4d6330
+_ZN16GameDataFunction17addHackDictionaryE20GameDataHolderWriterPKc = 0x4d7190
+_ZN16GameDataFunction23isExistInHackDictionaryE22GameDataHolderAccessorPKc = 0x4d71a0
+_ZN16GameDataFunction19tryFindShineMessageEPKN2al9LiveActorEPKNS0_17IUseMessageSystemEii = 0x4d7420
+_ZN16GameDataFunction11isCrashHomeE22GameDataHolderAccessor = 0x4d7fc0
+_ZN16GameDataFunction10repairHomeE20GameDataHolderWriter = 0x4d7ff0
+_ZN16GameDataFunction18getWorldIndexClashEv = 0x4d8290
 
-// 2026-05-23: rs::calcShineIndexTableNameAvailable and rs::tryUnlockShineName
-// were briefly added to this catalog as candidate hook targets for the
-// Talkatoo% "No more hints" fix. Both froze SMO's init thread inside
-// HkTrampoline::installAtSym — the symbols are inlined into Poetter::exeWait
-// and not exported in main.nso, so sail's fakelib stub resolved to a bogus
-// address. Removed. The shipped fix is the force-false strategy on the
-// already-hooked `_ZNK12GameDataFile15isOpenShineNameEii` (see
-// switch-mod/src/hooks/TalkatooMenuMarkHook.cpp).
+// StageSceneStateGetShine* (MoonLabelHook)
+_ZN23StageSceneStateGetShine10exeDemoGetEv = 0x4873d0
+_ZN28StageSceneStateGetShineGrand15exeDemoGetStartEv = 0x4886e0
+_ZN27StageSceneStateGetShineMain15exeDemoGetStartEv = 0x489810
 
-// --- ImGui debug overlay deps (ui::ApDebugConsole) ----------------------
-// Application::sInstance is the SEAD_SINGLETON_DISPOSER static that
-// Application::instance() reads. al::getStationedHeap is the stationed
-// heap source the overlay carves a 2 MiB ExpHeap out of. sead::ExpHeap::create
-// + sead::SafeStringBase<char>::operator= are needed by the ExpHeap
-// constructor (it stores the heap name as a SafeString). All taken from
-// Kgamer77/SMOO-Plus-Hakkun's working syms.
-_ZN11Application9sInstanceE
-_ZN2al16getStationedHeapEv
-_ZN4sead7ExpHeap6createEmRKNS_14SafeStringBaseIcEEPNS_4HeapEiNS5_13HeapDirectionEb
-_ZN4sead14SafeStringBaseIcEaSERKS1_
+// Message / Cappy / Layout helpers
+_ZN2al19setPaneStringFormatEPNS_10IUseLayoutEPKcS3_z = 0x6315d0
+_ZN2al22getSystemMessageStringEPKNS_17IUseMessageSystemEPKcS4_ = 0x6a7300
+_ZN2al27isExistLabelInSystemMessageEPKNS_17IUseMessageSystemEPKcS4_ = 0x6a7860
+_ZN2al26isExistLabelInStageMessageEPKNS_17IUseMessageSystemEPKcS4_ = 0x6a78b0
+_ZN2al21getStageMessageStringEPKNS_17IUseMessageSystemEPKcS4_ = 0x6a7a30
+_ZN2rs28tryShowCapMessagePriorityLowEPKN2al18IUseSceneObjHolderEPKcii = 0x20f670
+_ZN2rs18isActiveCapMessageEPKN2al18IUseSceneObjHolderE = 0x20f760
 
-// Talkatoo% pause-menu mark fix — TalkatooMenuMarkHook.cpp.
-//
-// Hook 1: GameDataFile::isOpenShineName(s32 world_id, s32 index) const.
-// Pause-menu Power Moon list queries this to draw the "name revealed"
-// indicator. In Talkatoo% mode we OR-in our AP-pool named set so the
-// moons we substituted in the speech bubble are marked as named in the
-// menu (vanilla path keeps marking collected / achievement-revealed
-// moons; we add our AP picks on top).
-//
-// Hook 2: GameDataFile::tryUnlockShineName(s32 world_id, s32 index).
-// Talkatoo's vanilla picker writes the per-(world, idx) "name revealed"
-// state via this setter. In Talkatoo% mode we suppress the write so the
-// menu doesn't mark moons the player never actually heard Talkatoo speak.
-//
-// Helper: GameDataFile::findShine(s32 world_id, s32 index) const →
-// HintInfo*. Used by Hook 1 to translate (world_id, idx) into the
-// stageName/objId pair shineUidByStageObj resolves to a shine_uid.
-_ZNK12GameDataFile15isOpenShineNameEii
-_ZN12GameDataFile18tryUnlockShineNameEii
-_ZNK12GameDataFile9findShineEii
+// Shine appearance / material helpers
+_ZN5Shine4initERKN2al13ActorInitInfoE = 0x1b21e0
+_ZN2al12isExistModelEPKNS_9LiveActorE = 0x662df0
+_ZN2al23setMaterialProgrammableEPNS_9LiveActorE = 0x663580
+// al::isExistMaterial and al::setModelMaterialParameterRgba(const char*) were
+// dead-stripped in 1.4.0; ShineAppearanceHook composes them from getMaterialIndex
+// + setModelMaterialParameterRgba(int).
+_ZN2al16getMaterialIndexEPKNS_9LiveActorEPKc = 0x663cf0
+_ZN2al28setModelMaterialParameterF32EPKNS_9LiveActorEPKcS4_f = 0x6641c0
+_ZN2al29setModelMaterialParameterRgbaEPKNS_9LiveActorEiPKcRKN4sead7Color4fE = 0x664560
 
-// OdysseyRescue — Lost Kingdom softlock prevention.
-//
-// In our randomizer the player can rush into Lost (wrecked-Odyssey state)
-// without having received enough kingdom-specific moon AP credits to release
-// the Odyssey, and Lost doesn't permit backtracking — permanent softlock.
-// Mirrors Kgamer77/SuperMarioOdysseyArchipelago v1.2's updatePlayerInfo() fix:
-// per-frame sweep that calls repairHome / unlockWorld whenever isCrashHome
-// holds.
-//
-// Ruined Kingdom is NOT handled here (boss-attack repair/backtrack path
-// removed 2026-06-04): beating the dragon releases the Odyssey in vanilla, and
-// AP fill pins the Ruined Multi-Moon to the dragon's vanilla location, so it
-// always frees. The old path pre-unlocked "Sky" (Bowser internally) and risked
-// a mUnlockWorldNum overshoot that skipped Bowser → Moon. With it gone,
-// crashHome / isBossAttackedHome / repairHomeByCrashedBoss are no longer
-// resolved — only the 5 manglings the Lost repair path uses remain.
-//
-// All manglings produced via aarch64-none-elf-g++ on forward-decls matching
-// MonsterDruide1/OdysseyDecomp src/System/GameDataFunction.h. The unlockWorld
-// name was already in the project pre-c85a27b cleanup and resurrected with
-// its original mangling.
-_ZN16GameDataFunction11isCrashHomeE22GameDataHolderAccessor
-_ZN16GameDataFunction10repairHomeE20GameDataHolderWriter
-_ZN16GameDataFunction11unlockWorldE20GameDataHolderWriteri
-_ZN16GameDataFunction18getWorldIndexClashEv
-_ZN16GameDataFunction19getCurrentStageNameE22GameDataHolderAccessor
+// Talkatoo% vtable (Poetter)
+_ZTV7Poetter = 0x129d950
 
-// GrowSeedInstantHook: rs::getGrowFlowerTime(const al::LiveActor*,
-// const al::PlacementId*). The public rs:: wrapper around
-// GameDataFile::getGrowFlowerTime — the direct GameDataFile method is
-// inlined in 1.0.0 main.nso and not in dynsym, but this wrapper IS
-// (cross-checked against MrKatzenGaming/BTT-Studio syms/game/System/
-// GameDataUtil.sym which pins it at 0x004dd230). Trampolined to return
-// 1 for planted pots (orig==0 passes through), making (now - returned)
-// enormous in any timebase so the pot blooms on next stage re-entry.
-// NOT the same as BTT-Studio's "Refresh Seeds" toggle, which returns
-// 0 from this wrapper as a deliberate RESET (clears the planted state +
-// the seed item). See hooks/GrowSeedInstantHook.cpp.
-_ZN2rs17getGrowFlowerTimeEPKN2al9LiveActorEPKNS0_11PlacementIdE
+// ImGui debug overlay deps
+_ZN11Application9sInstanceE = 0x1374e08
+_ZN2al16getStationedHeapEv = 0x6a2970
+_ZN4sead7ExpHeap6createEmRKNS_14SafeStringBaseIcEEPNS_4HeapEiNS5_13HeapDirectionEb = 0x951150
+_ZN4sead14SafeStringBaseIcEaSERKS1_ = 0x956a00
+
+// GrowSeedInstantHook
+_ZN2rs17getGrowFlowerTimeEPKN2al9LiveActorEPKNS0_11PlacementIdE = 0x4dd230

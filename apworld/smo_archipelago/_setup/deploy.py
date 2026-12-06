@@ -38,11 +38,13 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# SMO's Atmosphere title id — never changes for SMO 1.0.0.
+# SMO's Atmosphere title id.
 SMO_TITLE_ID = "0100000000010000"
 # Module name under Ryujinx's mods/contents — matches the directory the
 # CMakeLists.txt `RYU_PATH` post-build hook writes into.
 RYU_MOD_NAME = "smo-archipelago"
+# Module name under Eden's load/0100000000010000/ directory.
+EDEN_MOD_NAME = "OdysseyDecrypted"
 
 
 @dataclass
@@ -118,6 +120,26 @@ def detect_ryujinx_path() -> Path | None:
     return None
 
 
+def detect_eden_path() -> Path | None:
+    """Return Eden's default data root if it exists, else None.
+
+    Windows: `%APPDATA%/eden/`. Linux: `$XDG_DATA_HOME/eden/`
+    (default `~/.local/share/eden/`).
+    """
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        if not appdata:
+            return None
+        p = Path(appdata) / "eden"
+        return p if p.is_dir() else None
+    if sys.platform.startswith("linux"):
+        data_home = os.environ.get("XDG_DATA_HOME")
+        base = Path(data_home) if data_home else Path.home() / ".local" / "share"
+        p = base / "eden"
+        return p if p.is_dir() else None
+    return None
+
+
 def _sd_layout(sd_root: Path) -> dict[str, Path]:
     """Destination paths for the two artifacts on a Switch SD card."""
     base = sd_root / "atmosphere" / "contents" / SMO_TITLE_ID
@@ -130,6 +152,15 @@ def _sd_layout(sd_root: Path) -> dict[str, Path]:
 def _ryujinx_layout(ryujinx_root: Path) -> dict[str, Path]:
     """Destination paths under a Ryujinx install root."""
     mods = ryujinx_root / "mods" / "contents" / SMO_TITLE_ID / RYU_MOD_NAME
+    return {
+        "subsdk9": mods / "exefs" / "subsdk9",
+        "main.npdm": mods / "exefs" / "main.npdm",
+    }
+
+
+def _eden_layout(eden_root: Path) -> dict[str, Path]:
+    """Destination paths under an Eden data root."""
+    mods = eden_root / "load" / SMO_TITLE_ID / EDEN_MOD_NAME
     return {
         "subsdk9": mods / "exefs" / "subsdk9",
         "main.npdm": mods / "exefs" / "main.npdm",
@@ -254,6 +285,29 @@ def deploy_to_ryujinx(
         return DeployResult(
             ok=False,
             target=f"Ryujinx at {ryujinx_root}",
+            files=[],
+            error=f"{type(cause).__name__}: {e}",
+        )
+
+
+def deploy_to_eden(
+    eden_root: Path,
+    build_outputs: dict[str, Path],
+) -> DeployResult:
+    """Copy build outputs to an Eden data root."""
+    try:
+        dests = _eden_layout(eden_root)
+        copied = _copy_files(build_outputs, dests)
+        return DeployResult(
+            ok=True,
+            target=f"Eden at {eden_root}",
+            files=copied,
+        )
+    except (OSError, PermissionError) as e:
+        cause = e.__cause__ if isinstance(e, DeployCopyError) and e.__cause__ else e
+        return DeployResult(
+            ok=False,
+            target=f"Eden at {eden_root}",
             files=[],
             error=f"{type(cause).__name__}: {e}",
         )

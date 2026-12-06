@@ -16,7 +16,7 @@ namespace smoap::game {
 namespace {
 
 constexpr std::size_t kGameDataHolder_mGameDataFileOffset = 0x20;
-constexpr std::size_t kGameDataFile_mShineHintListOffset  = 0x9A0;
+constexpr std::size_t kGameDataFile_mShineHintListOffset  = 0x9E8;
 constexpr std::size_t kHintInfo_Size       = 0x238;
 constexpr std::size_t kHintInfo_StageName  = 0x000;
 constexpr std::size_t kHintInfo_ObjId      = 0x098;

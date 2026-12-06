@@ -12,6 +12,7 @@
 
 #include "../ap/ApState.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 #include "HookSymbols.hpp"
 
 namespace smoap::hooks {
@@ -52,7 +53,7 @@ inline constexpr std::size_t kShineMShineIdxOffset = 0x290;
 inline constexpr std::size_t kShineMTypeOffset     = 0x1a0;
 
 inline constexpr std::size_t kGameDataHolder_mGameDataFileOffset = 0x20;
-inline constexpr std::size_t kGameDataFile_mShineHintListOffset  = 0x9A0;
+inline constexpr std::size_t kGameDataFile_mShineHintListOffset  = 0x9E8;
 inline constexpr std::size_t kHintInfo_Size                      = 0x238;
 inline constexpr std::size_t kHintInfo_UniqueIdOffset            = 0x1F0;
 inline constexpr int         kShineHintListMaxIndex              = 0x400;
@@ -74,19 +75,28 @@ inline int resolveShineIndexToUniqueId(int index) {
         hint_base + index * kHintInfo_Size + kHintInfo_UniqueIdOffset);
 }
 
-using SetMaterialProgrammableFn      = void (*)(void* actor);
-using SetModelMaterialParameterRgbaFn = void (*)(
-    const void* actor, const char* mat, const char* param, const Color4f&);
-using SetModelMaterialParameterF32Fn  = void (*)(
+using SetMaterialProgrammableFn          = void (*)(void* actor);
+using SetModelMaterialParameterRgbaIdxFn = void (*)(
+    const void* actor, int mat_idx, const char* param, const Color4f&);
+using SetModelMaterialParameterF32Fn     = void (*)(
     const void* actor, const char* mat, const char* param, float v);
-using IsExistMaterialFn               = bool (*)(const void* actor, const char* name);
-using IsExistModelFn                  = bool (*)(const void* actor);
+using GetMaterialIndexFn                 = int (*)(const void* actor, const char* name);
+using IsExistModelFn                     = bool (*)(const void* actor);
 
-SetMaterialProgrammableFn       s_setMaterialProgrammable       = nullptr;
-SetModelMaterialParameterRgbaFn s_setModelMaterialParameterRgba = nullptr;
-SetModelMaterialParameterF32Fn  s_setModelMaterialParameterF32  = nullptr;
-IsExistMaterialFn               s_isExistMaterial               = nullptr;
-IsExistModelFn                  s_isExistModel                  = nullptr;
+SetMaterialProgrammableFn          s_setMaterialProgrammable          = nullptr;
+SetModelMaterialParameterRgbaIdxFn s_setModelMaterialParameterRgbaIdx = nullptr;
+SetModelMaterialParameterF32Fn     s_setModelMaterialParameterF32     = nullptr;
+GetMaterialIndexFn                 s_getMaterialIndex                 = nullptr;
+IsExistModelFn                     s_isExistModel                     = nullptr;
+
+void setModelMaterialParameterRgbaByName(const void* actor, const char* mat_name,
+                                         const char* param, const Color4f& tint) {
+    if (!s_getMaterialIndex || !s_setModelMaterialParameterRgbaIdx) return;
+    const int mat_idx = s_getMaterialIndex(actor, mat_name);
+    if (mat_idx >= 0) {
+        s_setModelMaterialParameterRgbaIdx(actor, mat_idx, param, tint);
+    }
+}
 
 void writeBodyTint(void* actor, const char* mat_name, const Color4f& tint,
                    bool is_dot) {
@@ -98,11 +108,11 @@ void writeBodyTint(void* actor, const char* mat_name, const Color4f& tint,
             s_setModelMaterialParameterF32(actor, mat_name, "enable_uniform1_mul_color",   1.0f);
         }
     }
-    s_setModelMaterialParameterRgba(actor, mat_name, "uniform0_mul_color", tint);
+    setModelMaterialParameterRgbaByName(actor, mat_name, "uniform0_mul_color", tint);
     if (!is_dot) {
-        s_setModelMaterialParameterRgba(actor, mat_name, "base_color_mul_color", tint);
-        s_setModelMaterialParameterRgba(actor, mat_name, "uniform1_mul_color",   tint);
-        s_setModelMaterialParameterRgba(actor, mat_name, "const_color0",         tint);
+        setModelMaterialParameterRgbaByName(actor, mat_name, "base_color_mul_color", tint);
+        setModelMaterialParameterRgbaByName(actor, mat_name, "uniform1_mul_color",   tint);
+        setModelMaterialParameterRgbaByName(actor, mat_name, "const_color0",         tint);
     }
 }
 
@@ -111,7 +121,8 @@ HkTrampoline<void, void*, const void*> shineInitColorOverride =
         shineInitColorOverride.orig(self, init_info);
         if (!self) return;
         if (s_setMaterialProgrammable == nullptr ||
-            s_setModelMaterialParameterRgba == nullptr) return;
+            s_setModelMaterialParameterRgbaIdx == nullptr ||
+            s_getMaterialIndex == nullptr) return;
 
         const auto* shine = reinterpret_cast<const std::uint8_t*>(self);
         const int shine_type = *reinterpret_cast<const int*>(
@@ -142,7 +153,7 @@ HkTrampoline<void, void*, const void*> shineInitColorOverride =
 
         const char* mat_name = shineMaterialNameForType(shine_type);
 
-        if (s_isExistMaterial != nullptr && !s_isExistMaterial(self, mat_name)) {
+        if (s_getMaterialIndex != nullptr && s_getMaterialIndex(self, mat_name) < 0) {
             static bool s_warned[3] = {false, false, false};
             if (shine_type >= 0 && shine_type < 3 && !s_warned[shine_type]) {
                 s_warned[shine_type] = true;
@@ -168,7 +179,7 @@ HkTrampoline<void, void*, const void*> shineInitColorOverride =
 
 template <typename FnPtr>
 inline void resolveSymbol(const char* mangled, FnPtr& out, const char* label) {
-    const ptr addr = hk::ro::lookupSymbol(mangled);
+    const ptr addr = smoap::util::lookupSymbol(mangled);
     if (addr == 0) {
         SMOAP_LOG_ERROR("%s lookup FAILED", label);
         out = nullptr;
@@ -183,17 +194,18 @@ inline void resolveSymbol(const char* mangled, FnPtr& out, const char* label) {
 void installShineAppearanceHook() {
     resolveSymbol(smoap::sym::kAlSetMaterialProgrammable,
                   s_setMaterialProgrammable, "setMaterialProgrammable");
-    resolveSymbol(smoap::sym::kAlSetModelMaterialParameterRgba,
-                  s_setModelMaterialParameterRgba, "setModelMaterialParameterRgba");
+    resolveSymbol("_ZN2al29setModelMaterialParameterRgbaEPKNS_9LiveActorEiPKcRKN4sead7Color4fE",
+                  s_setModelMaterialParameterRgbaIdx, "setModelMaterialParameterRgba(int)");
     resolveSymbol(smoap::sym::kAlSetModelMaterialParameterF32,
                   s_setModelMaterialParameterF32, "setModelMaterialParameterF32");
-    resolveSymbol(smoap::sym::kAlIsExistMaterial,
-                  s_isExistMaterial, "isExistMaterial");
+    resolveSymbol("_ZN2al16getMaterialIndexEPKNS_9LiveActorEPKc",
+                  s_getMaterialIndex, "getMaterialIndex");
     resolveSymbol(smoap::sym::kAlIsExistModel,
                   s_isExistModel, "isExistModel");
 
     if (s_setMaterialProgrammable != nullptr &&
-        s_setModelMaterialParameterRgba != nullptr) {
+        s_setModelMaterialParameterRgbaIdx != nullptr &&
+        s_getMaterialIndex != nullptr) {
         SMOAP_LOG_INFO("installing ShineInitColorOverride -> Shine::init");
         // Sail-resolved at link time so we don't need to bake the string here
         // — pass the catalog constant to the templated installAtSym via

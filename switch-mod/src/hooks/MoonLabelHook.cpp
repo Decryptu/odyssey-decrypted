@@ -10,6 +10,7 @@
 
 #include "../ap/ApState.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 #include "../util/MsgFontSafe.hpp"
 
 namespace smoap::hooks {
@@ -80,7 +81,7 @@ HkTrampoline<void, void*> moonGetLabelGrandHook =
 
 void installMoonLabelHook() {
     SMOAP_LOG_INFO("resolving M6-phase-A.5 cutscene label helper");
-    const ptr addr = hk::ro::lookupSymbol(
+    const ptr addr = smoap::util::lookupSymbol(
         "_ZN2al19setPaneStringFormatEPNS_10IUseLayoutEPKcS3_z");
     if (addr == 0) {
         SMOAP_LOG_ERROR("[moon_label] LookupSymbol FAILED — Channel A disabled");

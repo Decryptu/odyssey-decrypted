@@ -13,6 +13,7 @@
 #include "../ap/capture_table.h"  // kCaptureNames, kCaptureHackNames
 #include "../hooks/HookSymbols.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 
 struct GameDataHolderWriter   { void* mData; };
 struct GameDataHolderAccessor { void* mData; };
@@ -204,7 +205,7 @@ void reconcileCaptureDictionary() {
 }
 
 void installCaptureGrantSymbols() {
-    ptr addr = hk::ro::lookupSymbol(smoap::sym::kGameDataFunctionAddHackDictionary);
+    ptr addr = smoap::util::lookupSymbol(smoap::sym::kGameDataFunctionAddHackDictionary);
     if (addr == 0) {
         SMOAP_LOG_ERROR("addHackDictionary lookup FAILED");
     } else {
@@ -212,7 +213,7 @@ void installCaptureGrantSymbols() {
         SMOAP_LOG_INFO("addHackDictionary resolved @ 0x%lx",
                        static_cast<unsigned long>(addr));
     }
-    addr = hk::ro::lookupSymbol(smoap::sym::kGameDataFunctionIsExistInHackDictionary);
+    addr = smoap::util::lookupSymbol(smoap::sym::kGameDataFunctionIsExistInHackDictionary);
     if (addr == 0) {
         SMOAP_LOG_ERROR("isExistInHackDictionary lookup FAILED");
     } else {

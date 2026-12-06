@@ -16,6 +16,7 @@
 #include "../ap/ApState.hpp"
 #include "../game/CaptureGate.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 #include "HookSymbols.hpp"
 
 class PlayerHackKeeper;
@@ -33,6 +34,36 @@ GetCurrentHackNameFn s_getCurrentHackName = nullptr;
 
 using ForceKillHackFn = void (*)(PlayerHackKeeper*);
 ForceKillHackFn s_forceKillHack = nullptr;
+
+// Helpers for SMO 1.4.0 where PlayerHackKeeper::forceKillHack() was dead-stripped.
+// Exact 1.0.0 logic: set mIsCancelHack (+0x59) = true, call rs::sendMsgCancelHack,
+// call al::startHitReaction(mParentActor, "ハック解除") if false, clear +0x59,
+// and invoke mHackActor->kill() via vtable +0x28.
+using SendMsgCancelHackFn = bool (*)(void* hack_sensor, void* parent_sensor);
+using StartHitReactionFn  = void (*)(const void* actor, const char* reaction);
+SendMsgCancelHackFn s_sendMsgCancelHack = nullptr;
+StartHitReactionFn  s_startHitReaction  = nullptr;
+
+void forceKillHack140(PlayerHackKeeper* keeper) {
+    if (!keeper || !s_sendMsgCancelHack) return;
+    auto* base = reinterpret_cast<std::uint8_t*>(keeper);
+    void* parent_actor  = *reinterpret_cast<void**>(base + 0x00);
+    void* parent_sensor = *reinterpret_cast<void**>(base + 0x50);
+    void* hack_actor    = *reinterpret_cast<void**>(base + 0x68);
+    void* hack_sensor   = *reinterpret_cast<void**>(base + 0x70);
+    *(base + 0x59) = 1;
+    if (!s_sendMsgCancelHack(hack_sensor, parent_sensor)) {
+        if (s_startHitReaction && parent_actor) {
+            s_startHitReaction(parent_actor, "\xe3\x83\x8f\xe3\x83\x83\xe3\x82\xaf\xe8\xa7\xa3\xe9\x99\xa4");
+        }
+    }
+    *(base + 0x59) = 0;
+    if (hack_actor) {
+        auto* vtable = *reinterpret_cast<void***>(hack_actor);
+        auto kill_fn = reinterpret_cast<void (*)(void*)>(vtable[0x28 / sizeof(void*)]);
+        kill_fn(hack_actor);
+    }
+}
 
 // Gentler release for the 7 inanimate captures in kCapsUsingTryEscape below.
 // No actor despawn, safe because those caps have no intro state machine to
@@ -153,7 +184,7 @@ void installCaptureStartHook() {
     captureStartHook.installAtSym<
         "_ZN16PlayerHackKeeper9startHackEPN2al9HitSensorES2_PNS0_9LiveActorE">();
 
-    const ptr addr = hk::ro::lookupSymbol(kGetCurrentHackNameSym);
+    const ptr addr = smoap::util::lookupSymbol(kGetCurrentHackNameSym);
     if (addr == 0) {
         SMOAP_LOG_ERROR("getCurrentHackName lookup FAILED");
     } else {
@@ -162,20 +193,32 @@ void installCaptureStartHook() {
                        static_cast<unsigned long>(addr));
     }
 
-    const ptr fkh_addr = hk::ro::lookupSymbol(smoap::sym::kPlayerHackKeeperForceKillHack);
-    if (fkh_addr == 0) {
-        SMOAP_LOG_ERROR("forceKillHack lookup FAILED — M7 deny path disabled");
-    } else {
+    const ptr fkh_addr = smoap::util::lookupSymbol(smoap::sym::kPlayerHackKeeperForceKillHack);
+    if (fkh_addr != 0) {
         s_forceKillHack = reinterpret_cast<ForceKillHackFn>(fkh_addr);
         SMOAP_LOG_INFO("forceKillHack resolved @ 0x%lx",
                        static_cast<unsigned long>(fkh_addr));
+    } else {
+        const ptr cancel_addr = smoap::util::lookupSymbol(
+            "_ZN2rs17sendMsgCancelHackEPN2al9HitSensorES2_");
+        const ptr react_addr = smoap::util::lookupSymbol(
+            "_ZN2al16startHitReactionEPKNS_9LiveActorEPKc");
+        if (cancel_addr != 0) {
+            s_sendMsgCancelHack = reinterpret_cast<SendMsgCancelHackFn>(cancel_addr);
+            s_startHitReaction  = reinterpret_cast<StartHitReactionFn>(react_addr);
+            s_forceKillHack     = &forceKillHack140;
+            SMOAP_LOG_INFO("forceKillHack synthesized via sendMsgCancelHack @ 0x%lx",
+                           static_cast<unsigned long>(cancel_addr));
+        } else {
+            SMOAP_LOG_ERROR("forceKillHack lookup FAILED — M7 deny path disabled");
+        }
     }
 
     // M7: resolve tryEscapeHack. Failure is non-fatal — kCapsUsingTryEscape
     // captures fall back to forceKillHack (same end state, modulo the
     // captured-actor despawn visual). Logged once at install time so the
     // fallback is visible.
-    const ptr teh_addr = hk::ro::lookupSymbol(smoap::sym::kPlayerHackKeeperTryEscapeHack);
+    const ptr teh_addr = smoap::util::lookupSymbol(smoap::sym::kPlayerHackKeeperTryEscapeHack);
     if (teh_addr == 0) {
         SMOAP_LOG_WARN("tryEscapeHack lookup FAILED — inanimate caps fall "
                        "back to forceKillHack");
@@ -190,7 +233,7 @@ void installCaptureStartHook() {
     // and lets the capture through ungated). Failing closed beats firing
     // forceKillHack mid-cinematic, which crashes T-Rex (the failure mode
     // that pushed prior versions to the fixed-delay design).
-    const ptr iah_addr = hk::ro::lookupSymbol(smoap::sym::kPlayerHackKeeperIsActiveHackStartDemo);
+    const ptr iah_addr = smoap::util::lookupSymbol(smoap::sym::kPlayerHackKeeperIsActiveHackStartDemo);
     if (iah_addr == 0) {
         SMOAP_LOG_ERROR("isActiveHackStartDemo lookup FAILED — M7 deny path "
                         "disabled (captures ungated)");

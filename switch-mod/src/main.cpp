@@ -289,18 +289,17 @@ extern "C" void hkMain() {
     SMOAP_LOG_INFO("resolving M6-phase-C snapshot enumeration symbols");
     smoap::game::installSnapshotSymbols();
 
-    // CreditsStartHook is now Strategy A — inline BL patch at +0x4C54A4 via
-    // hk::hook::writeBranchLinkAtMainOffset. Matches Kgamer77/SMOO-Plus-Hakkun
-    // (the other public Hakkun-based SMO Archipelago project) verbatim.
-    SMOAP_LOG_INFO("installing CreditsStartHook (Strategy A: +0x4C54A4 BL inline)");
+    // CreditsStartHook is Strategy A — inline BL patch at +0x46B944 via
+    // hk::hook::writeBranchLinkAtMainOffset inside StaffRollScene::init.
+    SMOAP_LOG_INFO("installing CreditsStartHook (Strategy A: +0x46B944 BL inline)");
     smoap::hooks::installCreditsStartHook();
 
-    // ShopItemMessageHook — inline BL patches at +0x2089C4 and +0x208A44
+    // ShopItemMessageHook — inline BL patches at +0x1E438C and +0x1E4410
     // (ShopLayoutInfo::updateItemPartsData call sites for
     // al::getSystemMessageString). Substitutes AP-aware labels into shop
     // moon slots; non-moon slots fall through to vanilla. Bridge ships the
     // {(fileName, key) → label} table via `shop_labels` wire message.
-    SMOAP_LOG_INFO("installing ShopItemMessageHook (BL inline at +0x2089C4 / +0x208A44)");
+    SMOAP_LOG_INFO("installing ShopItemMessageHook (BL inline at +0x1E438C / +0x1E4410)");
     smoap::hooks::installShopItemMessageHook();
 
     SMOAP_LOG_INFO("installing CappyMessenger text-lookup trampolines (4)");

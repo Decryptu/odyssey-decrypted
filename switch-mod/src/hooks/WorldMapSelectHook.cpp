@@ -132,9 +132,9 @@ HkTrampoline<bool, GameDataHolderWriter, const char*> tryChangeWarpHoleHook =
 }  // namespace
 
 void installWorldMapSelectHook() {
-    SMOAP_LOG_INFO("installing M7 Path A Layer 1 (calcNextLocked, 2 overloads)");
-    calcNextLockedLayoutHook.installAtSym<
-        "_ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al11LayoutActorEi">();
+    // SMO 1.4.0 dead-stripped the unused LayoutActor* overload of
+    // calcNextLockedWorldIdForWorldMap; only the Scene* overload exists.
+    SMOAP_LOG_INFO("installing M7 Path A Layer 1 (calcNextLocked, Scene* overload)");
     calcNextLockedSceneHook.installAtSym<
         "_ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al5SceneEi">();
 

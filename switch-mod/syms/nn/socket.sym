@@ -11,7 +11,7 @@
 // (`l`/`m`) mangling, not `long long`/`unsigned long long` (`x`/`y`) — see
 // project_aarch64_s64_mangling_trap.md.
 
-@smo:100
+@sdk
 
 // nn::Result Initialize(void* pool, ulong poolSize, ulong allocPoolSize, int concurLimit)
 _ZN2nn6socket10InitializeEPvmmi

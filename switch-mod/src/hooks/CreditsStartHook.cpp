@@ -33,7 +33,7 @@ namespace smoap::hooks {
 
 namespace {
 
-inline constexpr ptrdiff_t kCreditsStartPatchOffset = 0x4C54A4;
+inline constexpr ptrdiff_t kCreditsStartPatchOffset = 0x46B944;
 
 // Replaces the BL at +0x4C54A4. The original BL inside
 // StaffRollScene::init calls al::Scene::initDrawSystemInfo(info); we

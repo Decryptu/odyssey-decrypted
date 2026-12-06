@@ -9,6 +9,7 @@
 #include "../ap/ApState.hpp"
 #include "../hooks/HookSymbols.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 
 namespace smoap::game {
 
@@ -40,7 +41,7 @@ bool        g_ready = false;
 
 template <typename Fn>
 bool resolveOne(Fn& slot, const char* mangled, const char* tag) {
-    const ptr addr = hk::ro::lookupSymbol(mangled);
+    const ptr addr = smoap::util::lookupSymbol(mangled);
     if (addr == 0) {
         SMOAP_LOG_ERROR("OdysseyRescue: %s lookup FAILED", tag);
         slot = nullptr;

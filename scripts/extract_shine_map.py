@@ -89,6 +89,7 @@ else:
     _APPDATA_ROOT = Path.home() / ".local" / "share" / "SMOArchipelago"
 DEFAULT_HACTOOL_FALLBACK = _APPDATA_ROOT / "hactool.exe"
 LEGACY_HACTOOL_FALLBACK = _APPDATA_ROOT / "bundled" / "hactool.exe"
+DEFAULT_NSTOOL_FALLBACK = _APPDATA_ROOT / ("nstool.exe" if os.name == "nt" else "nstool")
 
 DEFAULT_ROMFS_CACHE = REPO_ROOT / ".romfs-cache"
 # Default output: the client's gitignored data dir. (These pointed at
@@ -836,6 +837,102 @@ def resolve_hactool(arg: Path | None) -> Path:
     )
 
 
+def resolve_nstool(arg: Path | None) -> Path:
+    if arg is not None:
+        if arg.exists():
+            return arg
+        sys.exit(f"ERROR: --nstool path {arg} does not exist")
+    on_path = shutil.which("nstool") or shutil.which("nstool.exe")
+    if on_path:
+        return Path(on_path)
+    if DEFAULT_NSTOOL_FALLBACK.exists():
+        return DEFAULT_NSTOOL_FALLBACK
+    sys.exit(
+        f"ERROR: nstool not found on PATH or at {DEFAULT_NSTOOL_FALLBACK}.\n"
+        f"Install nstool v1.9.2+ or pass --nstool <path>."
+    )
+
+
+def extract_romfs_update_nstool(
+    base_nsp: Path,
+    update_nsp: Path,
+    keys: Path,
+    nstool: Path,
+    cache: Path,
+) -> None:
+    """Extract only SystemData/ and LocalizedData/USen/MessageData/ from a
+    Base + Update NSP pair using nstool (fast selective extraction, ~5 MB)."""
+    shine_sentinel = cache / "SystemData" / "ShineInfo.szs"
+    msg_sentinel = cache / "LocalizedData" / "USen" / "MessageData" / "StageMessage.szs"
+    if shine_sentinel.exists() and msg_sentinel.exists():
+        print(f"[extract] using cached RomFS at {cache}", file=sys.stderr, flush=True)
+        return
+    if not base_nsp.exists():
+        sys.exit(f"ERROR: base NSP not found: {base_nsp}")
+    if not update_nsp.exists():
+        sys.exit(f"ERROR: update NSP not found: {update_nsp}")
+    if not keys.exists():
+        sys.exit(f"ERROR: prod.keys not found: {keys}")
+
+    import tempfile
+    tmp_root = Path(tempfile.mkdtemp(prefix="smoap-nstool-"))
+    try:
+        base_pfs = tmp_root / "base_pfs0"
+        upd_pfs = tmp_root / "upd_pfs0"
+        base_pfs.mkdir()
+        upd_pfs.mkdir()
+
+        print(f"[extract] unpacking Base NSP PFS0 with nstool...", file=sys.stderr, flush=True)
+        r = subprocess.run(
+            [str(nstool), "-t", "pfs", "-x", "/", str(base_pfs), str(base_nsp)],
+            capture_output=True, text=True,
+        )
+        if r.returncode != 0:
+            sys.exit(f"ERROR: nstool failed to unpack base NSP:\n{r.stdout}\n{r.stderr}")
+
+        print(f"[extract] unpacking Update NSP PFS0 with nstool...", file=sys.stderr, flush=True)
+        r = subprocess.run(
+            [str(nstool), "-t", "pfs", "-x", "/", str(upd_pfs), str(update_nsp)],
+            capture_output=True, text=True,
+        )
+        if r.returncode != 0:
+            sys.exit(f"ERROR: nstool failed to unpack update NSP:\n{r.stdout}\n{r.stderr}")
+
+        base_ncas = sorted(base_pfs.glob("*.nca"), key=lambda p: p.stat().st_size, reverse=True)
+        upd_ncas = sorted(upd_pfs.glob("*.nca"), key=lambda p: p.stat().st_size, reverse=True)
+        if not base_ncas or not upd_ncas:
+            sys.exit("ERROR: could not locate Program NCA in Base or Update NSP")
+        base_prog = base_ncas[0]
+        upd_prog = upd_ncas[0]
+        tiks = list(upd_pfs.glob("*.tik"))
+
+        sys_out = cache / "SystemData"
+        msg_out = cache / "LocalizedData" / "USen" / "MessageData"
+        sys_out.mkdir(parents=True, exist_ok=True)
+        msg_out.mkdir(parents=True, exist_ok=True)
+
+        base_cmd = [str(nstool), "-k", str(keys), "--basenca", str(base_prog)]
+        if tiks:
+            base_cmd += ["--tik", str(tiks[0])]
+
+        for vpath, dest in [
+            ("/1/SystemData", sys_out),
+            ("/1/LocalizedData/USen/MessageData", msg_out),
+        ]:
+            print(f"[extract] extracting {vpath} from patched 1.4.0 RomFS...", file=sys.stderr, flush=True)
+            r = subprocess.run(
+                base_cmd + ["-x", vpath, str(dest), str(upd_prog)],
+                capture_output=True, text=True,
+            )
+            if r.returncode != 0:
+                sys.exit(f"ERROR: nstool failed extracting {vpath}:\n{r.stdout}\n{r.stderr}")
+
+        if not shine_sentinel.exists() or not msg_sentinel.exists():
+            sys.exit(f"ERROR: expected RomFS files missing under {cache} after nstool extract")
+    finally:
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+
 @dataclass
 class _HactoolResult:
     """Outcome of one hactool invocation. Caller decides what's fatal.
@@ -1359,9 +1456,12 @@ def main(argv: list[str] | None = None) -> int:
         epilog=__doc__.split("\n\n", 1)[1] if "\n\n" in __doc__ else "",
     )
     ap.add_argument("--nsp", type=Path, default=None,
-                    help=f"SMO 1.0.0 NSP (default: {DEFAULT_NSP})")
+                    help=f"SMO Base NSP (default: {DEFAULT_NSP})")
+    ap.add_argument("--update-nsp", type=Path, default=None,
+                    help="SMO v1.4.0 Update NSP (used with --nsp via nstool "
+                         "to extract patched 1.4.0 RomFS metadata)")
     ap.add_argument("--xci", type=Path, default=None,
-                    help="SMO 1.0.0 XCI cartridge dump. Mutually exclusive "
+                    help="SMO XCI cartridge dump. Mutually exclusive "
                          "with --nsp. Requires title.keys (NSPs ship a .tik; "
                          "XCIs do not).")
     ap.add_argument("--keys", type=Path, default=DEFAULT_KEYS,
@@ -1373,6 +1473,8 @@ def main(argv: list[str] | None = None) -> int:
                          "together)")
     ap.add_argument("--hactool", type=Path, default=None,
                     help=f"hactool path (default: PATH, then {DEFAULT_HACTOOL_FALLBACK})")
+    ap.add_argument("--nstool", type=Path, default=None,
+                    help=f"nstool path for --update-nsp (default: PATH, then {DEFAULT_NSTOOL_FALLBACK})")
     ap.add_argument("--romfs-cache", type=Path, default=DEFAULT_ROMFS_CACHE,
                     help=f"romfs extract dir (default: {DEFAULT_ROMFS_CACHE}, gitignored)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT,
@@ -1429,18 +1531,27 @@ def main(argv: list[str] | None = None) -> int:
                 )
         print(f"[extract] dump: kind={dump_kind} path={dump_path}",
               file=sys.stderr, flush=True)
-        hactool = resolve_hactool(args.hactool)
-        # Default title.keys to the same directory as prod.keys — that's
-        # where Lockpick_RCM drops both in a single run, and where users
-        # who relocate prod.keys typically expect title.keys to live too.
-        # hactool itself defaults to $HOME/.switch/title.keys regardless
-        # of -k, which silently breaks XCI decode when --keys points
-        # elsewhere; passing --titlekey= explicitly closes that gap.
-        title_keys = args.titlekey if args.titlekey is not None \
-            else args.keys.parent / "title.keys"
-        extract_romfs(dump_path, dump_kind, args.keys, hactool, args.romfs_cache,
-                      title_keys=title_keys)
-        romfs = args.romfs_cache
+        if args.update_nsp is not None:
+            if dump_kind != "nsp":
+                return _fail("--update-nsp must be paired with --nsp (Base NSP)")
+            nstool = resolve_nstool(args.nstool)
+            extract_romfs_update_nstool(
+                dump_path, args.update_nsp, args.keys, nstool, args.romfs_cache
+            )
+            romfs = args.romfs_cache
+        else:
+            hactool = resolve_hactool(args.hactool)
+            # Default title.keys to the same directory as prod.keys — that's
+            # where Lockpick_RCM drops both in a single run, and where users
+            # who relocate prod.keys typically expect title.keys to live too.
+            # hactool itself defaults to $HOME/.switch/title.keys regardless
+            # of -k, which silently breaks XCI decode when --keys points
+            # elsewhere; passing --titlekey= explicitly closes that gap.
+            title_keys = args.titlekey if args.titlekey is not None \
+                else args.keys.parent / "title.keys"
+            extract_romfs(dump_path, dump_kind, args.keys, hactool, args.romfs_cache,
+                          title_keys=title_keys)
+            romfs = args.romfs_cache
 
     try:
         resolved, review = extract(romfs)

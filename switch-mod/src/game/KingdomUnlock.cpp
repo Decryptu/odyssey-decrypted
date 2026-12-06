@@ -8,6 +8,7 @@
 #include "../ap/ApState.hpp"
 #include "../hooks/HookSymbols.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 
 namespace smoap::game {
 
@@ -33,7 +34,7 @@ const char* kingdomForBit(std::uint8_t bit) {
 }
 
 void installDepositKingdomLookupSymbol() {
-    const ptr addr = hk::ro::lookupSymbol(
+    const ptr addr = smoap::util::lookupSymbol(
         smoap::sym::kGameDataFunctionGetCurrentWorldIdNoDevelop);
     if (addr == 0) {
         SMOAP_LOG_ERROR("getCurrentWorldIdNoDevelop lookup FAILED — "
@@ -47,7 +48,7 @@ void installDepositKingdomLookupSymbol() {
 }
 
 void installPayShineSnapshotSymbol() {
-    const ptr addr = hk::ro::lookupSymbol(
+    const ptr addr = smoap::util::lookupSymbol(
         smoap::sym::kGameDataFunctionGetPayShineNumByWorld);
     if (addr == 0) {
         SMOAP_LOG_ERROR("getPayShineNum lookup FAILED — "
