@@ -100,7 +100,7 @@
       </details>`;
     }).filter(Boolean).join('');
 
-    container.innerHTML = html || '<p style="color:var(--text-muted)">No options match the current filter.</p>';
+    container.innerHTML = html || '<p style="color:var(--smo-ink-muted)">No options match the current filter.</p>';
   }
 
   function updateSidebar() {
@@ -251,14 +251,14 @@
       const res = await fetch('./yaml-schema.json');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       schema = await res.json();
-      $('world-version').textContent = `· v${schema.world_version} · SMO ${schema.target_smo_version}`;
+      $('world-version').textContent = `v${schema.world_version} · SMO ${schema.target_smo_version}`;
       resetToDefaults();
       bindEvents();
       renderPresets();
       renderGroups();
       updateSidebar();
     } catch (err) {
-      $('groups-container').innerHTML = `<p style="color:var(--red-bright)">Failed to load yaml-schema.json: ${err.message}</p>`;
+      $('groups-container').innerHTML = `<p style="color:var(--smo-red)">Failed to load yaml-schema.json: ${err.message}</p>`;
     }
   }
 

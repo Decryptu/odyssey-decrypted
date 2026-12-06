@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="First-party YAML generator for Odyssey Decrypted (Super Mario Odyssey Archipelago), synced directly from the shipped world options.">
   <title>YAML Generator — Odyssey Decrypted</title>
-  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/logo.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@500;600;700;800&display=swap">
   <script src="./yaml-core.js" defer></script>
   <script src="./yaml-ui.js" defer></script>
 </head>
 <body>
   <header class="bar">
     <a class="brand" href="./">
-      <img src="./assets/logo.svg" alt="" width="28" height="28">
+      <img src="./assets/logo.png" alt="Captured Luncheon Kingdom Meat with Mario's cap and mustache" width="46" height="30">
       <span>Odyssey Decrypted</span>
     </a>
     <nav aria-label="Project">
@@ -27,13 +27,18 @@
     </nav>
   </header>
 
-  <main class="yaml-main">
-    <section class="yaml-hero">
-      <p class="eyebrow">First-party Archipelago options <span id="world-version"></span></p>
-      <h1>YAML Generator</h1>
-      <p class="lede">Pick a preset or customize every shipped Super Mario Odyssey option. Problematic combinations are flagged before you download.</p>
-    </section>
+  <section class="yaml-band" aria-label="YAML Generator Header">
+    <div class="yaml-band-inner">
+      <div class="wardrobe-split">
+        <h1>YAML Generator</h1>
+        <span class="wardrobe-divider" aria-hidden="true"></span>
+        <p>Pick a preset or customize every shipped Super Mario Odyssey option. Problematic combinations are flagged before you download.</p>
+      </div>
+      <span class="wardrobe-badge" id="world-version">SMO 1.4.0</span>
+    </div>
+  </section>
 
+  <main class="yaml-main">
     <section aria-labelledby="presets-h">
       <div class="section-head">
         <h2 id="presets-h">Presets</h2>
@@ -77,7 +82,7 @@
         </div>
 
         <div id="groups-container" class="groups-container">
-          <p style="color:var(--text-muted)">Loading option schema…</p>
+          <p style="color:var(--smo-ink-muted)">Loading option schema…</p>
         </div>
       </section>
 
@@ -115,8 +120,15 @@
     </div>
   </main>
 
-  <footer class="bar foot">
-    <span>Odyssey Decrypted · Unofficial fan project, not affiliated with Nintendo.</span>
+  <footer class="smo-foot">
+    <div class="foot-left">
+      <span class="joycon-icon" aria-hidden="true"><span></span><span></span></span>
+      <span>Odyssey Decrypted · Unofficial fan project, not affiliated with Nintendo.</span>
+    </div>
+    <div class="foot-prompts">
+      <a href="./"><span class="btn-glyph">B</span> Back to Setup</a>
+      <a href="https://github.com/Decryptu/odyssey-decrypted"><span class="btn-glyph">Y</span> GitHub</a>
+    </div>
   </footer>
 </body>
 </html>

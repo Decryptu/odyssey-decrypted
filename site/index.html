@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Odyssey Decrypted: Super Mario Odyssey v1.4.0 Archipelago randomizer hub, interactive setup checklist, and first-party YAML generator.">
   <title>Odyssey Decrypted — Super Mario Odyssey Archipelago</title>
-  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/logo.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@500;600;700;800&display=swap">
   <script src="./setup.js" defer></script>
 </head>
 <body>
   <header class="bar">
     <a class="brand" href="./">
-      <img src="./assets/logo.svg" alt="" width="28" height="28">
+      <img src="./assets/logo.png" alt="Captured Luncheon Kingdom Meat with Mario's cap and mustache" width="46" height="30">
       <span>Odyssey Decrypted</span>
     </a>
     <nav aria-label="Project">
@@ -26,112 +26,139 @@
     </nav>
   </header>
 
-  <main>
-    <section class="hero">
-      <img class="hero-logo" src="./assets/logo.svg" alt="Odyssey Decrypted emblem" width="96" height="96">
-      <p class="eyebrow">Super Mario Odyssey v1.4.0 · Archipelago Multiworld</p>
-      <h1>Odyssey <span>Decrypted</span></h1>
-      <p class="lede">Randomize Power Moons and Captures across kingdoms and share items with friends in an Archipelago multiworld — targeting SMO <strong>v1.4.0</strong> on Eden, Ryujinx, and modded Switch hardware.</p>
-      <div class="cta-row">
-        <a class="btn primary" href="#setup">Start Interactive Setup</a>
-        <a class="btn gold" href="./yaml.html">Open YAML Generator</a>
-        <a class="btn" href="https://github.com/Decryptu/odyssey-decrypted/releases">Releases</a>
-        <a class="btn ghost" href="https://github.com/Decryptu/odyssey-decrypted/blob/main/ROADMAP.md">Roadmap</a>
-      </div>
-    </section>
+  <section class="smo-hero" aria-label="Introduction">
+    <div class="smo-hero-inner">
+      <div>
+        <span class="smo-tag">SMO v1.4.0 · Archipelago Multiworld</span>
+        <h1>Odyssey Decrypted</h1>
+        <p class="lede">Randomize Power Moons and Captures across kingdoms and share items with friends in Archipelago — built for <strong>Super Mario Odyssey v1.4.0</strong> on Eden, Ryujinx, and modded Switch.</p>
 
-    <section id="setup" class="panel" aria-labelledby="setup-h">
-      <header class="panel-head">
-        <h2 id="setup-h">Interactive Setup Checklist</h2>
-        <p>Answer the decision tree below to get the exact steps for your setup. Your choices and checkmarks are saved in this browser.</p>
+        <ul class="title-menu">
+          <li><a class="is-primary" href="#setup">Start Interactive Setup</a></li>
+          <li><a href="./yaml.html">Open YAML Generator</a></li>
+          <li><a href="https://github.com/Decryptu/odyssey-decrypted/releases">Download Releases</a></li>
+        </ul>
+        <div class="title-menu-secondary">
+          <a href="#status">Project Status</a>
+          <a href="https://github.com/Decryptu/odyssey-decrypted/blob/main/ROADMAP.md">Roadmap</a>
+          <a href="https://github.com/Decryptu/odyssey-decrypted">Source on GitHub</a>
+        </div>
+      </div>
+
+      <div class="hero-mascot">
+        <img src="./assets/logo.png" alt="Super Mario Odyssey Meat capture wearing Mario's cap and mustache" width="241" height="156">
+        <div class="mascot-caption">
+          <span class="cap-num">#40</span>
+          <span>Spicy Meatball Overdrive</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <section id="setup" class="smo-section" aria-labelledby="setup-h">
+      <header class="guide-head">
+        <div>
+          <h2 id="setup-h">Interactive Setup Checklist</h2>
+          <p>Pick your setup below to generate the exact steps. Your choices and checkmarks are saved in this browser.</p>
+        </div>
         <div class="progress-wrap" aria-live="polite">
           <div class="track"><div class="fill" id="setup-fill"></div></div>
           <span class="count" id="setup-count">0 / 0</span>
         </div>
       </header>
 
-      <div id="setup-wizard" class="decision-tree">
-        <fieldset class="choice-group">
-          <legend>1. What is your role?</legend>
-          <div class="choice-grid">
-            <label class="choice-card">
-              <input type="radio" name="role" value="join" checked>
-              <div><strong>Joining a game</strong><small>Someone else generates the seed and shares the room address.</small></div>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="role" value="host">
-              <div><strong>Hosting a multiworld</strong><small>You collect everyone's YAMLs, generate the seed, and open the room.</small></div>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="role" value="solo">
-              <div><strong>Playing solo</strong><small>You generate and host your own single-player Archipelago seed.</small></div>
-            </label>
-          </div>
-        </fieldset>
+      <div class="tray">
+        <div id="setup-wizard" class="decision-tree">
+          <fieldset class="choice-group">
+            <legend>1. What is your role?</legend>
+            <div class="choice-grid">
+              <label class="choice-card">
+                <input type="radio" name="role" value="join" checked>
+                <div><strong>Joining a game</strong><small>Someone else generates the seed and shares the room address.</small></div>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="role" value="host">
+                <div><strong>Hosting a multiworld</strong><small>You collect everyone's YAMLs, generate the seed, and open the room.</small></div>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="role" value="solo">
+                <div><strong>Playing solo</strong><small>You generate and host your own single-player Archipelago seed.</small></div>
+              </label>
+            </div>
+          </fieldset>
 
-        <fieldset class="choice-group">
-          <legend>2. Where are you playing Super Mario Odyssey?</legend>
-          <div class="choice-grid">
-            <label class="choice-card">
-              <input type="radio" name="platform" value="eden" checked>
-              <div><strong>Eden (PC Emulator)</strong><small>Windows/Linux PC running Eden with your v1.4.0 dump.</small></div>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="platform" value="ryujinx">
-              <div><strong>Ryujinx (PC Emulator)</strong><small>PC emulator with Atmosphere-style mod folder.</small></div>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="platform" value="switch">
-              <div><strong>Modded Switch</strong><small>Nintendo Switch running Atmosphere CFW on the same LAN as your PC.</small></div>
-            </label>
-          </div>
-        </fieldset>
+          <fieldset class="choice-group">
+            <legend>2. Where are you playing Super Mario Odyssey?</legend>
+            <div class="choice-grid">
+              <label class="choice-card">
+                <input type="radio" name="platform" value="eden" checked>
+                <div><strong>Eden (PC Emulator)</strong><small>Windows/Linux PC running Eden with your v1.4.0 dump.</small></div>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="platform" value="ryujinx">
+                <div><strong>Ryujinx (PC Emulator)</strong><small>PC emulator with Atmosphere-style mod folder.</small></div>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="platform" value="switch">
+                <div><strong>Modded Switch</strong><small>Nintendo Switch running Atmosphere CFW on the same LAN as your PC.</small></div>
+              </label>
+            </div>
+          </fieldset>
 
-        <fieldset class="choice-group" id="group-hosting" hidden>
-          <legend>3. How will you host the Archipelago room?</legend>
-          <div class="choice-grid">
-            <label class="choice-card">
-              <input type="radio" name="hosting" value="web" checked>
-              <div><strong>archipelago.gg (Online)</strong><small>Upload the generated <code>AP_*.zip</code> to archipelago.gg — no port forwarding.</small></div>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="hosting" value="local">
-              <div><strong>Local Archipelago Host</strong><small>Run the server directly from Archipelago Launcher (great for solo or LAN).</small></div>
-            </label>
-          </div>
-        </fieldset>
+          <fieldset class="choice-group" id="group-hosting" hidden>
+            <legend>3. How will you host the Archipelago room?</legend>
+            <div class="choice-grid">
+              <label class="choice-card">
+                <input type="radio" name="hosting" value="web" checked>
+                <div><strong>archipelago.gg (Online)</strong><small>Upload the generated <code>AP_*.zip</code> to archipelago.gg — no port forwarding.</small></div>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="hosting" value="local">
+                <div><strong>Local Archipelago Host</strong><small>Run the server directly from Archipelago Launcher (great for solo or LAN).</small></div>
+              </label>
+            </div>
+          </fieldset>
 
-        <fieldset class="choice-group">
-          <legend>4. Optional tracker</legend>
-          <div class="choice-grid">
-            <label class="choice-card">
-              <input type="radio" name="tracker" value="builtin" checked>
-              <div><strong>Built-in Meatballs Client tab</strong><small>No extra download — shows moons, captures, and reachable checks inside the client.</small></div>
-            </label>
-            <label class="choice-card">
-              <input type="radio" name="tracker" value="poptracker">
-              <div><strong>PopTracker auto-tracker</strong><small>Standalone map tracker with automatic AP item/location sync.</small></div>
-            </label>
-          </div>
-        </fieldset>
+          <fieldset class="choice-group">
+            <legend>4. Optional tracker</legend>
+            <div class="choice-grid">
+              <label class="choice-card">
+                <input type="radio" name="tracker" value="builtin" checked>
+                <div><strong>Built-in Meatballs Client tab</strong><small>No extra download — shows moons, captures, and reachable checks inside the client.</small></div>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="tracker" value="poptracker">
+                <div><strong>PopTracker auto-tracker</strong><small>Standalone map tracker with automatic AP item/location sync.</small></div>
+              </label>
+            </div>
+          </fieldset>
+        </div>
       </div>
 
-      <ol class="steps" id="setup-steps"></ol>
+      <div class="steps-wrap">
+        <ol class="steps" id="setup-steps"></ol>
+      </div>
 
       <div class="banner-ok" id="setup-done" hidden>All steps complete — have fun on your Odyssey!</div>
       <p class="note-warn" id="setup-storage" hidden>Browser storage is unavailable; checkmarks will not persist after reload.</p>
 
       <div class="setup-footer">
-        <span style="color:var(--text-muted);font-size:0.86rem;">Tip: Always start a fresh SMO save before opening Meatballs Client.</span>
+        <span>Tip: Always start a fresh SMO save before opening Meatballs Client.</span>
         <button type="button" class="btn subtle" id="setup-reset">Reset progress</button>
       </div>
     </section>
 
-    <section id="status" class="panel" aria-labelledby="status-h">
-      <header class="panel-head">
-        <h2 id="status-h">Project Status</h2>
-        <p>Built on <a href="https://github.com/mdietz94/smo_archipelago">mdietz94/smo_archipelago</a> (<em>Spicy Meatball Overdrive</em>) and actively being ported from SMO 1.0.0 to <strong>SMO v1.4.0</strong>.</p>
-      </header>
+    <section id="status" class="smo-section" aria-labelledby="status-h">
+      <div class="wardrobe-band">
+        <div class="wardrobe-split">
+          <h2 id="status-h">Project Status</h2>
+          <span class="wardrobe-divider" aria-hidden="true"></span>
+          <p>Built on <a href="https://github.com/mdietz94/smo_archipelago">mdietz94/smo_archipelago</a> (<em>Spicy Meatball Overdrive</em>) and actively ported from SMO 1.0.0 to <strong>SMO v1.4.0</strong>.</p>
+        </div>
+        <span class="wardrobe-badge">v1.4.0</span>
+      </div>
+
       <div class="info-grid">
         <div class="info-box">
           <h3>Target Version</h3>
@@ -147,14 +174,22 @@
         </div>
         <div class="info-box">
           <h3>Bring Your Own Game</h3>
-          <p>No Nintendo assets or keys are distributed. Moon and capture tables are extracted locally from your own SMO dump.</p>
+          <p>No Nintendo dumps or keys are distributed. Moon and capture tables are extracted locally from your own SMO dump.</p>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="bar foot">
-    <span>Odyssey Decrypted · Unofficial fan project, not affiliated with Nintendo.</span>
+  <footer class="smo-foot">
+    <div class="foot-left">
+      <span class="joycon-icon" aria-hidden="true"><span></span><span></span></span>
+      <span>Odyssey Decrypted · Unofficial fan project, not affiliated with Nintendo.</span>
+    </div>
+    <div class="foot-prompts">
+      <a href="./yaml.html"><span class="btn-glyph">A</span> YAML Generator</a>
+      <a href="#setup"><span class="btn-glyph">B</span> Setup Guide</a>
+      <a href="https://github.com/Decryptu/odyssey-decrypted"><span class="btn-glyph">Y</span> GitHub</a>
+    </div>
   </footer>
 </body>
 </html>

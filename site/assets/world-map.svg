@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" fill="none" preserveAspectRatio="xMidYMid slice">
+  <rect width="1200" height="540" fill="#E60012"/>
+  <!-- Stylized continent silhouettes inspired by SMO's globe background -->
+  <g fill="#C90010" opacity="0.72">
+    <path d="M-40 40 L110 20 L195 75 L245 55 L320 115 L290 190 L215 215 L175 275 L105 260 L55 315 L-20 290 Z"/>
+    <path d="M360 -20 L495 10 L560 75 L525 145 L445 155 L395 105 L340 65 Z"/>
+    <path d="M275 275 L345 255 L415 295 L445 365 L385 415 L310 385 L260 330 Z"/>
+    <path d="M680 -30 L850 -10 L965 55 L1085 35 L1240 110 L1220 265 L1110 295 L1020 240 L945 280 L875 225 L825 145 L725 120 L660 45 Z"/>
+    <path d="M775 305 L895 295 L985 350 L1035 445 L955 520 L840 490 L760 420 Z"/>
+    <path d="M1070 345 L1165 320 L1235 375 L1215 470 L1115 460 L1055 410 Z"/>
+    <!-- Small islands -->
+    <circle cx="495" cy="245" r="14"/>
+    <circle cx="535" cy="272" r="8"/>
+    <circle cx="470" cy="282" r="6"/>
+    <circle cx="620" cy="185" r="11"/>
+    <circle cx="655" cy="215" r="7"/>
+    <circle cx="240" cy="445" r="16"/>
+    <circle cx="285" cy="468" r="9"/>
+  </g>
+  <!-- Polar-projection latitude & longitude grid -->
+  <g stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1">
+    <circle cx="560" cy="-140" r="260"/>
+    <circle cx="560" cy="-140" r="390"/>
+    <circle cx="560" cy="-140" r="520"/>
+    <circle cx="560" cy="-140" r="650"/>
+    <circle cx="560" cy="-140" r="780"/>
+    <line x1="560" y1="-140" x2="-120" y2="340"/>
+    <line x1="560" y1="-140" x2="60" y2="560"/>
+    <line x1="560" y1="-140" x2="290" y2="580"/>
+    <line x1="560" y1="-140" x2="510" y2="580"/>
+    <line x1="560" y1="-140" x2="730" y2="580"/>
+    <line x1="560" y1="-140" x2="960" y2="580"/>
+    <line x1="560" y1="-140" x2="1190" y2="520"/>
+    <line x1="560" y1="-140" x2="1300" y2="260"/>
+  </g>
+  <!-- Faint rotated kingdom watermark labels -->
+  <g fill="#FFFFFF" fill-opacity="0.16" font-family="Georgia, serif" font-weight="700" letter-spacing="8">
+    <text x="68" y="138" font-size="22" transform="rotate(24 68 138)">CASCADE</text>
+    <text x="920" y="110" font-size="24" transform="rotate(-18 920 110)">LUNCHEON KINGDOM</text>
+    <text x="860" y="425" font-size="20" transform="rotate(-12 860 425)">SEASIDE</text>
+    <text x="165" y="420" font-size="18" transform="rotate(14 165 420)">METRO KINGDOM</text>
+  </g>
+</svg>

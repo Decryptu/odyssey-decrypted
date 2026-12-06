@@ -166,6 +166,7 @@
               <span class="step-title">${title}</span>
               <p class="step-body">${body}</p>
             </div>
+            <span class="step-status" aria-hidden="true">Done</span>
           </label>
         </li>`;
       }).join('');
