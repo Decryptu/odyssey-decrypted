@@ -1,0 +1,391 @@
+{
+  "game": "Spicy Meatball Overdrive",
+  "world_version": "0.1.0",
+  "target_smo_version": "1.4.0",
+  "groups": [
+    {
+      "id": "core",
+      "title": "Core & Gameplay Modes",
+      "description": "Victory goal, capturesanity, Talkatoo mode, kingdom sweep, difficulty, and death link."
+    },
+    {
+      "id": "peace",
+      "title": "Kingdom Peace Moons",
+      "description": "Toggle post-story / peace-state moons for each kingdom."
+    },
+    {
+      "id": "clusters",
+      "title": "Moon Clusters",
+      "description": "Toggle optional high-effort moon clusters (minigames, hint art, long courses, etc.)."
+    },
+    {
+      "id": "counts",
+      "title": "Per-Kingdom Moon Caps",
+      "description": "Cap how many Power/Multi-Moons for each kingdom enter the item pool (excess becomes filler)."
+    }
+  ],
+  "presets": [
+    {
+      "id": "standard",
+      "name": "Standard Odyssey",
+      "summary": "Full game to Mushroom Kingdom with all default moon pools enabled.",
+      "values": {}
+    },
+    {
+      "id": "festival",
+      "name": "Quick Festival",
+      "summary": "Shorter run ending at the New Donk City Festival with kingdom sweep on exit.",
+      "values": {
+        "goal": "festival",
+        "sweep_kingdom_on_exit": true
+      }
+    },
+    {
+      "id": "capturesanity",
+      "name": "Capturesanity",
+      "summary": "Full game with all captures shuffled into the multiworld pool.",
+      "values": {
+        "capturesanity": true
+      }
+    },
+    {
+      "id": "casual",
+      "name": "Casual (Skip Tedious)",
+      "summary": "Skips minigames, hint art, tourist chain, long courses, precision captures, and Deep Woods.",
+      "values": {
+        "include_deep_woods_moons": false,
+        "include_minigame_moons": false,
+        "include_hint_art_moons": false,
+        "include_tourist_moons": false,
+        "include_long_course_moons": false,
+        "include_precision_capture_moons": false
+      }
+    },
+    {
+      "id": "talkatoo",
+      "name": "Talkatoo%",
+      "summary": "Talkatoo names 3 reachable AP moons at a time; use a dedicated fresh save.",
+      "values": {
+        "talkatoo_mode": true
+      }
+    },
+    {
+      "id": "hardcore",
+      "name": "Hardcore",
+      "summary": "Difficult movement logic, Capturesanity, and Death Link enabled.",
+      "values": {
+        "difficult_mode": true,
+        "capturesanity": true,
+        "death_link": true
+      }
+    }
+  ],
+  "options": [
+    {
+      "key": "goal",
+      "display_name": "Goal",
+      "group": "core",
+      "description": "Choose your victory condition. mushroom_kingdom: full game. Collect moons, clear Bowser, and arrive in the Mushroom Kingdom (default). festival: shorter game ending at the New Donk City Festival. Drops every kingdom past Metro, every Metro moon except the seven on the festival story path (Mechawiggler, the four band members, Powering Up the Station, and A Traditional Festival! itself), and the 15 captures that only exist in post-Metro kingdoms.",
+      "type": "choice",
+      "choices": [
+        "mushroom_kingdom",
+        "festival"
+      ],
+      "default": "mushroom_kingdom"
+    },
+    {
+      "key": "capturesanity",
+      "display_name": "Capturesanity",
+      "group": "core",
+      "description": "Shuffle all captures into the pool. Each 'Capture: X' location only grants its check once you've received the matching X capture item \u2014 capturing an enemy you haven't unlocked yanks Mario back out and grants no credit.",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "talkatoo_mode",
+      "display_name": "Talkatoo Mode",
+      "group": "core",
+      "description": "Talkatoo% mode: Talkatoo's speech bubble names 3 of YOUR AP-pool moons from the current kingdom, refilling as you collect them. Composable with the other include_* / capturesanity toggles \u2014 those still define which moons enter the pool; this option only changes how Talkatoo points at them. Non-AP moons are pre-marked as collected on save load so the world physically contains only AP locations (NOTE: destructive to the save; reserve this mode for AP-only playthroughs).",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "difficult_mode",
+      "display_name": "Difficult Mode",
+      "group": "core",
+      "description": "Difficult Mode: For non-beginners who know how to do certain 'hard' tricks, aka Dino Skip, jump long gaps with good movement, skip certain captures that are otherwise 'required' in a casual playthrough, and other things that any casual player might not do in their first playthrough. ONLY FOR EXPERIENCED PLAYERS!!!",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "sweep_kingdom_on_exit",
+      "display_name": "Sweep Kingdom on Exit",
+      "group": "core",
+      "description": "Sweep Kingdom on Exit: when Mario boards the Odyssey and flies out of a kingdom, every remaining AP location in that kingdom is sent automatically \u2014 even the moons you never touched. Leaving a kingdom already requires enough of its moons to power the Odyssey, so the sweep fires exactly when you'd normally move on. Only Power Moon locations are swept; Capture checks (capturesanity) still need the actual capture. Returning to a kingdom later and collecting a swept moon in-game is harmless \u2014 the check is already sent.",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "include_cap_peace_moons",
+      "display_name": "Include Cap Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip the small set of Cap Kingdom moons that are either only available after the kingdom's story is complete or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_cascade_peace_moons",
+      "display_name": "Include Cascade Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Cascade Kingdom moons that are only available after the kingdom's story is complete or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_sand_peace_moons",
+      "display_name": "Include Sand Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Sand Kingdom moons that are only available after the kingdom's story is complete (Tostarena moon-rock state) or are otherwise tedious to track down. Removes ~22 locations. Set together with multiple other 'include_...' toggles set to false, generation may fail.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_lake_peace_moons",
+      "display_name": "Include Lake Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Lake Kingdom moons that are only available after the kingdom's story is complete (Lake Lamode moon-rock state) or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_wooded_peace_moons",
+      "display_name": "Include Wooded Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Wooded Kingdom moons that are only available after the kingdom's story is complete (Steam Gardens moon-rock state) or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_lost_peace_moons",
+      "display_name": "Include Lost Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Lost Kingdom moons that are only available after the kingdom's story is complete or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_metro_peace_moons",
+      "display_name": "Include Metro Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Metro Kingdom moons that are only available after the kingdom's story (the New Donk City festival) is complete or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_snow_peace_moons",
+      "display_name": "Include Snow Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Snow Kingdom moons that are only available after the kingdom's story is complete (Shiveria moon-rock state) or are otherwise tedious to track down. Removes ~18 locations. Set together with multiple other 'include_...' toggles set to false, generation may fail.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_seaside_peace_moons",
+      "display_name": "Include Seaside Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Seaside Kingdom moons that are only available after the kingdom's story is complete (Bubblaine moon-rock state) or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_luncheon_peace_moons",
+      "display_name": "Include Luncheon Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Luncheon Kingdom moons that are only available after the kingdom's story is complete (Mount Volbono moon-rock state) or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_bowsers_peace_moons",
+      "display_name": "Include Bowser's Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Bowser's Kingdom moons that are only available after the kingdom's story is complete or are otherwise tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_cloud_peace_moons",
+      "display_name": "Include Cloud Kingdom Peace Moons",
+      "group": "peace",
+      "description": "Turn off to skip Cloud Kingdom side moons (e.g. Picture Match) that are tedious to track down.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_deep_woods_moons",
+      "display_name": "Include Deep Woods Moons",
+      "group": "clusters",
+      "description": "Turn off to skip the Wooded Kingdom Deep Woods moons (the foggy secret area): Rolling Rock / Glowing / Hard Rock in Deep Woods, By the Babbling Brook, Past the Peculiar Pipes, A Treasure Made from Coins, Beneath the Roots of the Moving Tree, Deep Woods Treasure Trap, Exploring for Treasure, Wandering in the Fog, Nut Hidden in the Fog.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_minigame_moons",
+      "display_name": "Include Minigame Moons",
+      "group": "clusters",
+      "description": "Turn off to skip RNG / minigame moons across kingdoms: Sand/Metro/Luncheon Kingdom Slots, Sand Quiz, Ocean Quiz, Sphynx's Treasure Vault, Beach Volleyball pair, Jump-Rope pair, Roulette Tower pair. Removes ~12 locations. Set together with multiple other 'include_...' toggles set to false, generation may fail.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_hint_art_moons",
+      "display_name": "Include Hint Art Moons",
+      "group": "clusters",
+      "description": "Turn off to skip moons that require interpreting Hint Art murals from other kingdoms: every 'Found with X Kingdom Art' moon plus Sand: Walking the Desert!.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_tourist_moons",
+      "display_name": "Include Tourist Moons",
+      "group": "clusters",
+      "description": "Turn off to skip the 'A Tourist in the X Kingdom' moons that require chained visits to a list of other kingdoms in sequence.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_long_course_moons",
+      "display_name": "Include Long Course Moons",
+      "group": "clusters",
+      "description": "Turn off to skip long obstacle-course / precision-platforming moons: Lake Jump-Grab-Climb, Wooded Flooding Pipeway / Elevator / Flower Road, Sand Strange Neighborhood, Luncheon Spinning Athletics / Fork Flickin', Seaside Narrow Valley / Stretch, Bowser's Dashing Clouds. Removes ~20 locations. Set together with multiple other 'include_...' toggles set to false, generation may fail.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "include_precision_capture_moons",
+      "display_name": "Include Precision Capture Moons",
+      "group": "clusters",
+      "description": "Turn off to skip moons that hinge on tedious precise control of a specific capture: Sand Bullet Bill Maze pair, Sand Invisible/Transparent Maze pair, Sand Jaxi Driver / Stunt, Metro Sharpshooting Under Siege, Metro RC Car Pro!, Bowser's Jizo cluster, Bowser's Pokio 'Poking' cluster. Removes ~15 locations. Set together with multiple other 'include_...' toggles set to false, generation may fail.",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "cascade_moon_count",
+      "display_name": "Cascade Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Cascade Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Cascade moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Cascade-flavored moons. Floor is the smallest count that still satisfies the Cascade kingdom gate.",
+      "type": "range",
+      "min": 3,
+      "max": 20,
+      "default": 20
+    },
+    {
+      "key": "sand_moon_count",
+      "display_name": "Sand Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Sand Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Sand moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Sand-flavored moons. Floor is the smallest count that still satisfies the Sand kingdom gate.",
+      "type": "range",
+      "min": 12,
+      "max": 62,
+      "default": 62
+    },
+    {
+      "key": "lake_moon_count",
+      "display_name": "Lake Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Lake Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Lake moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Lake-flavored moons. Floor is the smallest count that still satisfies the Lake kingdom gate.",
+      "type": "range",
+      "min": 6,
+      "max": 27,
+      "default": 27
+    },
+    {
+      "key": "wooded_moon_count",
+      "display_name": "Wooded Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Wooded Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Wooded moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Wooded-flavored moons. Floor is the smallest count that still satisfies the Wooded kingdom gate.",
+      "type": "range",
+      "min": 12,
+      "max": 50,
+      "default": 50
+    },
+    {
+      "key": "lost_moon_count",
+      "display_name": "Lost Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Lost Kingdom Power Moons in the AP item pool. Reducing this replaces the dropped Lost moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Lost-flavored moons. Floor is the smallest count that still satisfies the Lost kingdom gate (Lost has no Multi-Moon, so the floor equals the threshold directly).",
+      "type": "range",
+      "min": 10,
+      "max": 21,
+      "default": 21
+    },
+    {
+      "key": "metro_moon_count",
+      "display_name": "Metro Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Metro Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Metro moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Metro-flavored moons. Floor is the smallest count that still satisfies the Metro kingdom gate.",
+      "type": "range",
+      "min": 16,
+      "max": 53,
+      "default": 53
+    },
+    {
+      "key": "snow_moon_count",
+      "display_name": "Snow Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Snow Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Snow moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Snow-flavored moons. Floor is the smallest count that still satisfies the Snow kingdom gate.",
+      "type": "range",
+      "min": 8,
+      "max": 34,
+      "default": 34
+    },
+    {
+      "key": "seaside_moon_count",
+      "display_name": "Seaside Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Seaside Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Seaside moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Seaside-flavored moons. Floor is the smallest count that still satisfies the Seaside kingdom gate.",
+      "type": "range",
+      "min": 8,
+      "max": 50,
+      "default": 50
+    },
+    {
+      "key": "luncheon_moon_count",
+      "display_name": "Luncheon Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Luncheon Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Luncheon moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Luncheon-flavored moons. Floor is the smallest count that still satisfies the Luncheon kingdom gate.",
+      "type": "range",
+      "min": 14,
+      "max": 49,
+      "default": 49
+    },
+    {
+      "key": "ruined_moon_count",
+      "display_name": "Ruined Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Ruined Kingdom Power Moons (and the Multi-Moon) in the AP item pool. Reducing this replaces the dropped Ruined moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Ruined-flavored moons. Floor is the smallest count that still satisfies the Ruined kingdom gate (3 effective moons to repair the Odyssey and reach Bowser's Kingdom): one Multi-Moon alone clears it.",
+      "type": "range",
+      "min": 1,
+      "max": 4,
+      "default": 4
+    },
+    {
+      "key": "bowsers_moon_count",
+      "display_name": "Bowser's Kingdom Moon Count",
+      "group": "counts",
+      "description": "Number of Bowser's Kingdom Power Moons (and Multi-Moons) in the AP item pool. Reducing this replaces the dropped Bowser's moons with filler \u2014 the AP checks themselves stay; the player just receives fewer Bowser's-flavored moons. Floor is the smallest count that still satisfies the Bowser's kingdom gate.",
+      "type": "range",
+      "min": 6,
+      "max": 38,
+      "default": 38
+    },
+    {
+      "key": "death_link",
+      "display_name": "Death Link",
+      "group": "core",
+      "type": "toggle",
+      "default": false,
+      "description": "When you die, everyone else with Death Link enabled dies too (and vice versa)."
+    }
+  ]
+}

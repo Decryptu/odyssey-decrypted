@@ -1,0 +1,3 @@
+#!/bin/sh
+set -e
+python tools/check_public_metadata.py --pre-push

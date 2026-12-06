@@ -1,6 +1,13 @@
-# Spicy Meatball Overdrive
+# Odyssey Decrypted (Super Mario Odyssey Archipelago)
 
-An Archipelago client for **Super Mario Odyssey** on a modded Nintendo Switch.
+An Archipelago multiworld randomizer and client for **Super Mario Odyssey (v1.4.0)** on emulators (Eden, Ryujinx) and modded Nintendo Switch hardware.
+
+Forked from [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (*Spicy Meatball Overdrive*) and enhanced for **SMO v1.4.0** compatibility, Eden emulator support, and a self-hosted player hub.
+
+- **Player Hub & Setup Guide**: [decryptu.github.io/odyssey-decrypted](https://decryptu.github.io/odyssey-decrypted/)
+- **YAML Generator**: [decryptu.github.io/odyssey-decrypted/yaml.html](https://decryptu.github.io/odyssey-decrypted/yaml.html)
+- **Roadmap**: [ROADMAP.md](ROADMAP.md)
+- **Upstream Issue/PR Tracker**: [UPSTREAM_TRACKER.md](UPSTREAM_TRACKER.md)
 
 This project provides an in-game module that:
 
@@ -15,8 +22,8 @@ This project provides an in-game module that:
 
 ## Requirements
 
-- **Super Mario Odyssey 1.0.0**
-- **Switch firmware 21.x or 22, with Atmosphere CFW** — or an **emulator**
+- **Super Mario Odyssey 1.4.0** (port from 1.0.0 in progress — see [ROADMAP.md](ROADMAP.md))
+- **Eden or Ryujinx emulator**, or a **modded Switch (Atmosphere CFW)**
 - **Windows or Linux PC** on the same LAN as the Switch
 - **Archipelago, Python 3.12, LLVM 19, msys2 mingw64 g++, CMake, Ninja, hactool, prod.keys**
 
@@ -155,4 +162,4 @@ See [LICENSE](LICENSE).
 
 ---
 
-**For contributors:** project architecture, milestone status, build/test workflows, and the wire protocol live in [`CLAUDE.md`](CLAUDE.md), [`docs/architecture.md`](docs/architecture.md), [`docs/wire-protocol.md`](docs/wire-protocol.md), and [`docs/milestones.md`](docs/milestones.md). Linux development uses the Nix flake — [`docs/build-linux.md`](docs/build-linux.md). Project skills under `.claude/skills/` cover the build (`smo-build`), loopback test (`smo-loopback-test`), C++ host tests (`smo-host-tests`), symbol discovery (`smo-symbol-discovery`), data extraction (`smo-extract-data`), and PopTracker pack (`smo-poptracker`).
+**For contributors:** project layout, build/test workflows, Nintendo IP boundaries, v1.4.0 porting notes, and upstream sync instructions live in [`DEVELOPMENT.md`](DEVELOPMENT.md), [`ROADMAP.md`](ROADMAP.md), [`UPSTREAM_TRACKER.md`](UPSTREAM_TRACKER.md), [`docs/architecture.md`](docs/architecture.md), [`docs/wire-protocol.md`](docs/wire-protocol.md), and [`docs/milestones.md`](docs/milestones.md). Linux development uses the Nix flake — [`docs/build-linux.md`](docs/build-linux.md).

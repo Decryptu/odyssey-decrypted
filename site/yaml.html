@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="First-party YAML generator for Odyssey Decrypted (Super Mario Odyssey Archipelago), synced directly from the shipped world options.">
+  <title>YAML Generator — Odyssey Decrypted</title>
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <script src="./yaml-core.js" defer></script>
+  <script src="./yaml-ui.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="./">
+      <img src="./assets/logo.svg" alt="" width="28" height="28">
+      <span>Odyssey Decrypted</span>
+    </a>
+    <nav aria-label="Project">
+      <a href="./#setup">Setup Guide</a>
+      <a href="./yaml.html" aria-current="page">YAML Generator</a>
+      <a href="./#status">Status</a>
+      <a href="https://github.com/Decryptu/odyssey-decrypted">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="yaml-main">
+    <section class="yaml-hero">
+      <p class="eyebrow">First-party Archipelago options <span id="world-version"></span></p>
+      <h1>YAML Generator</h1>
+      <p class="lede">Pick a preset or customize every shipped Super Mario Odyssey option. Problematic combinations are flagged before you download.</p>
+    </section>
+
+    <section aria-labelledby="presets-h">
+      <div class="section-head">
+        <h2 id="presets-h">Presets</h2>
+        <div class="preset-actions">
+          <label class="btn ghost">
+            Import .yaml
+            <input type="file" id="import-file" accept=".yaml,.yml,text/yaml,text/plain" hidden>
+          </label>
+          <button type="button" class="btn ghost" id="reset-defaults">Reset defaults</button>
+        </div>
+      </div>
+      <div class="preset-grid" id="preset-grid" role="list"></div>
+    </section>
+
+    <div class="yaml-layout">
+      <section aria-label="Option configuration">
+        <div class="card">
+          <div class="identity-grid">
+            <label class="field">
+              <span class="field-label">Player / Slot Name <small>(max 16 chars)</small></span>
+              <input type="text" id="player-name" maxlength="32" value="Mario" autocomplete="off" placeholder="Mario">
+            </label>
+            <label class="field">
+              <span class="field-label">Description <small>(optional)</small></span>
+              <input type="text" id="player-description" maxlength="120" value="" autocomplete="off" placeholder="e.g. Casual Odyssey run">
+            </label>
+          </div>
+          <p class="import-status" id="import-status" role="status" aria-live="polite" hidden></p>
+        </div>
+
+        <div class="toolbar">
+          <label class="search-wrap">
+            <span class="sr-only">Filter options</span>
+            <input type="search" id="option-search" placeholder="Filter options by name, key, or description...">
+          </label>
+          <div class="toolbar-toggles">
+            <label class="inline-check"><input type="checkbox" id="filter-changed"><span>Changed only</span></label>
+            <button type="button" class="btn subtle" id="expand-all">Expand all</button>
+            <button type="button" class="btn subtle" id="collapse-all">Collapse all</button>
+          </div>
+        </div>
+
+        <div id="groups-container" class="groups-container">
+          <p style="color:var(--text-muted)">Loading option schema…</p>
+        </div>
+      </section>
+
+      <aside class="yaml-sidebar" aria-label="Validation and YAML export">
+        <section class="card" aria-labelledby="validation-h">
+          <div class="card-head">
+            <h2 id="validation-h">Validation</h2>
+            <span class="status-pill ok" id="validation-pill">Ready</span>
+          </div>
+          <div id="validation-list" class="validation-list" aria-live="polite"></div>
+        </section>
+
+        <section class="card" aria-labelledby="preview-h">
+          <div class="card-head">
+            <div>
+              <h2 id="preview-h">Export YAML</h2>
+              <p class="meta-line"><code id="export-filename">Mario.yaml</code> · <span id="override-count">0 overrides</span></p>
+            </div>
+          </div>
+
+          <div class="export-toggles">
+            <label class="inline-check"><input type="checkbox" id="include-defaults"><span>Include all defaults</span></label>
+            <label class="inline-check"><input type="checkbox" id="include-comments" checked><span>Header comments</span></label>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" class="btn primary" id="download-yaml">Download .yaml</button>
+            <button type="button" class="btn" id="copy-yaml">Copy YAML</button>
+          </div>
+          <p class="copy-status" id="copy-status" role="status" aria-live="polite" hidden></p>
+
+          <pre class="yaml-code" id="yaml-preview" tabindex="0" aria-label="Generated YAML preview"></pre>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="bar foot">
+    <span>Odyssey Decrypted · Unofficial fan project, not affiliated with Nintendo.</span>
+  </footer>
+</body>
+</html>
