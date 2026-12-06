@@ -9,14 +9,18 @@ from pathlib import Path
 import pytest
 
 from _setup.deploy import (
+    EDEN_MOD_NAME,
     RYU_MOD_NAME,
     SMO_TITLE_ID,
     DeployResult,
+    _eden_layout,
     _ryujinx_layout,
     _sd_layout,
     deploy_to_custom_folder,
+    deploy_to_eden,
     deploy_to_ryujinx,
     deploy_to_sd,
+    detect_eden_path,
     detect_ryujinx_path,
     detect_sd_candidates,
 )
@@ -245,3 +249,59 @@ def test_deploy_detects_missing_source(monkeypatch, tmp_path: Path) -> None:
     assert not result.ok
     assert "Source file unreadable" in result.error
     assert "subsdk9" in result.error
+
+
+def test_eden_layout_matches_load_convention(tmp_path: Path) -> None:
+    dests = _eden_layout(tmp_path)
+    mods_base = tmp_path / "load" / SMO_TITLE_ID / EDEN_MOD_NAME
+    assert dests["subsdk9"] == mods_base / "exefs" / "subsdk9"
+    assert dests["main.npdm"] == mods_base / "exefs" / "main.npdm"
+    assert "ap_config.json" not in dests
+
+
+def test_deploy_to_eden_copies_and_creates_parents(tmp_path: Path) -> None:
+    sources = _make_fake_build(tmp_path)
+    eden_root = tmp_path / "eden_root"
+    eden_root.mkdir()
+    result = deploy_to_eden(eden_root, sources)
+    assert result.ok, result.error
+    assert len(result.files) == 2
+    assert "Eden at" in result.target
+    expected = _eden_layout(eden_root)
+    for key, dest in expected.items():
+        assert dest.exists(), f"{key} not at {dest}"
+        assert dest.read_bytes() == sources[key].read_bytes()
+
+
+def test_deploy_to_eden_handles_permission_error(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    sources = _make_fake_build(tmp_path)
+    eden_root = tmp_path / "eden_root"
+    eden_root.mkdir()
+    import shutil
+    monkeypatch.setattr(
+        shutil, "copy2",
+        lambda src, dst: (_ for _ in ()).throw(PermissionError("locked by eden")),
+    )
+    result = deploy_to_eden(eden_root, sources)
+    assert not result.ok
+    assert "PermissionError" in result.error
+    assert "Eden at" in result.target
+
+
+def test_detect_eden_path_returns_none_when_missing(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert detect_eden_path() is None or sys.platform != "win32"
+
+
+def test_detect_eden_path_returns_path_when_present(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    if sys.platform != "win32":
+        pytest.skip("Windows-only auto-detect check")
+    (tmp_path / "eden").mkdir()
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert detect_eden_path() == tmp_path / "eden"

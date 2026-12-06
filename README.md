@@ -7,7 +7,6 @@ Forked from [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipela
 - **Player Hub & Setup Guide**: [decryptu.github.io/odyssey-decrypted](https://decryptu.github.io/odyssey-decrypted/)
 - **YAML Generator**: [decryptu.github.io/odyssey-decrypted/yaml.html](https://decryptu.github.io/odyssey-decrypted/yaml.html)
 - **Roadmap**: [ROADMAP.md](ROADMAP.md)
-- **Upstream Issue/PR Tracker**: [UPSTREAM_TRACKER.md](UPSTREAM_TRACKER.md)
 
 This project provides an in-game module that:
 
@@ -162,4 +161,4 @@ See [LICENSE](LICENSE).
 
 ---
 
-**For contributors:** project layout, build/test workflows, Nintendo IP boundaries, v1.4.0 porting notes, and upstream sync instructions live in [`DEVELOPMENT.md`](DEVELOPMENT.md), [`ROADMAP.md`](ROADMAP.md), [`UPSTREAM_TRACKER.md`](UPSTREAM_TRACKER.md), [`docs/architecture.md`](docs/architecture.md), [`docs/wire-protocol.md`](docs/wire-protocol.md), and [`docs/milestones.md`](docs/milestones.md). Linux development uses the Nix flake — [`docs/build-linux.md`](docs/build-linux.md).
+**For contributors:** project layout, build/test workflows, Nintendo IP boundaries, and v1.4.0 porting notes live in [`DEVELOPMENT.md`](DEVELOPMENT.md), [`ROADMAP.md`](ROADMAP.md), [`docs/architecture.md`](docs/architecture.md), [`docs/wire-protocol.md`](docs/wire-protocol.md), and [`docs/milestones.md`](docs/milestones.md). Linux development uses the Nix flake — [`docs/build-linux.md`](docs/build-linux.md).

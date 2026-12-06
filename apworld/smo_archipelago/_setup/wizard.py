@@ -55,7 +55,7 @@ from . import appdata_root, build_dir, data_dir, setup_state_path
 # `collect_build_outputs` for the deploy page's pre-flight, the deploy
 # autodetect functions for input-field defaults).
 from .build import collect_build_outputs
-from .deploy import detect_ryujinx_path, detect_sd_candidates
+from .deploy import detect_eden_path, detect_ryujinx_path, detect_sd_candidates
 from .net import detect_lan_ip, is_plausible_ipv4
 from .prereqs import PrereqResult, all_ok, check_all
 from .smoap_file import SmoapFile, parse_smoap, smoap_to_launch_args
@@ -360,14 +360,25 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
     # instead of silently propagating a stale path into the extract step.
     saved_dump = saved_state.get("dump_path")
     initial_dump = Path(saved_dump) if saved_dump and Path(saved_dump).is_file() else None
+    saved_update_nsp = saved_state.get("update_nsp_path")
+    initial_update_nsp = (
+        Path(saved_update_nsp)
+        if saved_update_nsp and Path(saved_update_nsp).is_file()
+        else None
+    )
+    detected_eden = detect_eden_path()
+    detected_ryu = detect_ryujinx_path()
+    default_target = "eden" if detected_eden is not None else "ryujinx"
     wizard_state: dict[str, Any] = {
         "smoap_path": smoap_path,
         "smoap": parse_smoap(Path(smoap_path)) if smoap_path else None,
         "dump_path": initial_dump,
+        "update_nsp_path": initial_update_nsp,
         "bridge_ip": detect_lan_ip(),
         "build_done": False,     # set True when cmake completes
-        "deploy_target": saved_state.get("deploy_target", "ryujinx"),
-        "ryujinx_root": str(detect_ryujinx_path() or ""),
+        "deploy_target": saved_state.get("deploy_target", default_target),
+        "eden_root": saved_state.get("eden_root") or str(detected_eden or ""),
+        "ryujinx_root": saved_state.get("ryujinx_root") or str(detected_ryu or ""),
         "sd_root": "",
         "custom_root": saved_state.get("custom_root", ""),
         # Set by the Done page's "Launch SMOClient" button before stopping
@@ -390,23 +401,18 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         root = BoxLayout(orientation="vertical", padding=20, spacing=12)
         root.add_widget(_h1("SMO Archipelago — Setup"))
         msg = (
-            "This wizard prepares everything SMOClient needs to talk to a "
-            "modded Switch running Super Mario Odyssey 1.0.0. Run it the "
-            "first time you set up the client, and again whenever you "
-            "update to a newer apworld, your bridge PC's LAN IP changes, "
-            "or you want to switch deploy targets.\n\n"
+            "This wizard prepares everything SMOClient needs to talk to "
+            "Super Mario Odyssey v1.4.0 on Eden, Ryujinx, or a modded "
+            "Switch. Run it the first time you set up the client, and again "
+            "whenever you update to a newer apworld, your bridge PC's LAN "
+            "IP changes, or you want to switch deploy targets.\n\n"
             "REQUIREMENTS — confirm these BEFORE continuing:\n"
-            "  - SMO version 1.0.0. If you're on 1.1.0+, downgrade first "
-            "with Istador/odyssey-downgrade:\n"
-            "    https://github.com/Istador/odyssey-downgrade\n"
-            "  - Switch firmware 21.x or 22, OR an emulator. "
-            "Both FW 21.x (the historical target) and FW 22 boot the "
-            "subsdk9 overlay cleanly under Atmosphere; an emulator loads "
-            "the same overlay and is fully supported.\n"
-            "  - Atmosphere CFW set up on the above (real Switch only — "
-            "skip on an emulator). See "
-            "https://nh-server.github.io/switch-guide/ if you're starting "
-            "from scratch.\n\n"
+            "  - SMO v1.4.0 (Base NSP + v1.4.0 Update NSP). Standalone "
+            "1.0.0 NSP/XCI dumps are also supported for map extraction.\n"
+            "  - Eden or Ryujinx emulator, OR a modded Switch running "
+            "Atmosphere CFW (FW 21.x / 22). Both emulators and Atmosphere "
+            "load the subsdk9 overlay cleanly.\n"
+            "  - Your own dumped prod.keys (and title.keys for XCI).\n\n"
             "This wizard will:\n"
             "  - Check that you have LLVM 19, mingw64 g++ (WinLibs or msys2), "
             "Python sail deps (pyelftools mmh3 lz4), CMake, Ninja, hactool, "
@@ -1039,31 +1045,30 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         s.bind(on_pre_enter=_on_enter)
         return s
 
-    # --- 3. NSP/XCI picker
+    # --- 3. NSP/XCI picker (Base + optional v1.4.0 Update NSP)
     def build_nsp() -> Screen:
         s = Screen(name="nsp")
         root = BoxLayout(orientation="vertical", padding=20, spacing=12)
-        root.add_widget(_h1("Pick your SMO 1.0.0 dump"))
+        root.add_widget(_h1("Pick your SMO dump (Base + Update NSP)"))
         root.add_widget(_label(
-            "Browse to an NSP or XCI dump of Super Mario Odyssey 1.0.0 (not "
-            "a patched version — 1.0.0 only). Moon + capture names will be "
-            "extracted to %APPDATA%/SMOArchipelago/data/ and never leave "
-            "your machine.\n\n"
-            "XCI dumps additionally need your title.keys (alongside "
-            "prod.keys) to contain the SMO entry — NSPs ship their own "
-            "ticket so this isn't required for that path.",
-            height=96,
+            "Browse to your Super Mario Odyssey Base NSP (or XCI). For SMO "
+            "v1.4.0, also pick your v1.4.0 Update NSP (v327680) below — "
+            "nstool will extract the patched 1.4.0 RomFS metadata. Leave "
+            "Update NSP blank for a standalone 1.0.0 NSP/XCI. Moon + capture "
+            "names are extracted to %APPDATA%/SMOArchipelago/data/ and never "
+            "leave your machine.\n\n"
+            "XCI dumps additionally need title.keys alongside prod.keys "
+            "(and cannot be paired with an Update NSP).",
+            height=110,
         ))
 
-        # The path display + Browse button. Display is a read-only text
-        # input so long paths can be scrolled (a Label would clip silently
-        # at the right edge for any path past the viewport width).
+        from . import wizard_cli as _wizard_cli
+        maps_already_good = _wizard_cli.canonical_maps_present()
+
+        # Row 1: Base NSP / XCI
+        root.add_widget(_label("Base NSP / XCI:", height=24))
         picker_row = BoxLayout(orientation="horizontal", size_hint_y=None,
                                height=48, spacing=8)
-        # Pre-fill from setup_state if the user previously picked a dump
-        # that still exists; we initialized wizard_state["dump_path"] from
-        # saved_state at the top of run_setup_wizard. Otherwise show the
-        # "click Browse" placeholder.
         initial_dump_path = wizard_state.get("dump_path")
         path_input = TextInput(
             text=(str(initial_dump_path) if initial_dump_path
@@ -1076,50 +1081,95 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         picker_row.add_widget(browse_btn)
         root.add_widget(picker_row)
 
+        # Row 2: Optional v1.4.0 Update NSP
+        root.add_widget(_label("Update NSP (v1.4.0, optional):", height=24))
+        update_row = BoxLayout(orientation="horizontal", size_hint_y=None,
+                               height=48, spacing=8)
+        initial_update_path = wizard_state.get("update_nsp_path")
+        update_input = TextInput(
+            text=(str(initial_update_path) if initial_update_path
+                  else "(optional — click Browse for SMO v1.4.0 Update NSP)"),
+            readonly=True,
+            multiline=False,
+        )
+        update_row.add_widget(update_input)
+        update_browse_btn = Button(text="Browse...", size_hint_x=None, width=120)
+        update_clear_btn = Button(text="Clear", size_hint_x=None, width=80)
+        update_row.add_widget(update_browse_btn)
+        update_row.add_widget(update_clear_btn)
+        root.add_widget(update_row)
+
+        note_lbl = _label(
+            "(canonical maps already extracted — dump pick is optional)"
+            if maps_already_good else "",
+            height=36,
+        )
+        root.add_widget(note_lbl)
+
         nav, _, next_btn = _nav_row(lambda: goto("prereqs"),
                                     lambda: goto("extract"))
-        # If we restored a valid dump path from saved state, the user can
-        # advance immediately without re-Browsing. Same if the canonical
-        # maps already exist in %APPDATA% with matching hashes — the
-        # extract page will short-circuit anyway, so don't force a dump
-        # pick just to walk past this screen. The predicate is delegated
-        # to wizard_cli so the GUI doesn't reimplement the hash gate.
-        from . import wizard_cli as _wizard_cli
-        maps_already_good = _wizard_cli.canonical_maps_present()
-        if maps_already_good:
-            path_input.text = (
-                f"{path_input.text}\n"
-                f"(canonical maps already extracted — dump pick is optional)"
-                if initial_dump_path else
+
+        def _refresh_next_state() -> None:
+            base = wizard_state.get("dump_path")
+            upd = wizard_state.get("update_nsp_path")
+            if base is not None and upd is not None and base.suffix.lower() == ".xci":
+                note_lbl.text = (
+                    "Update NSP cannot be paired with an XCI base dump — "
+                    "pick a Base NSP or clear the Update NSP."
+                )
+                next_btn.disabled = True
+                return
+            note_lbl.text = (
                 "(canonical maps already extracted — dump pick is optional)"
+                if maps_already_good else ""
             )
-        next_btn.disabled = initial_dump_path is None and not maps_already_good
+            next_btn.disabled = base is None and not maps_already_good
+
+        _refresh_next_state()
 
         def on_browse(_i) -> None:
-            # `Utils.open_filename` is the same helper Launcher.open_patch
-            # and the Install-APWorld flow use, so the dialog and its
-            # "Select ..." title-bar phrasing match every other AP-issued
-            # file picker. `suggest` pre-fills with the previous pick
-            # (handy on a Re-pick after a path typo).
             from Utils import open_filename
             current = wizard_state.get("dump_path")
             picked = open_filename(
-                "Select Super Mario Odyssey 1.0.0 NSP or XCI",
+                "Select Super Mario Odyssey Base NSP or XCI",
                 (("Switch dump", (".nsp", ".xci")),),
                 suggest=str(current) if current else "",
             )
             if picked:
                 wizard_state["dump_path"] = Path(picked)
                 path_input.text = picked
-                next_btn.disabled = False
-                # Persist so the next wizard run pre-fills this path.
-                # Merge into existing state to preserve sibling keys
-                # (hactool_path, prodkeys_path, deploy_target, ...).
                 state = load_setup_state()
                 state["dump_path"] = picked
                 save_setup_state(state)
+                _refresh_next_state()
+
+        def on_browse_update(_i) -> None:
+            from Utils import open_filename
+            current = wizard_state.get("update_nsp_path") or wizard_state.get("dump_path")
+            picked = open_filename(
+                "Select Super Mario Odyssey v1.4.0 Update NSP",
+                (("Switch update NSP", (".nsp",)),),
+                suggest=str(current) if current else "",
+            )
+            if picked:
+                wizard_state["update_nsp_path"] = Path(picked)
+                update_input.text = picked
+                state = load_setup_state()
+                state["update_nsp_path"] = picked
+                save_setup_state(state)
+                _refresh_next_state()
+
+        def on_clear_update(_i) -> None:
+            wizard_state["update_nsp_path"] = None
+            update_input.text = "(optional — click Browse for SMO v1.4.0 Update NSP)"
+            state = load_setup_state()
+            state.pop("update_nsp_path", None)
+            save_setup_state(state)
+            _refresh_next_state()
 
         browse_btn.bind(on_release=on_browse)
+        update_browse_btn.bind(on_release=on_browse_update)
+        update_clear_btn.bind(on_release=on_clear_update)
         root.add_widget(nav)
         s.add_widget(root)
         return s
@@ -1304,6 +1354,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             # without scheduling the heartbeat thread for nothing.
             # Skip the dump-exists gate when the short-circuit is going
             # to fire; run_extract won't touch dump_path in that case.
+            update_nsp: Path | None = wizard_state.get("update_nsp_path")
             if not short_circuit and (dump is None or not dump.is_file()):
                 msg = (
                     f"Dump file no longer exists at {dump}. Go back to "
@@ -1311,7 +1362,22 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 ) if dump is not None else (
                     "No dump picked and canonical maps not present. "
                     "Go back to the previous step and pick your "
-                    "SMO 1.0.0 NSP/XCI."
+                    "SMO Base NSP/XCI."
+                )
+                on_line(f"[wizard] {msg}")
+                from kivy.clock import Clock as _Clock
+                _Clock.schedule_once(
+                    lambda dt: status.setter("text")(status, msg)
+                )
+                _Clock.schedule_once(
+                    lambda dt: setattr(retry_btn, "disabled", False)
+                )
+                _close_log()
+                return
+            if not short_circuit and update_nsp is not None and not update_nsp.is_file():
+                msg = (
+                    f"Update NSP no longer exists at {update_nsp}. Go back "
+                    f"to the previous step and re-pick or clear it."
                 )
                 on_line(f"[wizard] {msg}")
                 from kivy.clock import Clock as _Clock
@@ -1327,6 +1393,11 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 status.text = (
                     "Verifying extracted maps against canonical fingerprint..."
                 )
+            elif update_nsp is not None:
+                status.text = (
+                    f"Extracting v1.4.0 from {dump.name} + {update_nsp.name}... "
+                    f"(2-5 minutes typical)"
+                )
             else:
                 status.text = (
                     f"Extracting from {dump.name}... (2-5 minutes typical)"
@@ -1334,19 +1405,26 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             on_line(f"[wizard] === extract run start: {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
             if dump is not None:
                 on_line(f"[wizard] dump: {dump} (kind={dump.suffix.lstrip('.').lower() or 'nsp'})")
+                if update_nsp is not None:
+                    on_line(f"[wizard] update_nsp: {update_nsp}")
             else:
                 on_line("[wizard] no dump picked — relying on short-circuit")
             try:
-                # Use the user-picked hactool path if the wizard's prereq
-                # page persisted one; extractor falls back to PATH otherwise.
+                # Use the user-picked hactool/nstool path if the wizard's
+                # prereq page persisted one; extractor falls back to PATH.
                 state = load_setup_state()
                 hactool_override = _resolve_persisted_path(
                     state, "hactool_path", on_line
+                )
+                nstool_override = _resolve_persisted_path(
+                    state, "nstool_path", on_line
                 )
                 prod_keys_override = _resolve_persisted_path(
                     state, "prodkeys_path", on_line
                 )
                 on_line(f"[wizard] hactool override: {hactool_override}")
+                if nstool_override is not None:
+                    on_line(f"[wizard] nstool override: {nstool_override}")
                 on_line(f"[wizard] prod.keys override: {prod_keys_override}")
                 on_line(f"[wizard] PATH (first 200 chars): {os.environ.get('PATH', '')[:200]}")
                 # Start the heartbeat *after* we've laid down the header so
@@ -1363,7 +1441,9 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 from . import wizard_cli
                 outcome = wizard_cli.run_extract(
                     dump if dump is not None else Path(""),
+                    update_nsp_path=update_nsp,
                     hactool_override=hactool_override,
+                    nstool_override=nstool_override,
                     prod_keys_override=prod_keys_override,
                     callback=_on_event,
                 )
@@ -1707,17 +1787,31 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         _LBL_W = 200
         _BROWSE_W = 100
 
+        # Eden row
+        eden_cb = CheckBox(group="target",
+                           active=(wizard_state["deploy_target"] == "eden"),
+                           size_hint_x=None, width=_CB_W)
+        eden_input = TextInput(text=wizard_state["eden_root"] or "(not detected)",
+                               multiline=False)
+        eden_browse_btn = Button(text="Browse...", size_hint_x=None, width=_BROWSE_W)
+        grid.add_widget(eden_cb)
+        grid.add_widget(_label("Eden (emulator):",
+                               size_hint_x=None, width=_LBL_W))
+        grid.add_widget(eden_input)
+        grid.add_widget(eden_browse_btn)
+
         # Ryujinx row
         ryu_cb = CheckBox(group="target",
                           active=(wizard_state["deploy_target"] == "ryujinx"),
                           size_hint_x=None, width=_CB_W)
         ryu_input = TextInput(text=wizard_state["ryujinx_root"] or "(not detected)",
                               multiline=False)
+        ryu_browse_btn = Button(text="Browse...", size_hint_x=None, width=_BROWSE_W)
         grid.add_widget(ryu_cb)
         grid.add_widget(_label("Ryujinx (emulator):",
                                size_hint_x=None, width=_LBL_W))
         grid.add_widget(ryu_input)
-        grid.add_widget(Widget(size_hint_x=None, width=_BROWSE_W))
+        grid.add_widget(ryu_browse_btn)
 
         # SD row
         sd_cb = CheckBox(group="target",
@@ -1754,7 +1848,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
 
         root.add_widget(grid)
 
-        def open_custom_picker(_i):
+        def _open_folder_picker(title: str, target_input: TextInput, target_cb: CheckBox) -> None:
             # Tk's askdirectory is the cleanest cross-platform folder
             # picker — Kivy's FileChooserListView is file-oriented and
             # awkward for picking dirs. Tk is stdlib so no extra dep.
@@ -1766,24 +1860,40 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 # Always-on-top so it isn't hidden behind the Kivy window.
                 tkroot.attributes("-topmost", True)
                 chosen = tkinter.filedialog.askdirectory(
-                    title="Select custom deploy folder",
+                    title=title,
                     parent=tkroot,
                 )
                 tkroot.destroy()
                 if chosen:
-                    custom_input.text = chosen
-                    custom_cb.active = True
+                    target_input.text = chosen
+                    target_cb.active = True
             except Exception as e:
-                wizard_log(f"custom-folder picker failed: {e!r}")
+                wizard_log(f"folder picker ({title}) failed: {e!r}")
                 status.text = f"Folder picker failed: {e}"
-        browse_btn.bind(on_release=open_custom_picker)
+
+        eden_browse_btn.bind(
+            on_release=lambda _i: _open_folder_picker(
+                "Select Eden data folder", eden_input, eden_cb,
+            )
+        )
+        ryu_browse_btn.bind(
+            on_release=lambda _i: _open_folder_picker(
+                "Select Ryujinx data folder", ryu_input, ryu_cb,
+            )
+        )
+        browse_btn.bind(
+            on_release=lambda _i: _open_folder_picker(
+                "Select custom deploy folder", custom_input, custom_cb,
+            )
+        )
 
         redetect = Button(text="Re-detect", size_hint_y=None, height=40)
         def do_redetect(_i):
             cands = detect_sd_candidates()
             if cands:
                 sd_input.text = str(cands[0])
-            ryu_input.text = str(detect_ryujinx_path() or "")
+            eden_input.text = str(detect_eden_path() or "(not detected)")
+            ryu_input.text = str(detect_ryujinx_path() or "(not detected)")
         redetect.bind(on_release=do_redetect)
         root.add_widget(redetect)
 
@@ -1829,7 +1939,11 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             # parameter. The radio buttons + their text inputs are UI
             # surface that doesn't translate to a CLI argument, so the
             # adaptation lives here.
-            if ryu_cb.active:
+            if eden_cb.active:
+                target_kind = "eden"
+                target_path = Path(eden_input.text.strip())
+                wizard_state["eden_root"] = str(target_path)
+            elif ryu_cb.active:
                 target_kind = "ryujinx"
                 target_path = Path(ryu_input.text.strip())
                 wizard_state["ryujinx_root"] = str(target_path)
@@ -1842,14 +1956,17 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 target_path = Path(custom_input.text.strip())
                 wizard_state["custom_root"] = str(target_path)
             else:
-                status.text = "Pick a deploy target (Ryujinx, SD card, or Custom folder)."
+                status.text = "Pick a deploy target (Eden, Ryujinx, SD card, or Custom folder)."
                 return
 
-            # Ryujinx + sd need pre-deploy path validation with a
+            # Eden + Ryujinx + sd need pre-deploy path validation with a
             # Kivy-friendly status message (wizard_cli.run_deploy's own
             # check still fires defensively, but we want the user to
             # see a clear sentence in status.text, not just a JSON
             # event no one's reading on a Kivy page).
+            if target_kind == "eden" and not target_path.is_dir():
+                status.text = f"Eden folder does not exist: {target_path}"
+                return
             if target_kind == "ryujinx" and not target_path.is_dir():
                 status.text = f"Ryujinx folder does not exist: {target_path}"
                 return
@@ -1879,6 +1996,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             state = load_setup_state()
             state.update({
                 "deploy_target": wizard_state["deploy_target"],
+                "eden_root": wizard_state["eden_root"],
                 "ryujinx_root": wizard_state["ryujinx_root"],
                 "sd_root": wizard_state["sd_root"],
                 "custom_root": wizard_state["custom_root"],
@@ -1925,11 +2043,14 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 summary = (
                     f"Copied {len(result.files)} files to {result.target}.\n\n"
                     "What to do next:\n"
+                    "  - For Eden: boot SMO v1.4.0 in Eden; the mod is "
+                    "already in the load directory (ensure OdysseyDecrypted "
+                    "is enabled under game properties -> Add-Ons).\n"
+                    "  - For Ryujinx: boot SMO in Ryujinx; the mod is "
+                    "already in the mods directory.\n"
                     "  - For a real Switch (SD card deploy): eject your SD "
                     "card, plug it into the Switch, boot SMO. The mod loads "
                     "automatically.\n"
-                    "  - For Ryujinx: boot SMO in Ryujinx; the mod is "
-                    "already in the mods directory.\n"
                     "  - For Custom folder: the files are laid out under "
                     "`atmosphere/contents/0100000000010000/{exefs,romfs}/` "
                     "inside the folder you picked. Copy that whole subtree "

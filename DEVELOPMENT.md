@@ -1,6 +1,6 @@
 # Working on Odyssey Decrypted
 
-Everything a contributor needs, with no other context. Keep it current. [ROADMAP.md](ROADMAP.md) lists what is in progress and planned, and [UPSTREAM_TRACKER.md](UPSTREAM_TRACKER.md) tracks upstream issues and pull requests.
+Everything a contributor needs, with no other context. Keep it current. [ROADMAP.md](ROADMAP.md) lists what is in progress and planned.
 
 ## What this is
 - A fork and continuation of [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (**Spicy Meatball Overdrive**), targeting **Super Mario Odyssey v1.4.0** on emulators (Eden, Ryujinx) and modded Switch hardware.
@@ -18,10 +18,10 @@ Everything a contributor needs, with no other context. Keep it current. [ROADMAP
 | `scripts/` | Build, extraction, packaging, and test helpers (`build_switchmod.py`, `extract_shine_map.py`, `install_apworld.py`, `sync_capture_table.py`, `sync_shine_table.py`, `build_poptracker_pack.py`) |
 | `poptracker/` | PopTracker auto-tracking pack sources |
 | `site/` | GitHub Pages player hub (setup decision tree + YAML generator) |
-| `tools/` | Repo maintenance scripts: `check_public_metadata.py`, `sync-upstream.ps1`, `check_upstream.py`, `build_yaml_schema.py` |
+| `tools/` | Repo maintenance scripts: `check_public_metadata.py`, `build_yaml_schema.py` |
 | `docs/` | Architecture, wire protocol, first-time setup, extraction, and milestone docs |
 | `.githooks/` | Local Git hooks (`commit-msg`, `pre-push`) enforcing human-only public metadata |
-| `.github/workflows/` | CI workflows (`pages.yml`, `public-metadata.yml`, upstream build/test workflows) |
+| `.github/workflows/` | CI workflows (`pages.yml`, `public-metadata.yml`, build/test workflows) |
 
 ## Publication rules and hooks
 Install the repository hooks once after cloning:
@@ -44,20 +44,6 @@ Bulk-extracted Nintendo assets, binaries, and encryption keys must stay gitignor
 - `switch-mod/src/ap/shine_table.h`, `switch-mod/src/ap/capture_table.h`
 
 Functional identifiers and community-curated apworld names in `apworld/smo_archipelago/data/` are tracked; verbatim game string tables are always extracted locally from the user's own dump.
-
-## Syncing upstream
-Upstream is configured as remote `upstream` (`https://github.com/mdietz94/smo_archipelago.git`). Never merge upstream branches directly. Import them through `tools/sync-upstream.ps1`, which strips prohibited commit metadata and assistant files deterministically into `refs/clean/upstream-main`:
-
-```powershell
-pwsh tools/sync-upstream.ps1
-git merge clean/upstream-main
-```
-
-Check upstream's latest commits, open issues, and open PRs with:
-
-```sh
-python tools/check_upstream.py
-```
 
 ## Porting to Super Mario Odyssey v1.4.0
 Upstream targets SMO v1.0.0 (`3ca12dfaaf9c82da064d1698df79cda1`), whose `main.nso` shipped unstripped. SMO v1.4.0 ships a stripped `main.nso` delivered as an update NSP on top of the base NSP. Key areas for the 1.4.0 port:

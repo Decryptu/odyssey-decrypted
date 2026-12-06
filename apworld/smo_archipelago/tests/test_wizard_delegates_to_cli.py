@@ -75,6 +75,7 @@ def test_wizard_calls_each_run_phase(wizard_source: str, cli_fn: str) -> None:
     "run_build_switchmod",
     "verify_map_hashes",
     "maps_ready",
+    "deploy_to_eden",
     "deploy_to_ryujinx",
     "deploy_to_sd",
     "deploy_to_custom_folder",

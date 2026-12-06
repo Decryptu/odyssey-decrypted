@@ -754,8 +754,10 @@ def run_sync_shine_table(on_line: ProgressFn | None = None) -> BuildResult:
 def run_extract_maps(
     dump_path: Path,
     *,
+    update_nsp_path: Path | None = None,
     keys_path: Path | None = None,
     hactool_path: Path | None = None,
+    nstool_path: Path | None = None,
     on_line: ProgressFn | None = None,
 ) -> BuildResult:
     """Generate `%APPDATA%/SMOArchipelago/data/{shine,capture}_map.json`.
@@ -766,9 +768,11 @@ def run_extract_maps(
     that's possible before we ever get here.
 
     `dump_path` may be an NSP or an XCI; the extractor flag is picked
-    from the file extension. XCI dumps additionally require `title.keys`
-    populated with the SMO entry (NSPs ship a .tik inside the package
-    we can lift directly; XCIs do not).
+    from the file extension. When `update_nsp_path` is also provided
+    (SMO v1.4.0 Base + Update NSP), the extractor invokes `nstool` to
+    overlay the update on the base NSP. XCI dumps additionally require
+    `title.keys` populated with the SMO entry (NSPs ship a .tik inside
+    the package we can lift directly; XCIs do not).
 
     Outputs are written into the per-user `%APPDATA%/SMOArchipelago/data/`
     so SMOClient picks them up via the search path added in `client/main.py`.
@@ -804,6 +808,8 @@ def run_extract_maps(
         "--locations", str(bundled_data_file("locations.json")),
         "--items", str(bundled_data_file("items.json")),
     ]
+    if update_nsp_path:
+        args += ["--update-nsp", str(update_nsp_path)]
     if keys_path:
         args += ["--keys", str(keys_path)]
     # Belt-and-braces: when the caller didn't pass an explicit hactool
@@ -820,6 +826,8 @@ def run_extract_maps(
             hactool_path = bundled
     if hactool_path:
         args += ["--hactool", str(hactool_path)]
+    if nstool_path:
+        args += ["--nstool", str(nstool_path)]
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}
     t = _TIMEOUTS["extract"]
     return _stream_subprocess(

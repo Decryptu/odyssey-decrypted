@@ -1318,3 +1318,124 @@ def test_run_extract_does_not_touch_sentinel_on_failure(
     assert outcome.ok is False
     sentinel = tmp_path / "SMOArchipelago" / ".maps-updated"
     assert not sentinel.exists()
+
+
+def test_run_deploy_eden_uses_autodetect_when_path_omitted(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    eden_root = tmp_path / "eden"
+    eden_root.mkdir()
+    sub = tmp_path / "subsdk9"
+    npdm = tmp_path / "main.npdm"
+    sub.write_bytes(b"subsdk")
+    npdm.write_bytes(b"npdm")
+    monkeypatch.setattr("_setup.deploy.detect_eden_path", lambda: eden_root)
+
+    outcome = run_deploy("eden", None, {"subsdk9": sub, "main.npdm": npdm})
+    assert outcome.ok is True
+    assert "Eden at" in outcome.target
+    assert (eden_root / "load" / "0100000000010000" / "OdysseyDecrypted" / "exefs" / "subsdk9").is_file()
+
+
+def test_run_deploy_eden_fails_cleanly_when_missing(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr("_setup.deploy.detect_eden_path", lambda: None)
+    outcome = run_deploy("eden", None, {"subsdk9": Path("x")})
+    assert outcome.ok is False
+    assert "Eden folder not found" in outcome.error
+
+
+def test_run_extract_forwards_update_nsp_and_nstool(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    base_nsp = tmp_path / "base.nsp"
+    upd_nsp = tmp_path / "update_140.nsp"
+    nstool = tmp_path / "nstool.exe"
+    base_nsp.write_bytes(b"")
+    upd_nsp.write_bytes(b"")
+    nstool.write_bytes(b"")
+
+    captured: dict[str, object] = {}
+
+    def fake_run(dump, **kw):
+        captured["dump"] = dump
+        captured.update(kw)
+        return _FakeBuildResult(ok=True, returncode=0)
+
+    monkeypatch.setattr("_setup.build.run_extract_maps", fake_run)
+    monkeypatch.setattr("_setup.build.maps_ready", lambda: True)
+    outcome = run_extract(
+        base_nsp,
+        update_nsp_path=upd_nsp,
+        nstool_override=nstool,
+        verify_hash=False,
+    )
+    assert outcome.ok is True
+    assert captured["dump"] == base_nsp
+    assert captured["update_nsp_path"] == upd_nsp
+    assert captured["nstool_path"] == nstool
+
+
+def test_run_extract_rejects_missing_update_nsp(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    base_nsp = tmp_path / "base.nsp"
+    base_nsp.write_bytes(b"")
+    missing_upd = tmp_path / "missing_update.nsp"
+
+    outcome = run_extract(base_nsp, update_nsp_path=missing_upd, verify_hash=False)
+    assert outcome.ok is False
+    assert outcome.returncode == 2
+
+
+def test_run_extract_rejects_update_nsp_with_xci(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    base_xci = tmp_path / "base.xci"
+    upd_nsp = tmp_path / "update_140.nsp"
+    base_xci.write_bytes(b"")
+    upd_nsp.write_bytes(b"")
+
+    outcome = run_extract(base_xci, update_nsp_path=upd_nsp, verify_hash=False)
+    assert outcome.ok is False
+    assert outcome.returncode == 2
+
+
+def test_run_extract_maps_passes_update_nsp_and_nstool_flags(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    from _setup import build as _build
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    base_nsp = tmp_path / "base.nsp"
+    upd_nsp = tmp_path / "update.nsp"
+    nstool = tmp_path / "nstool.exe"
+    base_nsp.write_bytes(b"")
+    upd_nsp.write_bytes(b"")
+    nstool.write_bytes(b"")
+
+    captured_args: list[str] = []
+
+    def fake_stream(args, **kw):
+        captured_args.extend(args)
+        return _FakeBuildResult(ok=True, returncode=0)
+
+    monkeypatch.setattr(_build, "_stream_subprocess", fake_stream)
+    monkeypatch.setattr(_build, "bundled_script", lambda name: tmp_path / name)
+    monkeypatch.setattr(_build, "bundled_data_file", lambda name: tmp_path / name)
+
+    res = _build.run_extract_maps(
+        base_nsp,
+        update_nsp_path=upd_nsp,
+        nstool_path=nstool,
+    )
+    assert res.ok is True
+    assert "--nsp" in captured_args
+    assert "--update-nsp" in captured_args
+    assert str(upd_nsp) in captured_args
+    assert "--nstool" in captured_args
+    assert str(nstool) in captured_args

@@ -354,7 +354,9 @@ def run_install(
 def run_extract(
     dump_path: Path,
     *,
+    update_nsp_path: Path | None = None,
     hactool_override: Path | None = None,
+    nstool_override: Path | None = None,
     prod_keys_override: Path | None = None,
     verify_hash: bool = True,
     callback: EventCallback | None = None,
@@ -420,14 +422,34 @@ def run_extract(
             ok=False, returncode=2, maps_present=False, hash_ok=False,
         )
 
-    result = run_extract_maps(
-        dump_path,
-        keys_path=prod_keys_override,
-        hactool_path=hactool_override,
-        on_line=lambda line: _emit(
+    if update_nsp_path is not None:
+        if not update_nsp_path.is_file():
+            _emit(callback, "log", phase=PHASE_EXTRACT, t0=anchor,
+                  line=f"[wizard_cli] update NSP file does not exist: {update_nsp_path}")
+            _emit(callback, "phase_end", phase=PHASE_EXTRACT, t0=anchor, ok=False)
+            return ExtractOutcome(
+                ok=False, returncode=2, maps_present=False, hash_ok=False,
+            )
+        if dump_path.suffix.lower() == ".xci":
+            _emit(callback, "log", phase=PHASE_EXTRACT, t0=anchor,
+                  line="[wizard_cli] --update-nsp must be paired with a Base NSP, not an XCI")
+            _emit(callback, "phase_end", phase=PHASE_EXTRACT, t0=anchor, ok=False)
+            return ExtractOutcome(
+                ok=False, returncode=2, maps_present=False, hash_ok=False,
+            )
+
+    extract_kwargs: dict[str, Any] = {
+        "keys_path": prod_keys_override,
+        "hactool_path": hactool_override,
+        "on_line": lambda line: _emit(
             callback, "log", phase=PHASE_EXTRACT, t0=anchor, line=line,
         ),
-    )
+    }
+    if update_nsp_path is not None:
+        extract_kwargs["update_nsp_path"] = update_nsp_path
+    if nstool_override is not None:
+        extract_kwargs["nstool_path"] = nstool_override
+    result = run_extract_maps(dump_path, **extract_kwargs)
     _emit(callback, "extract_subprocess",
           t0=anchor, ok=result.ok, returncode=result.returncode)
 
@@ -630,7 +652,7 @@ def run_build(
 
 # Deploy target kinds the CLI accepts. Kept here so the argparse choices
 # and the dispatcher stay in lockstep.
-DEPLOY_TARGETS: tuple[str, ...] = ("ryujinx", "sd", "custom", "none")
+DEPLOY_TARGETS: tuple[str, ...] = ("eden", "ryujinx", "sd", "custom", "none")
 
 
 def run_deploy(
@@ -643,17 +665,18 @@ def run_deploy(
 ) -> DeployOutcome:
     """Copy build outputs to the chosen target.
 
-    `target` is one of "ryujinx", "sd", "custom", "none". The "none"
+    `target` is one of "eden", "ryujinx", "sd", "custom", "none". The "none"
     target is a no-op success path used by CI to skip the deploy step
     cleanly when only earlier phases need exercising.
 
     `target_path` is required for sd / custom (no auto-detect at the
-    CLI layer; the GUI handles defaults). For ryujinx, None means
-    `deploy.detect_ryujinx_path()` provides the default.
+    CLI layer; the GUI handles defaults). For eden and ryujinx, None means
+    `deploy.detect_eden_path()` / `deploy.detect_ryujinx_path()` provides
+    the default.
     """
     from .deploy import (
-        deploy_to_custom_folder, deploy_to_ryujinx, deploy_to_sd,
-        detect_ryujinx_path,
+        deploy_to_custom_folder, deploy_to_eden, deploy_to_ryujinx,
+        deploy_to_sd, detect_eden_path, detect_ryujinx_path,
     )
 
     anchor = t0 if t0 is not None else time.monotonic()
@@ -664,7 +687,19 @@ def run_deploy(
         _emit(callback, "phase_end", phase=PHASE_DEPLOY, t0=anchor, ok=True)
         return DeployOutcome(ok=True, target="none (skipped)")
 
-    if target == "ryujinx":
+    if target == "eden":
+        resolved = target_path or detect_eden_path()
+        if resolved is None or not Path(resolved).is_dir():
+            err = (
+                f"Eden folder not found "
+                f"(passed={target_path!r}, auto={detect_eden_path()!r}). "
+                f"Pass --deploy-path explicitly."
+            )
+            _emit(callback, "phase_end", phase=PHASE_DEPLOY, t0=anchor,
+                  ok=False, error=err)
+            return DeployOutcome(ok=False, target="eden", error=err)
+        result = deploy_to_eden(Path(resolved), build_outputs)
+    elif target == "ryujinx":
         resolved = target_path or detect_ryujinx_path()
         if resolved is None or not Path(resolved).is_dir():
             err = (
@@ -736,10 +771,12 @@ class PipelineOptions:
     intent to argparse output) without confusing positional-arg slips."""
     phases: tuple[str, ...] = ALL_PHASES
     dump_path: Path | None = None
+    update_nsp_path: Path | None = None
     bridge_host: str = ""
     deploy_target: str = "none"
     deploy_path: Path | None = None
     hactool_override: Path | None = None
+    nstool_override: Path | None = None
     prod_keys_override: Path | None = None
     install_missing: bool = False
     install_preflight: bool = True
@@ -825,7 +862,9 @@ def run_pipeline(
             return outcome
         ex = run_extract(
             opts.dump_path,
+            update_nsp_path=opts.update_nsp_path,
             hactool_override=opts.hactool_override,
+            nstool_override=opts.nstool_override,
             prod_keys_override=opts.prod_keys_override,
             verify_hash=opts.verify_hash,
             callback=callback, t0=t0,
@@ -959,7 +998,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--dump", type=Path, default=None,
-        help="Path to SMO 1.0.0 NSP or XCI (required for extract phase).",
+        help="Path to SMO Base NSP or XCI (required for extract phase).",
+    )
+    p.add_argument(
+        "--update-nsp", type=Path, default=None,
+        help="Path to SMO v1.4.0 Update NSP (optional; paired with --dump Base NSP via nstool).",
     )
     p.add_argument(
         "--bridge-host", default="",
@@ -972,11 +1015,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--deploy-path", type=Path, default=None,
         help="Deploy destination path. Required for sd/custom; "
-             "optional for ryujinx (auto-detects %%APPDATA%%/Ryujinx).",
+             "optional for eden (auto-detects %%APPDATA%%/eden) "
+             "and ryujinx (auto-detects %%APPDATA%%/Ryujinx).",
     )
     p.add_argument(
         "--hactool", type=Path, default=None,
         help="Override hactool path (else PATH / auto-installed).",
+    )
+    p.add_argument(
+        "--nstool", type=Path, default=None,
+        help="Override nstool path for --update-nsp (else PATH / auto-installed).",
     )
     p.add_argument(
         "--keys", type=Path, default=None,
@@ -1028,10 +1076,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     opts = PipelineOptions(
         phases=phases,
         dump_path=args.dump,
+        update_nsp_path=args.update_nsp,
         bridge_host=args.bridge_host,
         deploy_target=args.deploy_target,
         deploy_path=args.deploy_path,
         hactool_override=args.hactool,
+        nstool_override=args.nstool,
         prod_keys_override=args.keys,
         install_missing=args.auto_install,
         install_preflight=not args.no_install_preflight,
