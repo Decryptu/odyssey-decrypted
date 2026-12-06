@@ -15,8 +15,6 @@ A reliable Super Mario Odyssey **v1.4.0** Archipelago multiworld experience: gen
 
 | Item | Notes |
 |---|---|
-| Ruined boss Bowser unlock & frozen-camera fix | Fix Bowser unlock on Ruined boss defeat (frozen-camera issue), gate against `mUnlockWorldNum` overshoot (Moon-skip), and match only `BossRaidWorldHomeStage` in Ruined sweep. |
-| Collapse seed-pot grow wait | Hook `rs::getGrowFlowerTime` in `switch-mod` to eliminate waiting on real-time seed-pot growth. |
 | Windows stdlib download Schannel fallback | Relax Schannel certificate revocation check only as a fallback when Windows stdlib download fails during `switch-mod` setup. |
 | HELLO `cap_table_hash` drift detection | Populate `cap_table_hash` in the HELLO handshake to detect capture-table drift between `switch-mod` and `apworld`. |
 | Dedicated AP-credit HUD overlay | Optional ImGui credit summary overlay alongside Cappy speech bubbles and the vanilla HUD counter. |
