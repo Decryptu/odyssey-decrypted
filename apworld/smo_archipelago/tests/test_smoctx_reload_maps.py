@@ -41,13 +41,13 @@ CommonClient = pytest.importorskip(
     reason="Archipelago checkout not present; init the vendor/Archipelago submodule.",
 )
 
-# Pre-register Spicy Meatball Overdrive in network_data_package so
+# Pre-register Odyssey Decrypted in network_data_package so
 # CommonContext.__init__ (which reads `self.checksums[self.game]`) doesn't
 # KeyError. In a real apworld install the entry is populated by
 # AutoWorldRegister; the test env doesn't go through that path.
 from worlds import network_data_package as _ndp  # type: ignore[attr-defined]
 _ndp.setdefault("games", {}).setdefault(
-    "Spicy Meatball Overdrive",
+    "Odyssey Decrypted",
     {"checksum": "0" * 64, "item_name_to_id": {}, "location_name_to_id": {}},
 )
 

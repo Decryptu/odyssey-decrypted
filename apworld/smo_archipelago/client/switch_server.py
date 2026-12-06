@@ -987,13 +987,13 @@ class SwitchServer:
         elif order > 0:
             advice = (
                 f"SMOClient is older than Switch mod. Install a later "
-                f"meatballs.apworld into vendor/Archipelago/custom_worlds/ "
+                f"odyssey_decrypted.apworld into vendor/Archipelago/custom_worlds/ "
                 f"(needs to match {mod_ver})."
             )
         else:
             advice = (
                 f"Re-run /setup to rebuild and redeploy the Switch mod, "
-                f"or install a matching meatballs.apworld."
+                f"or install a matching odyssey_decrypted.apworld."
             )
         err = (
             f"Version mismatch: SMOClient is {self._client_ver}, "

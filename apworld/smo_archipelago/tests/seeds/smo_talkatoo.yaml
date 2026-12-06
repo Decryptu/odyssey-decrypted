@@ -1,8 +1,8 @@
 name: Mario
-game: Spicy Meatball Overdrive
+game: Odyssey Decrypted
 description: SMO Talkatoo% mode end-to-end test (talkatoo_mode on, otherwise mirrors smo_loopback)
 
-Spicy Meatball Overdrive:
+Odyssey Decrypted:
   # Minimal accessibility so seed generation succeeds regardless of upstream
   # apworld rule strictness — same rationale as smo_loopback.yaml.
   accessibility: minimal

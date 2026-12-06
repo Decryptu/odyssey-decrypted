@@ -1,4 +1,4 @@
-// Spicy Meatball Overdrive — Hakkun edition entry point.
+// Odyssey Decrypted — Hakkun edition entry point.
 //
 // hkMain installs all hooks at module load. GameSystemInit + DrawMain are the
 // two load-bearing trampolines: the former kicks off ApClient + ApState +

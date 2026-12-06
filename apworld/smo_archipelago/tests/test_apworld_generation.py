@@ -121,10 +121,10 @@ def _smo_yaml(overrides: dict[str, bool], slot_name: str = "Mario") -> str:
                      for k, v in base.items())
     return (
         f"name: {slot_name}\n"
-        f"game: Spicy Meatball Overdrive\n"
+        f"game: Odyssey Decrypted\n"
         f"description: gen-sweep test\n"
         f"\n"
-        f"Spicy Meatball Overdrive:\n"
+        f"Odyssey Decrypted:\n"
         f"{body}\n"
     )
 

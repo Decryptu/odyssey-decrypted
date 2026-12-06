@@ -91,9 +91,9 @@ class DataPackage:
             directory. Used for the loose-source dev path and unit tests.
 
           apworld_package: import path of the apworld package (e.g.
-            "worlds.meatballs" when running from the .apworld zip —
+            "worlds.odyssey_decrypted" when running from the .apworld zip —
             Archipelago derives the module name from the zip stem
-            `meatballs.apworld`, or "smo_archipelago" from a loose source on
+            `odyssey_decrypted.apworld`, or "smo_archipelago" from a loose source on
             sys.path — the in-repo folder kept its historical name). Loaded
             via importlib.resources
             so it works whether the package is on the filesystem OR inside a
@@ -148,7 +148,7 @@ class DataPackage:
 
         Works for both loose-source (filesystem) and zipped apworld
         installations. The package argument is the import name of the
-        apworld root package (e.g. "worlds.meatballs").
+        apworld root package (e.g. "worlds.odyssey_decrypted").
         """
         from importlib.resources import files
         try:

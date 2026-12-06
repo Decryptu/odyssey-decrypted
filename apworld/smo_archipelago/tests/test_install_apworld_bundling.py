@@ -35,7 +35,7 @@ import pytest
 # REPO is the actual checkout root: tests/ → smo_archipelago/ → apworld/ → REPO.
 REPO = Path(__file__).resolve().parents[3]
 INSTALL_SCRIPT = REPO / "scripts" / "install_apworld.py"
-OUTPUT_PATH = REPO / "vendor" / "Archipelago" / "custom_worlds" / "meatballs.apworld"
+OUTPUT_PATH = REPO / "vendor" / "Archipelago" / "custom_worlds" / "odyssey_decrypted.apworld"
 HAKKUN_SENTINEL = REPO / "switch-mod" / "sys" / "hakkun" / "include" / "hk"
 ODYSSEY_SENTINEL = REPO / "switch-mod" / "lib" / "OdysseyHeaders" / "CMakeLists.txt"
 
@@ -93,10 +93,10 @@ def test_default_install_excludes_nintendo_ip(install_script_present) -> None:
     assert rc == 0
     members = _zip_members(OUTPUT_PATH)
     for forbidden in (
-        "meatballs/client/data/shine_map.json",
-        "meatballs/client/data/capture_map.json",
-        "meatballs/client/data/shine_map_review.json",
-        "meatballs/client/data/capture_map_review.json",
+        "odyssey_decrypted/client/data/shine_map.json",
+        "odyssey_decrypted/client/data/capture_map.json",
+        "odyssey_decrypted/client/data/shine_map_review.json",
+        "odyssey_decrypted/client/data/capture_map_review.json",
     ):
         assert forbidden not in members, (
             f"IP-blocked file leaked into zip: {forbidden}"
@@ -108,11 +108,11 @@ def test_default_install_includes_core_apworld(install_script_present) -> None:
     assert rc == 0
     members = _zip_members(OUTPUT_PATH)
     for required in (
-        "meatballs/__init__.py",
-        "meatballs/client/main.py",
-        "meatballs/client/maps.py",
-        "meatballs/data/items.json",
-        "meatballs/data/locations.json",
+        "odyssey_decrypted/__init__.py",
+        "odyssey_decrypted/client/main.py",
+        "odyssey_decrypted/client/maps.py",
+        "odyssey_decrypted/data/items.json",
+        "odyssey_decrypted/data/locations.json",
     ):
         assert required in members, f"missing {required}"
 
@@ -124,8 +124,8 @@ def test_default_install_excludes_setup_bundle(install_script_present) -> None:
     assert rc == 0
     members = _zip_members(OUTPUT_PATH)
     for not_required in (
-        "meatballs/_setup/switch_mod/CMakeLists.txt",
-        "meatballs/_setup/scripts/extract_shine_map.py",
+        "odyssey_decrypted/_setup/switch_mod/CMakeLists.txt",
+        "odyssey_decrypted/_setup/scripts/extract_shine_map.py",
     ):
         assert not_required not in members, (
             f"{not_required} should NOT be in the default-build zip"
@@ -144,16 +144,16 @@ def test_bundle_mod_includes_switch_mod_sources(install_script_present) -> None:
     assert rc == 0, f"exit {rc}: stdout={out!r} stderr={err!r}"
     members = _zip_members(OUTPUT_PATH)
     for required in (
-        "meatballs/_setup/switch_mod/CMakeLists.txt",
-        "meatballs/_setup/switch_mod/src/main.cpp",
+        "odyssey_decrypted/_setup/switch_mod/CMakeLists.txt",
+        "odyssey_decrypted/_setup/switch_mod/src/main.cpp",
         # LibHakkun submodule — headers + cmake + the nested senobi tools
         # the build invokes for npdm/pfs0 generation.
-        "meatballs/_setup/switch_mod/sys/hakkun/include/hk/hook/Trampoline.h",
-        "meatballs/_setup/switch_mod/sys/cmake/generate_exefs.cmake",
-        "meatballs/_setup/switch_mod/sys/tools/senobi/build_npdm.py",
+        "odyssey_decrypted/_setup/switch_mod/sys/hakkun/include/hk/hook/Trampoline.h",
+        "odyssey_decrypted/_setup/switch_mod/sys/cmake/generate_exefs.cmake",
+        "odyssey_decrypted/_setup/switch_mod/sys/tools/senobi/build_npdm.py",
         # OdysseyHeaders submodule — SMO function declarations the
         # cross-compile needs at every TU.
-        "meatballs/_setup/switch_mod/lib/OdysseyHeaders/CMakeLists.txt",
+        "odyssey_decrypted/_setup/switch_mod/lib/OdysseyHeaders/CMakeLists.txt",
     ):
         assert required in members, f"missing {required}"
 
@@ -195,12 +195,12 @@ def test_bundle_scripts_includes_extractor(install_script_present) -> None:
     assert rc == 0
     members = _zip_members(OUTPUT_PATH)
     for required in (
-        "meatballs/_setup/scripts/extract_shine_map.py",
-        "meatballs/_setup/scripts/sync_capture_table.py",
-        "meatballs/_setup/scripts/sync_shine_table.py",
-        "meatballs/_setup/scripts/build_switchmod.py",
-        "meatballs/_setup/scripts/patch_hakkun.py",
-        "meatballs/_setup/scripts/setup_sail_winpath.py",
+        "odyssey_decrypted/_setup/scripts/extract_shine_map.py",
+        "odyssey_decrypted/_setup/scripts/sync_capture_table.py",
+        "odyssey_decrypted/_setup/scripts/sync_shine_table.py",
+        "odyssey_decrypted/_setup/scripts/build_switchmod.py",
+        "odyssey_decrypted/_setup/scripts/patch_hakkun.py",
+        "odyssey_decrypted/_setup/scripts/setup_sail_winpath.py",
     ):
         assert required in members, f"missing {required}"
 
@@ -213,14 +213,14 @@ def test_bundle_combined_produces_complete_release_zip(install_script_present) -
     assert rc == 0, f"exit {rc}: stdout={out!r} stderr={err!r}"
     members = _zip_members(OUTPUT_PATH)
     # Apworld core
-    assert "meatballs/__init__.py" in members
+    assert "odyssey_decrypted/__init__.py" in members
     # Wizard
-    assert "meatballs/_setup/__init__.py" in members
-    assert "meatballs/_setup/wizard.py" in members or "meatballs/_setup/prereqs.py" in members
+    assert "odyssey_decrypted/_setup/__init__.py" in members
+    assert "odyssey_decrypted/_setup/wizard.py" in members or "odyssey_decrypted/_setup/prereqs.py" in members
     # Switch mod sources
-    assert "meatballs/_setup/switch_mod/CMakeLists.txt" in members
+    assert "odyssey_decrypted/_setup/switch_mod/CMakeLists.txt" in members
     # Extractor scripts
-    assert "meatballs/_setup/scripts/extract_shine_map.py" in members
+    assert "odyssey_decrypted/_setup/scripts/extract_shine_map.py" in members
     # NO Nintendo content
-    assert "meatballs/client/data/shine_map.json" not in members
-    assert "meatballs/client/data/capture_map.json" not in members
+    assert "odyssey_decrypted/client/data/shine_map.json" not in members
+    assert "odyssey_decrypted/client/data/capture_map.json" not in members

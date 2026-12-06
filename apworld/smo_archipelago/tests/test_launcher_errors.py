@@ -1,7 +1,7 @@
 """Tests for `_setup.launcher_errors` — making swallowed launch-time
 crashes visible to the user.
 
-These exist because the original "click .meatballsap → nothing happened" report
+These exist because the original "click .odysseyap → nothing happened" report
 turned out to be a `multiprocessing.Process.start()` that fired, crashed,
 and exited with no console attached to print the traceback. The decorator
 in launcher_errors.py is the only thing standing between a future crash
@@ -126,7 +126,7 @@ def test_show_launch_error_survives_failing_log_writer() -> None:
 
 def test_show_launch_warning_does_not_raise() -> None:
     """`show_launch_warning` must surface the diagnostic AND return
-    normally — callers (e.g. `.meatballsap` parse-failure recovery in
+    normally — callers (e.g. `.odysseyap` parse-failure recovery in
     `launch_smo_client`) rely on launch continuing past the warning."""
     notifications: list[tuple[str, str]] = []
     logs: list[str] = []
@@ -143,7 +143,7 @@ def test_show_launch_warning_does_not_raise() -> None:
     except ValueError as e:
         # No try/except needed — show_launch_warning must not raise.
         show_launch_warning(
-            ".meatballsap could not be parsed",
+            ".odysseyap could not be parsed",
             e,
             notifier=fake_notifier,
             log_writer=fake_log_writer,
@@ -151,7 +151,7 @@ def test_show_launch_warning_does_not_raise() -> None:
 
     assert len(notifications) == 1
     title, body = notifications[0]
-    assert ".meatballsap could not be parsed" in title
+    assert ".odysseyap could not be parsed" in title
     assert "bad smoap payload" in body
     assert "/tmp/fake-warning.log" in body
 

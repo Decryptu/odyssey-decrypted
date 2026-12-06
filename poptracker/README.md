@@ -1,7 +1,7 @@
 # SMO Archipelago — PopTracker pack
 
-A [PopTracker](https://poptracker.github.io/) pack for [Spicy Meatball
-Overdrive](../README.md), the Super Mario Odyssey Archipelago client.
+A [PopTracker](https://poptracker.github.io/) pack for [Odyssey
+Decrypted](../README.md), the Super Mario Odyssey Archipelago client.
 Connects directly to an AP server via PopTracker's built-in autotracker
 so you can see live which checks are reachable given the items you've
 collected, without keeping SMOClient open.
@@ -14,7 +14,7 @@ collected, without keeping SMOClient open.
    - Windows: `%APPDATA%\PopTracker\packs\`
    - Linux: `~/.config/PopTracker/packs/`
    - macOS: `~/Library/Application Support/PopTracker/packs/`
-3. Launch PopTracker → Load Pack → **Spicy Meatball Overdrive** → choose
+3. Launch PopTracker → Load Pack → **Odyssey Decrypted** → choose
    the **Archipelago** variant.
 4. PopTracker's AP connection dialog appears: enter the same
    `host:port` and slot name you used in SMOClient. The pack snaps

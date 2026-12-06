@@ -10,20 +10,20 @@ git push origin v0.2.0
 ```
 
 `.github/workflows/release.yml` does the rest: builds the bundled
-`meatballs.apworld`, computes a SHA-256, creates a GitHub Release with both
+`odyssey_decrypted.apworld`, computes a SHA-256, creates a GitHub Release with both
 files attached, auto-generates the release notes from commit messages.
 
 ## What gets shipped
 
-The release artifact is a single file, `meatballs.apworld`, plus a sidecar
-`meatballs.apworld.sha256` for download verification. The .apworld is a normal
+The release artifact is a single file, `odyssey_decrypted.apworld`, plus a sidecar
+`odyssey_decrypted.apworld.sha256` for download verification. The .apworld is a normal
 zip with three logical regions:
 
 | Inside the zip | Source | What for |
 |---|---|---|
-| `meatballs/...` | `apworld/smo_archipelago/` (default install) | The apworld itself — items, locations, regions, hooks, SMOClient |
-| `meatballs/_setup/switch_mod/...` | `switch-mod/` + LibHakkun (`sys/`) + OdysseyHeaders (`lib/OdysseyHeaders/`) submodules | C++ source tree the wizard compiles on the user's machine |
-| `meatballs/_setup/scripts/...` | `scripts/extract_shine_map.py` + `sync_capture_table.py` + `sync_shine_table.py` + `build_switchmod.py` + `patch_hakkun.py` + `setup_sail_winpath.py` | Extractor + Switch-build wrappers the wizard invokes |
+| `odyssey_decrypted/...` | `apworld/smo_archipelago/` (default install) | The apworld itself — items, locations, regions, hooks, SMOClient |
+| `odyssey_decrypted/_setup/switch_mod/...` | `switch-mod/` + LibHakkun (`sys/`) + OdysseyHeaders (`lib/OdysseyHeaders/`) submodules | C++ source tree the wizard compiles on the user's machine |
+| `odyssey_decrypted/_setup/scripts/...` | `scripts/extract_shine_map.py` + `sync_capture_table.py` + `sync_shine_table.py` + `build_switchmod.py` + `patch_hakkun.py` + `setup_sail_winpath.py` | Extractor + Switch-build wrappers the wizard invokes |
 
 Size budget is about 25 MB compressed (most of it OdysseyHeaders + LibHakkun sources).
 
@@ -69,9 +69,9 @@ python scripts/sync_capture_table.py
 # Build the full release zip
 python scripts/install_apworld.py --bundle-mod --bundle-scripts
 
-# Output ends up at vendor/Archipelago/custom_worlds/meatballs.apworld
+# Output ends up at vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld
 # Inspect with:
-python -c "import zipfile; zipfile.ZipFile('vendor/Archipelago/custom_worlds/meatballs.apworld').printdir()"
+python -c "import zipfile; zipfile.ZipFile('vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld').printdir()"
 ```
 
 ## Pre-tag release-gate audit
@@ -174,8 +174,8 @@ add one in a future cleanup; see TODO note in
 python scripts/install_apworld.py --bundle-mod --bundle-scripts
 
 # Generate checksum
-$hash = (Get-FileHash vendor\Archipelago\custom_worlds\meatballs.apworld -Algorithm SHA256).Hash.ToLower()
-"$hash  meatballs.apworld" | Out-File -Encoding ascii meatballs.apworld.sha256
+$hash = (Get-FileHash vendor\Archipelago\custom_worlds\odyssey_decrypted.apworld -Algorithm SHA256).Hash.ToLower()
+"$hash  odyssey_decrypted.apworld" | Out-File -Encoding ascii odyssey_decrypted.apworld.sha256
 
 # Tag + push
 git tag -a v0.2.0 -m "v0.2.0"
@@ -183,7 +183,7 @@ git push origin v0.2.0
 
 # Create the release manually with gh
 gh release create v0.2.0 `
-    vendor/Archipelago/custom_worlds/meatballs.apworld meatballs.apworld.sha256 `
+    vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld odyssey_decrypted.apworld.sha256 `
     --title "v0.2.0" `
     --generate-notes
 ```

@@ -119,7 +119,9 @@ jobs:
       # (incl. MetroPeace regex), Goal-option mapping, kingdom-prereq
       # flattening, dnf dedupe, and code_for naming.
       - name: Run pack self-tests
-        run: python scripts/build_poptracker_pack.py --self-test
+        run: |
+          python scripts/build_poptracker_pack.py --self-test
+          python scripts/update_poptracker_versions.py --self-test
 
       # Build the full pack against the actual apworld data — catches any
       # bug in the requires-parser/translator that the self-tests don't

@@ -59,7 +59,7 @@ from BaseClasses import CollectionState
 from worlds.AutoWorld import AutoWorldRegister
 from test.general import setup_multiworld
 
-WT = AutoWorldRegister.world_types["Spicy Meatball Overdrive"]
+WT = AutoWorldRegister.world_types["Odyssey Decrypted"]
 METRO = "Metro: Secret Path to New Donk City!"
 LUNCHEON = "Luncheon: Secret Path to Mount Volbono!"
 

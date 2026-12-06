@@ -507,7 +507,7 @@ def _touch_maps_sentinel_safe(callback: "EventCallback | None",
         # Imported lazily so the headless wizard CLI keeps no implicit
         # dependency on the client/ subpackage at import time. Two-form
         # import: in the runtime apworld zip, _setup is
-        # `worlds.meatballs._setup` and `..client.setup_state` resolves;
+        # `worlds.odyssey_decrypted._setup` and `..client.setup_state` resolves;
         # under tests/conftest.py the apworld root is on sys.path so
         # `client` is a top-level package and the dotted form raises
         # "attempted relative import beyond top-level package".

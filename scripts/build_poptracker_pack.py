@@ -989,8 +989,8 @@ def build(root: Path, version: str, out_dir: Path) -> dict[str, Any]:
     # Mirrors the inlined `game_table` in apworld/smo_archipelago/Data.py.
     # Update both if either changes — the AP id allocation in starting_index()
     # is seeded from these and must agree with the apworld at runtime.
-    game_short = "MEATBALLS"
-    creator = "maxdietz"
+    game_short = "ODYSSEYDECRYPTED"
+    creator = "decryptu"
     filler_name = "Coin"
     start = starting_index(game_short, creator)
     item_ids = allocate_item_ids(items, filler_name, start)
@@ -1095,13 +1095,11 @@ def self_test() -> int:
         if not ok:
             failures.append(f"{name}: {detail}")
 
-    # starting_index reproduces the known MEATBALLS/maxdietz value derived
-    # from apworld/smo_archipelago/Game.py. Pre-2026-05-20 the seed was
-    # ("SMO", "archipelago") with a starting_index of 14_481_151_000; the
-    # 2026-05-20 rename to ("MEATBALLS", "maxdietz") shifted every AP id.
-    s = starting_index("MEATBALLS", "maxdietz")
-    check("starting_index MEATBALLS/maxdietz", s == 13_404_070_000,
-          f"got {s}, want 13404070000")
+    # starting_index reproduces the known ODYSSEYDECRYPTED/decryptu value derived
+    # from apworld/smo_archipelago/Game.py.
+    s = starting_index("ODYSSEYDECRYPTED", "decryptu")
+    check("starting_index ODYSSEYDECRYPTED/decryptu", s == 13_442_980_000,
+          f"got {s}, want 13442980000")
 
     # tokenize: simple
     toks = tokenize("|A| and |B|")

@@ -1,8 +1,8 @@
 name: Mario
-game: Spicy Meatball Overdrive
+game: Odyssey Decrypted
 description: SMO local loopback test (single-slot, items_handling=7, no deathlink)
 
-Spicy Meatball Overdrive:
+Odyssey Decrypted:
   # minimal: only the goal must be reachable. The apworld's post-Bowser
   # side-chain rules are too strict for full accessibility.
   # Minimal accessibility lets generation succeed for loopback testing.

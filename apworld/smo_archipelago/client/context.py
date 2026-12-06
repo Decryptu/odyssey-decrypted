@@ -1,6 +1,6 @@
 """SMOContext — CommonContext subclass owning the AP-side websocket connection
 and the SwitchServer (asyncio TCP server the Switch mod connects to over LAN).
-Launched via the Archipelago Launcher's "Meatballs Client" button.
+Launched via the Archipelago Launcher's "Odyssey Decrypted Client" button.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ if TYPE_CHECKING:  # pragma: no cover
 log = logging.getLogger(__name__)
 
 
-GAME_NAME = "Spicy Meatball Overdrive"
+GAME_NAME = "Odyssey Decrypted"
 
 
 # Mirror of the apworld's SMOWorld.GOAL_TO_VICTORY (defined in

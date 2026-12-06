@@ -1,11 +1,11 @@
 {
-  "name": "Spicy Meatball Overdrive",
-  "game_name": "Spicy Meatball Overdrive",
-  "package_uid": "smo_archipelago",
+  "name": "Odyssey Decrypted",
+  "game_name": "Odyssey Decrypted",
+  "package_uid": "odyssey_decrypted",
   "package_version": "0.0.0",
   "platform": "switch",
   "min_poptracker_version": "0.32.0",
-  "versions_url": "https://raw.githubusercontent.com/mdietz94/smo_archipelago/main/poptracker/versions.json",
+  "versions_url": "https://raw.githubusercontent.com/Decryptu/odyssey-decrypted/main/poptracker/versions.json",
   "variants": {
     "ap": {
       "display_name": "Archipelago",

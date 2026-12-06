@@ -26,8 +26,8 @@ def load_data_file(*args) -> dict:
 # id allocation in Game.py — keep them stable across releases.
 # scripts/build_poptracker_pack.py mirrors these values — update both.
 game_table: dict = {
-    "game": "MEATBALLS",
-    "creator": "maxdietz",
+    "game": "ODYSSEYDECRYPTED",
+    "creator": "decryptu",
     "filler_item_name": "Coin",
     "death_link": True,
 }

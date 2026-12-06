@@ -289,14 +289,14 @@ def test_install_hactool_survives_bundled_tree_refresh(
     #    monkeypatch the path-resolution helpers so the extractor reads
     #    it. Note that the rmtree happens against `appdata_root()/bundled/`
     #    -- if hactool.exe is sibling rather than inside, it survives.
-    apworld_zip = tmp_path / "meatballs.apworld"
+    apworld_zip = tmp_path / "odyssey_decrypted.apworld"
     with zipfile.ZipFile(apworld_zip, "w") as zf:
-        # The extractor scans for `meatballs/_setup/scripts/`, `_setup/switch_mod/`,
+        # The extractor scans for `odyssey_decrypted/_setup/scripts/`, `_setup/switch_mod/`,
         # and `data/` prefixes. One file per subdir is enough to pass
         # the post-extract `_staging_has_files` sanity check.
-        zf.writestr("meatballs/_setup/scripts/sync_capture_table.py", b"# stub\n")
-        zf.writestr("meatballs/_setup/switch_mod/CMakeLists.txt", b"# stub\n")
-        zf.writestr("meatballs/data/items.json", b"[]")
+        zf.writestr("odyssey_decrypted/_setup/scripts/sync_capture_table.py", b"# stub\n")
+        zf.writestr("odyssey_decrypted/_setup/switch_mod/CMakeLists.txt", b"# stub\n")
+        zf.writestr("odyssey_decrypted/data/items.json", b"[]")
 
     monkeypatch.setattr(build, "_find_apworld_zip", lambda setup_root: apworld_zip)
     # The module-level cache short-circuits the extraction if it ran in

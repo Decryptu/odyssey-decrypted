@@ -5,7 +5,7 @@ match the slot's game (returns `ConnectionRefused` with `InvalidGame`).
 The guard layered on top of that does two things:
 
 1. **Proactive RoomInfo check** — when RoomInfo's `games` list doesn't
-   contain "Spicy Meatball Overdrive" at all, `server_auth` refuses
+   contain "Odyssey Decrypted" at all, `server_auth` refuses
    before sending Connect so the user gets a clear "wrong multiworld"
    message instead of a generic InvalidGame.
 
@@ -81,14 +81,14 @@ async def test_prepare_data_package_stashes_games_set(monkeypatch):
     # Avoid the real super().prepare_data_package trying to send_msgs (no
     # active websocket in tests). Empty checksums dict + no real socket are
     # fine because needed_updates ends up empty, so send_msgs isn't called.
-    games = {"Spicy Meatball Overdrive", "A Link to the Past"}
+    games = {"Odyssey Decrypted", "A Link to the Past"}
     await ctx.prepare_data_package(games, {})
 
     # Should be present, and should be a defensive copy (super() mutates
     # `relevant_games` by adding "Archipelago" — we want OUR stash to
     # reflect the seed's actual games, not the augmented set).
     assert ctx._roominfo_games == {
-        "Spicy Meatball Overdrive",
+        "Odyssey Decrypted",
         "A Link to the Past",
     }
     # Defensive copy: mutating the caller's set doesn't bleed into ours.

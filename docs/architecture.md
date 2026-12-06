@@ -18,21 +18,21 @@ Earlier revisions of this project shipped a standalone `python -m smo_ap_bridge`
 The Archipelago wire format (websocket + per-message-deflate + TLS) is too heavy to ship on Switch directly. `CommonContext` solves it in a few hundred lines. By subclassing CommonContext we get:
 
 - AP websocket, reconnect, deflate, TLS — all inherited.
-- A standard place to register the Launcher button (`Component("Meatballs Client", ...)` in `apworld/smo_archipelago/__init__.py`).
+- A standard place to register the Launcher button (`Component("Odyssey Decrypted Client", ...)` in `apworld/smo_archipelago/__init__.py`).
 - A standard Kivy GUI (`GameManager` subclass) with logging tabs, command bar, and our custom Tracker + Connections tabs.
 
 The Switch still only needs to speak a small line-delimited JSON protocol over a single TCP socket on the LAN — see [wire-protocol.md](wire-protocol.md). The wire protocol did NOT change in the merge.
 
 ## Module identity
 
-The apworld registers as `Spicy Meatball Overdrive`. The client's `Connect` packet uses this exact game name. Seeds generated for this world are not interchangeable with any earlier upstream's seeds; that's intentional — this world gains richer enforcement options that an honor-system upstream cannot honor. The deployed apworld zip stem is `meatballs` (so Archipelago imports as `worlds.meatballs` and the host.yaml settings key is `meatballs_options`); the in-repo Python source folder stayed `smo_archipelago/` to avoid churning every dev-workflow path reference. See the identifier table at the top of [CLAUDE.md](../CLAUDE.md) for the full mapping.
+The apworld registers as `Odyssey Decrypted`. The client's `Connect` packet uses this exact game name. Seeds generated for this world are not interchangeable with any earlier upstream's seeds; that's intentional — this world gains richer enforcement options that an honor-system upstream cannot honor. The deployed apworld zip stem is `odyssey_decrypted` (so Archipelago imports as `worlds.odyssey_decrypted` and the host.yaml settings key is `odyssey_decrypted_options`); the in-repo Python source folder stayed `smo_archipelago/` to avoid churning every dev-workflow path reference.
 
 ## Process boundaries
 
 | Process | Owns |
 |---|---|
 | Switch module (`subsdk9`) | hooks, game-state mirror, capture lock enforcement, HUD overlay |
-| SMOClient (`worlds.meatballs.client.main` in the deployed zip; `smo_archipelago.client.main` in a loose source checkout) | AP websocket, SwitchServer (TCP :17777), Kivy GUI with Tracker + Connections tabs, datapackage, replay-on-reconnect |
+| SMOClient (`worlds.odyssey_decrypted.client.main` in the deployed zip; `smo_archipelago.client.main` in a loose source checkout) | AP websocket, SwitchServer (TCP :17777), Kivy GUI with Tracker + Connections tabs, datapackage, replay-on-reconnect |
 
 ## Threading
 

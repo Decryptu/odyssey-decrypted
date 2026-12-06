@@ -150,7 +150,7 @@ void renderOverlayWindow() {
                          | ImGuiWindowFlags_NoFocusOnAppearing
                          | ImGuiWindowFlags_NoNav
                          | ImGuiWindowFlags_NoSavedSettings;
-    if (!ImGui::Begin("Spicy Meatball Overdrive  -- debug", nullptr, kFlags)) {
+    if (!ImGui::Begin("Odyssey Decrypted  -- debug", nullptr, kFlags)) {
         ImGui::End();
         return;
     }

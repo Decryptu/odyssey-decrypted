@@ -531,7 +531,7 @@ Triage steps:
    rules say are unreachable. The validator's sweep won't pick those
    up. Verify by:
    ```
-   .meatballsap-decoder slot=1 .archipelago | grep -i "your stuck moon name"
+   .odysseyap-decoder slot=1 .archipelago | grep -i "your stuck moon name"
    ```
    And confirm the item placed there isn't itself stuck.
 

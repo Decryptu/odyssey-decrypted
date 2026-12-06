@@ -1,11 +1,11 @@
 """Make swallowed launch-time errors visible to the user.
 
 When the Archipelago Launcher is opened via a Windows file association
-(double-click a `.meatballsap`, or right-click → Open With → ArchipelagoLauncher),
+(double-click a `.odysseyap`, or right-click → Open With → ArchipelagoLauncher),
 its host process is the pythonw-style ArchipelagoLauncher.exe with no console
 attached. Any traceback printed by us — or by a subprocess we spawned via
 `launch_subprocess` — goes to a void, so an import-time exception in
-`_setup.wizard` or a missing `.meatballsap` file just looks like "nothing happened"
+`_setup.wizard` or a missing `.odysseyap` file just looks like "nothing happened"
 to the user.
 
 This module exports a `_visible_errors(context)` decorator that wraps the
@@ -89,7 +89,7 @@ def show_launch_warning(
 
     Sibling of `show_launch_error` for the case where the caller has
     already decided launch can continue with degraded behavior (e.g.
-    `.meatballsap` parse failed → open SMOClient with no pre-fill). Writes
+    `.odysseyap` parse failed → open SMOClient with no pre-fill). Writes
     to a separate log file (`launch-warning.log`) so a subsequent fatal
     error doesn't overwrite this diagnostic, and uses `showwarning`
     (yellow triangle) rather than `showerror` to match the "launch is
@@ -129,7 +129,7 @@ def _default_log_writer(text: str) -> str | None:
 def _default_warning_log_writer(text: str) -> str | None:
     """Like `_default_log_writer` but writes to `launch-warning.log` so a
     later fatal crash in the same launch session doesn't clobber the
-    diagnostic for a recoverable problem (e.g. `.meatballsap` parse
+    diagnostic for a recoverable problem (e.g. `.odysseyap` parse
     failure)."""
     from . import appdata_root
     log_path = appdata_root() / "launch-warning.log"

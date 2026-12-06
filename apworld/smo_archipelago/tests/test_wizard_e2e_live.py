@@ -146,7 +146,7 @@ def test_full_wizard_install_against_real_network(
     # repo root. We materialize it now (so the file exists) and monkeypatch
     # the resolver to find it.
     install_apworld = _REPO_ROOT / "scripts" / "install_apworld.py"
-    apworld_zip = _REPO_ROOT / "vendor" / "Archipelago" / "custom_worlds" / "meatballs.apworld"
+    apworld_zip = _REPO_ROOT / "vendor" / "Archipelago" / "custom_worlds" / "odyssey_decrypted.apworld"
     subprocess.run(
         [sys.executable, str(install_apworld), "--bundle-mod", "--bundle-scripts"],
         check=True, cwd=str(_REPO_ROOT),
@@ -239,10 +239,10 @@ def test_full_wizard_install_against_real_network(
     )
 
     # Build the "source manifest" from the apworld zip. The zip stores
-    # bundled switch_mod files under `meatballs/_setup/switch_mod/<rel>`.
+    # bundled switch_mod files under `odyssey_decrypted/_setup/switch_mod/<rel>`.
     expected_sources: set[str] = set()
     with zipfile.ZipFile(apworld_zip) as zf:
-        prefix = "meatballs/_setup/switch_mod/"
+        prefix = "odyssey_decrypted/_setup/switch_mod/"
         for name in zf.namelist():
             if name.startswith(prefix) and not name.endswith("/"):
                 expected_sources.add(name[len(prefix):])

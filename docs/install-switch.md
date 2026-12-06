@@ -108,8 +108,8 @@ The M3 build delivers:
 
 ## Bring-up
 
-1. Launch SMOClient on the PC (Archipelago Launcher → "Meatballs Client", or
-   double-click any `.meatballsap`).
+1. Launch SMOClient on the PC (Archipelago Launcher → "Odyssey Decrypted Client", or
+   double-click any `.odysseyap`).
 2. Confirm the SMOClient log shows `Switch listen: 0.0.0.0:17777`.
 3. Click Connect (or pre-fill via `--connect <host>:<port>`). AP connects
    immediately — items the server has already routed to your slot stream

@@ -24,7 +24,7 @@ from .DataValidation import runGenerationDataValidation, runPreFillDataValidatio
 from .Regions import create_regions
 from .Items import SMOItem
 from .Rules import set_rules
-from .Options import meatballs_options_data
+from .Options import odyssey_decrypted_options_data
 from .Helpers import is_option_enabled, is_item_enabled, get_option_value
 
 from BaseClasses import ItemClassification, Tutorial, Item
@@ -65,16 +65,16 @@ def _needs_metro_peace(loc_data: dict) -> bool:
 
 class SMOSettings(settings.Group):
     """SMO Client settings. Lives in `~/.archipelago/host.yaml` under the
-    `meatballs_options:` key (Archipelago derives this from the apworld
-    zip's stem — our zip is `meatballs.apworld`, so the loaded module is
-    `worlds.meatballs` and the settings key is `meatballs_options`). NOT
-    the AP game name ("Spicy Meatball Overdrive") and NOT the in-repo
+    `odyssey_decrypted_options:` key (Archipelago derives this from the apworld
+    zip's stem — our zip is `odyssey_decrypted.apworld`, so the loaded module is
+    `worlds.odyssey_decrypted` and the settings key is `odyssey_decrypted_options`). NOT
+    the AP game name ("Odyssey Decrypted") and NOT the in-repo
     source folder name (`smo_archipelago/`). Auto-created with defaults
     on first load; users edit to override.
 
     Example yaml block:
 
-      meatballs_options:
+      odyssey_decrypted_options:
         switch_listen_host: "0.0.0.0"
         switch_listen_port: 17777
         deathlink_default: false
@@ -112,7 +112,7 @@ class SMOWorld(World):
     game: str = game_name
     web = world_webworld
 
-    options_dataclass = meatballs_options_data
+    options_dataclass = odyssey_decrypted_options_data
     settings: typing.ClassVar[SMOSettings]
     data_version = 2
     required_client_version = (0, 3, 4)
@@ -502,18 +502,18 @@ from ._setup.launcher_errors import visible_errors as _visible_errors
 
 # Launcher button label. Single source of truth so the Component
 # registration and its idempotency guard can't drift apart. See
-# `add_client_to_launcher` for why the name leads with "Meatballs".
-CLIENT_DISPLAY_NAME = "Meatballs Client"
+# `add_client_to_launcher` for why the name leads with "Odyssey Decrypted".
+CLIENT_DISPLAY_NAME = "Odyssey Decrypted Client"
 
 
-@_visible_errors("Meatballs Client launcher")
+@_visible_errors("Odyssey Decrypted Client launcher")
 def launch_smo_client(*args):
-    """Archipelago Launcher entry point for the SMO Client (real Switch).
+    """Archipelago Launcher entry point for the Odyssey Decrypted Client.
 
-    Triggered by double-clicking a `.meatballsap` file (the Component's
-    `SuffixIdentifier('.meatballsap')` registers the extension globally) or by
-    clicking the "Meatballs Client" button directly. Always launches SMOClient;
-    when a `.meatballsap` is provided its slot_name / server_address / password
+    Triggered by double-clicking a `.odysseyap` file (the Component's
+    `SuffixIdentifier('.odysseyap')` registers the extension globally) or by
+    clicking the "Odyssey Decrypted Client" button directly. Always launches SMOClient;
+    when a `.odysseyap` is provided its slot_name / server_address / password
     are expanded into CLI overrides so the Connect bar lands pre-filled.
 
     The setup wizard (toolchain install, NSP extract, mod build + deploy)
@@ -525,31 +525,31 @@ def launch_smo_client(*args):
     Kept lazy-importing CommonClient / Kivy so headless gen hosts that
     never touch this function don't pay the import cost.
     """
-    smoap_path = next((a for a in args if a.endswith(".meatballsap")), None)
+    smoap_path = next((a for a in args if a.endswith(".odysseyap")), None)
     final_args = list(args)
     if smoap_path:
         try:
             from ._setup.smoap_file import parse_smoap, smoap_to_launch_args
             s = parse_smoap(Path(smoap_path))
-            # Drop the .meatballsap arg itself (SMOClient's argparser doesn't
+            # Drop the .odysseyap arg itself (SMOClient's argparser doesn't
             # know about it) and prepend the expanded credentials.
-            final_args = [a for a in final_args if not a.endswith(".meatballsap")]
+            final_args = [a for a in final_args if not a.endswith(".odysseyap")]
             final_args = smoap_to_launch_args(s) + final_args
         except Exception as e:
             # Don't block the launch — surface the failure so the user
-            # (and we, if they report) can see why their .meatballsap
+            # (and we, if they report) can see why their .odysseyap
             # didn't pre-fill, then let SMOClient open with the Connect
             # bar blank. logging.warning alone would vanish into a void
             # since the Launcher has no console attached on file-assoc
             # invocations.
             from ._setup.launcher_errors import show_launch_warning
             show_launch_warning(
-                f".meatballsap could not be parsed ({Path(smoap_path).name}) — "
+                f".odysseyap could not be parsed ({Path(smoap_path).name}) — "
                 "SMOClient will open without pre-fill; enter your slot name "
                 "manually in the Connect bar.",
                 e,
             )
-            final_args = [a for a in final_args if not a.endswith(".meatballsap")]
+            final_args = [a for a in final_args if not a.endswith(".odysseyap")]
 
     _run_smo_client_with_args(*final_args)
 
@@ -586,22 +586,20 @@ def _run_setup_wizard_no_smoap() -> None:
 
 
 def add_client_to_launcher() -> None:
-    """Register the "Meatballs Client" Component with the Archipelago
+    """Register the "Odyssey Decrypted Client" Component with the Archipelago
     Launcher.
 
-    The display name deliberately leads with "Meatballs" (the shipped
-    apworld's zip stem) rather than the bare "SMO Client" it used through
-    v0.1.x. Two reasons:
+    The display name deliberately leads with "Odyssey Decrypted" rather than
+    the bare "SMO Client". Two reasons:
 
-      1. Searchability. Users who have both this apworld and the other
-         public SMO apworld installed see two adjacent entries; typing
-         "meatball" now disambiguates without trial and error.
+      1. Searchability. Users who have both this apworld and another SMO
+         apworld installed see distinct entries; typing "odyssey" or
+         "decrypted" disambiguates without trial and error.
       2. Collision safety. The idempotency guard below matches on
-         `display_name`. When the other SMO apworld registers its own
+         `display_name`. When another SMO apworld registers its own
          "SMO Client" first, a guard keyed on that string would make us
-         bail out and never register at all — the Launcher would show
-         exactly one button, wired to the wrong client. Matching on a
-         name only we use removes that failure mode.
+         bail out and never register at all. Matching on a name only we use
+         removes that failure mode.
 
     Idempotent: re-importing this module (e.g. AP's apworld autodiscover
     can call us more than once across reloads) won't create duplicates."""
@@ -612,7 +610,7 @@ def add_client_to_launcher() -> None:
         CLIENT_DISPLAY_NAME,
         func=launch_smo_client,
         component_type=Type.CLIENT,
-        file_identifier=SuffixIdentifier('.meatballsap'),
+        file_identifier=SuffixIdentifier('.odysseyap'),
         game_name=game_name,
     ))
 

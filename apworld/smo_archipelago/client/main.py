@@ -1,10 +1,10 @@
 """SMOClient entry point.
 
-Invoked by the Archipelago Launcher's "Meatballs Client" button via
+Invoked by the Archipelago Launcher's "Odyssey Decrypted Client" button via
 the Component registration in `apworld/smo_archipelago/__init__.py`. Also
 runnable standalone from inside the Archipelago checkout:
 
-    python vendor/Archipelago/Launcher.py "Meatballs Client" \\
+    python vendor/Archipelago/Launcher.py "Odyssey Decrypted Client" \\
         --connect localhost:38281 --name Mario
 
 Three pieces share the event loop:
@@ -95,7 +95,7 @@ def _settings_str(smo_settings, attr: str) -> str:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = get_base_parser(description="Spicy Meatball Overdrive — SMO Archipelago Client")
+    p = get_base_parser(description="Odyssey Decrypted — SMO Archipelago Client")
     p.prog = "SMOClient"
     p.add_argument("--name", default=None, help="AP slot name to connect as")
     p.add_argument("--config", type=Path, default=None,
@@ -177,13 +177,13 @@ async def main(args: argparse.Namespace) -> None:
     if apworld_data.exists():
         dp = DataPackage(apworld_data_dir=apworld_data)
     else:
-        # __package__ is "worlds.meatballs.client" (zip — Archipelago imports
+        # __package__ is "worlds.odyssey_decrypted.client" (zip — Archipelago imports
         # the apworld as `worlds.<zip_stem>`, and our zip is
-        # `meatballs.apworld`) or "smo_archipelago.client" (loose source on
+        # `odyssey_decrypted.apworld`) or "smo_archipelago.client" (loose source on
         # sys.path — the in-repo folder kept its historical name). Either way
         # the parent is the apworld root that holds data/items.json +
         # data/locations.json.
-        apworld_pkg = (__package__ or "client").rsplit(".", 1)[0] or "meatballs"
+        apworld_pkg = (__package__ or "client").rsplit(".", 1)[0] or "odyssey_decrypted"
         log.info(
             "apworld data dir %s not on filesystem; loading from package %r",
             apworld_data, apworld_pkg,
@@ -364,7 +364,7 @@ async def main(args: argparse.Namespace) -> None:
 def launch(*launch_args: str) -> None:
     """Launcher entry point. Called from the Component's `launch_client`."""
     # Always pass the explicit list — never fall through to sys.argv. When
-    # the Launcher invokes us via a `.meatballsap` file association, AP's
+    # the Launcher invokes us via a `.odysseyap` file association, AP's
     # outer argv still holds the file path; falling through would feed it
     # to our argparse, which doesn't know about that positional and bails
     # with SystemExit(2). `parse_args([])` is the safe no-args case.

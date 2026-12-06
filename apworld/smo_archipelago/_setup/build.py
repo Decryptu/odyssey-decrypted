@@ -156,7 +156,7 @@ def _staging_has_files(staging: Path) -> bool:
 
 def _extract_bundled_tree() -> Path:
     """Extract the bundled `scripts/` + `switch_mod/` trees from inside
-    `meatballs.apworld` to a real filesystem location, and return that location.
+    `odyssey_decrypted.apworld` to a real filesystem location, and return that location.
 
     Necessary because:
       - AP loads `.apworld` files via Python's zipimporter. Code inside
@@ -254,20 +254,20 @@ def _extract_bundled_tree() -> Path:
             f"{e}. Check that %APPDATA% is writable and has free space."
         ) from e
 
-    # We extract two subtrees from inside `meatballs.apworld`:
-    #   meatballs/_setup/scripts/...  ->  <bundled>/scripts/...
-    #   meatballs/_setup/switch_mod/... -> <bundled>/switch_mod/...
-    #   meatballs/data/...            ->  <bundled>/data/...
+    # We extract two subtrees from inside `odyssey_decrypted.apworld`:
+    #   odyssey_decrypted/_setup/scripts/...  ->  <bundled>/scripts/...
+    #   odyssey_decrypted/_setup/switch_mod/... -> <bundled>/switch_mod/...
+    #   odyssey_decrypted/data/...            ->  <bundled>/data/...
     #
-    # The `meatballs/_setup/` ones are the cross-compile scripts + sources
-    # subprocesses invoke directly. The `meatballs/data/` ones are items.json
+    # The `odyssey_decrypted/_setup/` ones are the cross-compile scripts + sources
+    # subprocesses invoke directly. The `odyssey_decrypted/data/` ones are items.json
     # and locations.json, which the extractor reads on disk for
     # cross-validation against the SMO RomFS dump. (The rest of the
     # apworld — Python modules, client/, hooks/ — is loaded by zipimport
     # from inside the .apworld zip and doesn't need extraction.)
     prefixes = (
-        ("meatballs/_setup/", ""),     # extract sibling to "scripts/" + "switch_mod/"
-        ("meatballs/data/", "data/"),  # extract at <bundled>/data/<filename>
+        ("odyssey_decrypted/_setup/", ""),     # extract sibling to "scripts/" + "switch_mod/"
+        ("odyssey_decrypted/data/", "data/"),  # extract at <bundled>/data/<filename>
     )
     current_target: Path | None = None
     try:
@@ -323,7 +323,7 @@ def _extract_bundled_tree() -> Path:
 
     # Verify the staged tree has SOMETHING in it before swapping in. A
     # zip that matches our prefix filters but contains no actual files
-    # (e.g. an empty meatballs/_setup/ with no children) would silently
+    # (e.g. an empty odyssey_decrypted/_setup/ with no children) would silently
     # produce an empty staging dir; swapping that in over a previously
     # good cache would be worse than failing here.
     if not _staging_has_files(staging):

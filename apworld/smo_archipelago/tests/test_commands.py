@@ -1030,11 +1030,11 @@ async def test_populate_datapackage_mirrors_all_games_not_just_smo():
     # our own, the implicit "Archipelago" generic-items game, and a third
     # one belonging to another player whose game we know nothing about.
     ctx.item_names.update_game(
-        "Spicy Meatball Overdrive",
+        "Odyssey Decrypted",
         {"Cap Kingdom Power Moon": 71001},
     )
     ctx.location_names.update_game(
-        "Spicy Meatball Overdrive",
+        "Odyssey Decrypted",
         {"Cap: Shopping in Bonneton": 81001},
     )
     ctx.item_names.update_game("Archipelago", {"Nothing": 0})
@@ -1083,11 +1083,11 @@ async def test_compose_moon_label_for_cross_game_recipient_resolves():
     LOC_ID = 81002    # SMO location id we own
     ITEM_ID = 234567  # Item id in Paint's game
     ctx.item_names.update_game(
-        "Spicy Meatball Overdrive",
+        "Odyssey Decrypted",
         {"Cap Kingdom Power Moon": 71001},
     )
     ctx.location_names.update_game(
-        "Spicy Meatball Overdrive",
+        "Odyssey Decrypted",
         {"Cap: Shopping in Bonneton": LOC_ID},
     )
     ctx.item_names.update_game(

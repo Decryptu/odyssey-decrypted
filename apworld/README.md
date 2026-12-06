@@ -1,18 +1,18 @@
-# Spicy Meatball Overdrive apworld
+# Odyssey Decrypted apworld
 
 The Archipelago world for **Super Mario Odyssey**. Forked from [empathy-mp3/SMO-manual-AP](https://github.com/empathy-mp3/SMO-manual-AP); the data layout (items / locations / regions / categories) descends from that fork.
 
-This world registers as `Spicy Meatball Overdrive` so seeds generated for it are paired with the real Switch client. Item / location / rule data started at parity with the upstream M2 baseline; subsequent milestones added per-kingdom toggles, AP-credit moon counters, capture lock enforcement, and the SMO Client itself.
+This world registers as `Odyssey Decrypted` so seeds generated for it are paired with the real Switch client. Item / location / rule data started at parity with the upstream M2 baseline; subsequent milestones added per-kingdom toggles, AP-credit moon counters, capture lock enforcement, and the SMO Client itself.
 
 ## Installing for generation
 
 ```
 # In an Archipelago checkout:
-ln -s /path/to/spicy-meatball-overdrive/apworld/smo_archipelago worlds/smo_archipelago
+ln -s /path/to/odyssey-decrypted/apworld/smo_archipelago worlds/smo_archipelago
 # or on Windows: mklink /D worlds\smo_archipelago C:\Users\maxwe\Documents\smo_archipelago\apworld\smo_archipelago
 ```
 
-Generate a YAML, run `Generate.py`. The `.archipelago` it produces is played with SMO Client, launched from the Archipelago Launcher (or by double-clicking the `.meatballsap` file shipped in each player's zip).
+Generate a YAML, run `Generate.py`. The `.archipelago` it produces is played with SMO Client, launched from the Archipelago Launcher (or by double-clicking the `.odysseyap` file shipped in each player's zip).
 
 ## Planned extensions (M8)
 

@@ -1,4 +1,4 @@
-"""Zip apworld/smo_archipelago/ into vendor/Archipelago/custom_worlds/meatballs.apworld.
+"""Zip apworld/smo_archipelago/ into vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld.
 
 An `.apworld` file is just a zip with the world package at its root. Archipelago
 0.5+ auto-discovers `.apworld` files in `<checkout>/custom_worlds/` at startup,
@@ -6,18 +6,16 @@ so this is the supported way to ship a custom world without polluting
 `vendor/Archipelago/worlds/` (which would also get clobbered by `git submodule
 update`).
 
-The zip is named `meatballs.apworld` (so Archipelago imports the world as
-`worlds.meatballs`) while the source folder on disk stays
+The zip is named `odyssey_decrypted.apworld` (so Archipelago imports the world as
+`worlds.odyssey_decrypted`) while the source folder on disk stays
 `apworld/smo_archipelago/` — the in-repo name was kept to avoid churning
 every dev-workflow path reference, but the deployed/distributed identifier
-is `meatballs`. The 2026-05-20 rename from `smo.apworld` → `meatballs.apworld`
-moved us off the `worlds.smo` slot that an existing upstream apworld already
-claims (it uses the `.apsmo` namespace), so installing both side-by-side no
-longer trips Archipelago's duplicate-game-name check.
+is `odyssey_decrypted`. This keeps us off both `worlds.smo` (`.apsmo`) and
+`worlds.meatballs` so installing side-by-side does not trip Archipelago's
+duplicate-game-name check.
 
-As a side-effect, any previously-installed `smo.apworld` or
-`smo_archipelago.apworld` from before this rename is deleted; otherwise
-Archipelago would register both and fail the duplicate-game-name check.
+As a side-effect, any previously-installed `smo.apworld`, `smo_archipelago.apworld`,
+or `meatballs.apworld` is deleted; otherwise Archipelago would register both.
 
 Idempotent: re-running overwrites the existing zip.
 
@@ -42,13 +40,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / "apworld" / "smo_archipelago"
 DST_DIR = REPO / "vendor" / "Archipelago" / "custom_worlds"
-DST = DST_DIR / "meatballs.apworld"
-# Stale predecessors; left in place they would clash on the AP game name
-# (or, in the case of smo.apworld, on the `worlds.smo` module slot the
-# upstream apworld already owns).
+DST = DST_DIR / "odyssey_decrypted.apworld"
+# Stale predecessors; left in place they could clash on the AP game name
+# or module slot.
 LEGACY_DSTS = (
     DST_DIR / "smo.apworld",
     DST_DIR / "smo_archipelago.apworld",
+    DST_DIR / "meatballs.apworld",
 )
 
 # These get shipped inside the zip and never produce real source content.
@@ -254,28 +252,28 @@ def main(argv: list[str] | None = None) -> int:
 
     with zipfile.ZipFile(DST, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in apworld_files:
-            # Inside the zip, paths must be `meatballs/...` so Archipelago
-            # imports it as `worlds.meatballs` (line 196 of
+            # Inside the zip, paths must be `odyssey_decrypted/...` so Archipelago
+            # imports it as `worlds.odyssey_decrypted` (line 196 of
             # vendor/Archipelago/worlds/__init__.py does
             # `importer.find_spec(f"worlds.{Path(apworld.path).stem}")` —
             # the spec derivation pins the inner folder name to the zip stem).
-            _add_to_zip(zf, p, Path("meatballs") / p.relative_to(SRC))
+            _add_to_zip(zf, p, Path("odyssey_decrypted") / p.relative_to(SRC))
 
-        # Bundled mod sources land under meatballs/_setup/switch_mod/ so the
+        # Bundled mod sources land under odyssey_decrypted/_setup/switch_mod/ so the
         # wizard can locate them via __file__ relative paths regardless
         # of whether the apworld was installed as a loose source tree or
         # a zip.
         for p in bundled_mod_files:
             _add_to_zip(
                 zf, p,
-                Path("meatballs") / "_setup" / "switch_mod" / p.relative_to(REPO / "switch-mod"),
+                Path("odyssey_decrypted") / "_setup" / "switch_mod" / p.relative_to(REPO / "switch-mod"),
             )
 
-        # Bundled scripts land under meatballs/_setup/scripts/ — same rationale.
+        # Bundled scripts land under odyssey_decrypted/_setup/scripts/ — same rationale.
         for p in bundled_script_files:
             _add_to_zip(
                 zf, p,
-                Path("meatballs") / "_setup" / "scripts" / p.name,
+                Path("odyssey_decrypted") / "_setup" / "scripts" / p.name,
             )
 
     for legacy in LEGACY_DSTS:

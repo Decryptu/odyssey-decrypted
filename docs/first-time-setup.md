@@ -2,7 +2,7 @@
 
 This page describes everything a brand-new SMO Archipelago player needs to
 do once on their machine. After this, joining a multiworld is the same as
-with any other Archipelago client: open **Meatballs Client** from the Archipelago
+with any other Archipelago client: open **Odyssey Decrypted Client** from the Archipelago
 Launcher and connect to the AP server.
 
 > **Platform:** Windows only today. Linux and macOS aren't blocked by
@@ -23,7 +23,7 @@ Before you start, confirm all three:
 
 ## What you'll end up with
 
-- `meatballs.apworld` installed in your Archipelago install's `custom_worlds/`
+- `odyssey_decrypted.apworld` installed in your Archipelago install's `custom_worlds/`
 - Moon + capture name tables extracted from your own SMO 1.0.0 NSP or XCI,
   sitting in `%APPDATA%/SMOArchipelago/data/`
 - A compiled Switch module (`subsdk9` + `main.npdm` + `ap_config.json`)
@@ -71,12 +71,12 @@ Setup is independent of any specific multiworld. Do it once; afterwards you
 can join any SMO Archipelago multiworld by opening SMO Client and connecting
 to it, exactly like every other AP client.
 
-1. **Download `meatballs.apworld`** from the
+1. **Download `odyssey_decrypted.apworld`** from the
    [Releases page](https://github.com/mdietz94/smo_archipelago/releases).
 2. **Drop it into Archipelago's `custom_worlds/`** directory. On Windows the
    path is typically `%LOCALAPPDATA%\Archipelago\custom_worlds\` or
    wherever you installed Archipelago.
-3. **Open the Archipelago Launcher and click "Meatballs Client"** in the Clients
+3. **Open the Archipelago Launcher and click "Odyssey Decrypted Client"** in the Clients
    list. The SMO Client window opens.
 4. **Type `/setup` in the SMO Client command bar.** The setup wizard opens
    in a fresh window. This is also how you re-run the wizard later
@@ -116,7 +116,7 @@ to it, exactly like every other AP client.
    moment HELLO arrives.
 7. **Join a multiworld.** Generate or join a seed and connect SMO Client
    to it the same way you would for any other Archipelago game. The
-   apworld is named **Spicy Meatball Overdrive** in the Launcher's
+   apworld is named **Odyssey Decrypted** in the Launcher's
    *Generate Template* output. If you're new to Archipelago in general,
    see AP's
    [Setting up a YAML](https://archipelago.gg/tutorial/Archipelago/setup/en)

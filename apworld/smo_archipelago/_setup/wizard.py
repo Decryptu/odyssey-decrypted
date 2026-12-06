@@ -18,7 +18,7 @@ Pages (sequenced; each calls `next_page()` when its work completes):
                          UDP discovery (DiscoveryResponder) handles the common
                          case where the LAN IP changes after the build.
   6. DeployPage        — radio: SD card vs Ryujinx, with auto-detect
-  7. DonePage          — "Launch SMOClient" button (if a .meatballsap was passed)
+  7. DonePage          — "Launch SMOClient" button (if a .odysseyap was passed)
 
 The legacy `BridgeIpPage` (a TextInput where the user manually confirmed the
 LAN IP) was dropped in the discovery rework. The page's build function
@@ -250,7 +250,7 @@ def _resolve_persisted_path(
 def run_setup_wizard(smoap_path: str | None = None) -> bool:
     """Open the Kivy wizard window. Blocks until the user closes it.
 
-    `smoap_path` is the .meatballsap file the user opened (if any) — used to
+    `smoap_path` is the .odysseyap file the user opened (if any) — used to
     pre-fill SMOClient on the "Launch now" button at the end. Pass None
     when the wizard is invoked standalone (e.g. via `/setup`).
 

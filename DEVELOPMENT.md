@@ -6,14 +6,14 @@ Everything a contributor needs, with no other context. Keep it current. [ROADMAP
 - A fork and continuation of [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (**Spicy Meatball Overdrive**), targeting **Super Mario Odyssey v1.4.0** on emulators (Eden, Ryujinx) and modded Switch hardware.
 - Two-tier architecture:
   1. **Switch / emulator mod** (`switch-mod/`): a LibHakkun `subsdk9` C++ module that hooks SMO's moon, capture, scenario, and credits routines and communicates over local TCP/UDP JSON with the PC client.
-  2. **Archipelago world & PC client** (`apworld/smo_archipelago/`): packages as `meatballs.apworld`, registers **Meatballs Client** in the Archipelago Launcher, and connects the Switch mod to the Archipelago server.
+  2. **Archipelago world & PC client** (`apworld/smo_archipelago/`): packages as `odyssey_decrypted.apworld`, registers **Odyssey Decrypted Client** in the Archipelago Launcher, and connects the Switch mod to the Archipelago server.
 - **Player hub** (`site/`): GitHub Pages site with a first-party YAML generator (`site/yaml.html`) and an interactive setup checklist (`site/index.html`) covering role (join / host / solo), platform (Eden / Ryujinx / Switch), and hosting mode.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `apworld/smo_archipelago/` | Archipelago world (`Spicy Meatball Overdrive`), options (`hooks/Options.py`), logic (`data/`), setup wizard (`_setup/`), Python client (`client/`), and pytest suite (`tests/`) |
+| `apworld/smo_archipelago/` | Archipelago world (`Odyssey Decrypted`), options (`hooks/Options.py`), logic (`data/`), setup wizard (`_setup/`), Python client (`client/`), and pytest suite (`tests/`) |
 | `switch-mod/` | LibHakkun `subsdk9` C++ module, `sail` symbol catalogs (`syms/`), version list (`config/VersionList.sym`), hooks (`src/hooks/`), and host-runnable C++ tests (`tests/`) |
 | `scripts/` | Build, extraction, packaging, and test helpers (`build_switchmod.py`, `extract_shine_map.py`, `install_apworld.py`, `sync_capture_table.py`, `sync_shine_table.py`, `build_poptracker_pack.py`) |
 | `poptracker/` | PopTracker auto-tracking pack sources |

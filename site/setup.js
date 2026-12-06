@@ -58,8 +58,8 @@
         `Install the latest <a href="${AP_URL}">Archipelago Launcher</a> (0.6.8 or newer) on your PC.`
       ],
       apworld: [
-        'Install meatballs.apworld',
-        `Download <code>meatballs.apworld</code> from <a href="${RELEASES_URL}">Releases</a> and drop it into Archipelago's <code>custom_worlds/</code> folder (or drag it onto the Launcher), then restart the Launcher.`
+        'Install odyssey_decrypted.apworld',
+        `Download <code>odyssey_decrypted.apworld</code> from <a href="${RELEASES_URL}">Releases</a> and drop it into Archipelago's <code>custom_worlds/</code> folder (or drag it onto the Launcher), then restart the Launcher.`
       ],
       yaml_join: [
         'Create your player YAML and send it to your host',
@@ -87,27 +87,27 @@
       ],
       platform_eden: [
         'Install the mod in Eden',
-        'Open <strong>Meatballs Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and build the v1.4.0 <code>subsdk9</code> mod. Deploy the <code>0100000000010000</code> mod folder into Eden\'s Atmosphere/mod directory (right-click Super Mario Odyssey in Eden → <strong>Open Mod Data Location</strong>).'
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and build the v1.4.0 <code>subsdk9</code> mod. Deploy the <code>0100000000010000</code> mod folder into Eden\'s Atmosphere/mod directory (right-click Super Mario Odyssey in Eden → <strong>Open Mod Data Location</strong>).'
       ],
       platform_ryujinx: [
         'Install the mod in Ryujinx',
-        'Open <strong>Meatballs Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables, build the v1.4.0 mod, and deploy it to Ryujinx\'s Atmosphere/mods folder for title <code>0100000000010000</code>.'
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables, build the v1.4.0 mod, and deploy it to Ryujinx\'s Atmosphere/mods folder for title <code>0100000000010000</code>.'
       ],
       platform_switch: [
         'Deploy the mod to your Switch SD card',
-        'Make sure your Switch (Atmosphere CFW) is on the same LAN as your PC. Open <strong>Meatballs Client</strong> from the Archipelago Launcher, run <code>/setup</code> to bake your PC\'s LAN subnet and build the v1.4.0 <code>subsdk9</code> mod, then copy <code>atmosphere/contents/0100000000010000/</code> onto your Switch SD card.'
+        'Make sure your Switch (Atmosphere CFW) is on the same LAN as your PC. Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher, run <code>/setup</code> to bake your PC\'s LAN subnet and build the v1.4.0 <code>subsdk9</code> mod, then copy <code>atmosphere/contents/0100000000010000/</code> onto your Switch SD card.'
       ],
       poptracker: [
         'Install the PopTracker pack',
         `Download <a href="https://github.com/black-sliver/PopTracker/releases">PopTracker</a> and grab the latest SMO PopTracker pack from <a href="${RELEASES_URL}">Releases</a>. Load it and click the AP icon to connect with the same room address and slot name.`
       ],
       new_save: [
-        'Boot SMO and start a fresh save BEFORE opening Meatballs Client',
+        'Boot SMO and start a fresh save BEFORE opening Odyssey Decrypted Client',
         '<strong>Important:</strong> Launch Super Mario Odyssey (v1.4.0) and start a brand-new save file first. Loading a save with existing progress while the client is listening can replay old moons as fresh checks.'
       ],
       connect: [
-        'Connect in Meatballs Client and play',
-        'Open <strong>Meatballs Client</strong> from the Archipelago Launcher, enter the room address (host:port), your slot name, and password if any, then click <strong>Connect</strong>. Once Cappy joins you in Cap Kingdom, he will pop a <em>"Connected to Archipelago"</em> bubble.'
+        'Connect in Odyssey Decrypted Client and play',
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher, enter the room address (host:port), your slot name, and password if any, then click <strong>Connect</strong>. Once Cappy joins you in Cap Kingdom, he will pop a <em>"Connected to Archipelago"</em> bubble.'
       ]
     };
   }

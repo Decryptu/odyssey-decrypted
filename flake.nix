@@ -4,7 +4,7 @@
   # Replaces the Windows setup wizard's toolchain-install step: everything
   # scripts/build_switchmod.py and scripts/extract_shine_map.py need is put
   # on PATH by `nix develop`. See docs/build-linux.md for the workflow.
-  description = "SMO Archipelago (Spicy Meatball Overdrive) — Linux dev toolchain";
+  description = "Odyssey Decrypted (SMO v1.4.0 Archipelago) — Linux dev toolchain";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
