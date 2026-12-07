@@ -161,7 +161,7 @@ jobs:
 
       - name: Cross-compile v1.4.0 subsdk9 + main.npdm
         run: |
-          python scripts/build_switchmod.py -DBRIDGE_HOST=127.0.0.1
+          python scripts/build_switchmod.py -DBRIDGE_HOST=127.0.0.1 -DCMAKE_EXE_LINKER_FLAGS=-Wl,--lto-O0
           EX_DIR="switch-mod/build/sd/atmosphere/contents/0100000000010000/exefs"
           test -s "${EX_DIR}/subsdk9"
           test -s "${EX_DIR}/main.npdm"
