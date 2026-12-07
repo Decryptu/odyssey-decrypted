@@ -161,10 +161,11 @@ jobs:
 
       - name: Cross-compile v1.4.0 subsdk9 + main.npdm
         run: |
-          python scripts/build_switchmod.py --clean
-          test -s switch-mod/build/exefs/subsdk9
-          test -s switch-mod/build/exefs/main.npdm
-          ls -lh switch-mod/build/exefs/subsdk9 switch-mod/build/exefs/main.npdm
+          python scripts/build_switchmod.py -DBRIDGE_HOST=127.0.0.1
+          EX_DIR="switch-mod/build/sd/atmosphere/contents/0100000000010000/exefs"
+          test -s "${EX_DIR}/subsdk9"
+          test -s "${EX_DIR}/main.npdm"
+          ls -lh "${EX_DIR}/subsdk9" "${EX_DIR}/main.npdm"
 
   publish-release:
     name: Publish GitHub Release
@@ -189,7 +190,7 @@ jobs:
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v2
         with:
           files: dist/*
-          generate_release_notes: true
+          generate_release_notes: false
           draft: false
           # Any tag containing `-` (e.g. v1.0.0-rc1) is marked as pre-release.
           prerelease: ${{ contains(github.ref, '-') }}
