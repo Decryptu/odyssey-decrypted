@@ -46,24 +46,15 @@ back-and-forth:
 
 | Prerequisite | Used for | How to get it |
 |---|---|---|
-| **Archipelago** | The framework SMO Client runs inside | https://github.com/ArchipelagoMW/Archipelago/releases |
+| **Archipelago** | The framework Odyssey Decrypted Client runs inside | https://github.com/ArchipelagoMW/Archipelago/releases |
 | **Python 3.12** | The moon/capture extractor (`oead` has no Python 3.13+ wheel) | https://www.python.org/downloads/release/python-3120/#files |
-| **LLVM 19** | Cross-compiler (aarch64-target) for the Switch module | `winget install LLVM.LLVM --version 19.1.7` |
-| **CMake 3.24+** | Build orchestrator | `winget install Kitware.CMake` |
-| **Ninja** | Build backend | `winget install Ninja-build.Ninja` |
-| **msys2 + mingw64 g++** | Host compiler used only to build the host-side sail symbol-DB tool | `winget install MSYS2.MSYS2`, then in a msys2 shell: `pacman -S mingw-w64-x86_64-gcc` |
-| **hactool** | Extracts RomFS from your SMO dump | https://github.com/SciresM/hactool/releases |
+| **hactool** | Extracts RomFS from your SMO Base + Update dump | https://github.com/SciresM/hactool/releases |
 | **prod.keys** (Switch console keys) | hactool needs them to decrypt the dump | Dump with Lockpick_RCM → place at `%USERPROFILE%\.switch\prod.keys` |
 | **title.keys** (XCI only) | NSPs ship a ticket inside the package; XCI cartridge dumps don't, so hactool needs the SMO titlekey from `title.keys` | Dump with Lockpick_RCM (same run as prod.keys) → place at `%USERPROFILE%\.switch\title.keys` |
-| **Your SMO 1.0.0 NSP or XCI** | Source of moon + capture names | Your legally-dumped copy. **Not** a patched version — 1.0.0 only. NSP and XCI are both supported. |
-| **A modded Switch OR an emulator** | Where SMO actually runs | Atmosphere CFW on a modded Switch (FW 21.x or earlier), or an emulator |
+| **Your SMO v1.4.0 / v1.4.1 Base + Update NSP** | Source of local moon + capture names | Your legally-dumped copy (Base + v1.4.0 or v1.4.1 Update NSP). |
+| **A modded Switch OR Eden / Ryujinx** | Where SMO actually runs | Atmosphere CFW on a modded Switch, or Eden / Ryujinx emulator |
 
-> ⚠️ **Why so many tools?** SMO Archipelago is "play your own Switch", not
-> "play an emulated ROM". The mod that talks to AP runs inside SMO on the
-> Switch itself, which means it has to be cross-compiled per-user.
-> Pre-built binaries can't ship because they'd incorporate Nintendo SDK
-> derivations. The wizard automates as much of the build as it can, but
-> the toolchain itself has to live on your machine.
+> **Prebuilt binaries included:** Release builds of `odyssey_decrypted.apworld` bundle prebuilt `subsdk9` + `main.npdm` binaries for SMO v1.4.0 / v1.4.1, and SMO Client pushes your locally-extracted moon/capture tables at connect time. You do **not** need LLVM 19, CMake, Ninja, or MSYS2 unless you are building `switch-mod` from source.
 
 ## The flow
 

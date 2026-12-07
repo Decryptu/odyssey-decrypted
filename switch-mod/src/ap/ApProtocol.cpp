@@ -537,6 +537,105 @@ bool parseMoonLabel(Reader& r, MoonLabel& out) {
     return true;
 }
 
+bool parseCaptureTableEntry(Reader& r, CaptureTableEntry& out) {
+    out.bit = 0xff;
+    out.hack[0] = '\0';
+    std::string_view fk;
+    while (r.nextField(fk)) {
+        if (fk == "bit") {
+            std::int64_t v = -1;
+            if (!r.nextInt(v)) return false;
+            if (v >= 0 && v < 255) out.bit = static_cast<std::uint8_t>(v);
+        } else if (fk == "hack") {
+            if (!readIntoField(r, out.hack)) return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool parseCaptureTable(Reader& r, CaptureTable& out) {
+    out.entry_count = 0;
+    out.alias_count = 0;
+    out.truncated = false;
+    std::string_view key;
+    while (r.nextField(key)) {
+        if (key == "entries") {
+            if (!r.enterArray()) return false;
+            while (r.hasMoreInArray()) {
+                if (!r.enterObject()) return false;
+                CaptureTableEntry tmp{};
+                if (!parseCaptureTableEntry(r, tmp)) return false;
+                if (!r.exitObject()) return false;
+                if (out.entry_count < kCaptureTableMaxEntries) {
+                    out.entries[out.entry_count++] = tmp;
+                } else {
+                    out.truncated = true;
+                }
+            }
+            if (!r.exitArray()) return false;
+        } else if (key == "aliases") {
+            if (!r.enterArray()) return false;
+            while (r.hasMoreInArray()) {
+                if (!r.enterObject()) return false;
+                CaptureTableEntry tmp{};
+                if (!parseCaptureTableEntry(r, tmp)) return false;
+                if (!r.exitObject()) return false;
+                if (out.alias_count < kCaptureTableMaxAliases) {
+                    out.aliases[out.alias_count++] = tmp;
+                } else {
+                    out.truncated = true;
+                }
+            }
+            if (!r.exitArray()) return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool parseShineTableChunk(Reader& r, ShineTableChunk& out) {
+    out.reset = false;
+    out.row_count = 0;
+    out.truncated = false;
+    std::string_view key;
+    while (r.nextField(key)) {
+        if (key == "reset") {
+            if (!r.nextBool(out.reset)) return false;
+        } else if (key == "rows") {
+            if (!r.enterArray()) return false;
+            while (r.hasMoreInArray()) {
+                if (!r.enterObject()) return false;
+                ShineTableWireRow tmp{};
+                std::string_view fk;
+                while (r.nextField(fk)) {
+                    if      (fk == "stage")       { if (!readIntoField(r, tmp.stage)) return false; }
+                    else if (fk == "obj")         { if (!readIntoField(r, tmp.obj)) return false; }
+                    else if (fk == "uid")         { std::int64_t v = -1;
+                                                    if (!r.nextInt(v)) return false;
+                                                    tmp.uid = static_cast<int>(v); }
+                    else if (fk == "kingdom")     { if (!readIntoField(r, tmp.kingdom)) return false; }
+                    else if (fk == "shine_id")    { if (!readIntoField(r, tmp.shine_id)) return false; }
+                    else if (fk == "progression") { if (!r.nextBool(tmp.progression)) return false; }
+                    else                          { return false; }
+                }
+                if (!r.exitObject()) return false;
+                if (out.row_count < kShineTableChunkMax) {
+                    out.rows[out.row_count++] = tmp;
+                } else {
+                    out.truncated = true;
+                }
+            }
+            if (!r.exitArray()) return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 bool decode(const char* data, std::size_t len, DecodedMsg& out) {
@@ -567,6 +666,8 @@ bool decode(const char* data, std::size_t len, DecodedMsg& out) {
     else if (eqStr(out.t, "outstanding"))    ok = parseOutstanding(r, out.outstanding);
     else if (eqStr(out.t, "talkatoo_pool"))  ok = parseTalkatooPool(r, out.talkatoo_pool);
     else if (eqStr(out.t, "shop_labels"))    ok = parseShopLabels(r, out.shop_labels);
+    else if (eqStr(out.t, "capture_table"))  ok = parseCaptureTable(r, out.capture_table);
+    else if (eqStr(out.t, "shine_table"))    ok = parseShineTableChunk(r, out.shine_table);
     else {
         // Unknown type: leave out.t set so handleLine can warn. Don't bother
         // draining the rest of the object — caller treats unknown as ignored.

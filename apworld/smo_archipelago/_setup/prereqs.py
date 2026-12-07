@@ -1173,36 +1173,38 @@ def check_all(
     *,
     hactool_override: Path | None = None,
     prod_keys_override: Path | None = None,
+    require_build_tools: bool | None = None,
 ) -> list[PrereqResult]:
-    """Run every detector. Order is wizard-display order — heaviest /
-    most-likely-missing first so the user isn't surprised at the end of
-    the list.
+    """Run every required detector. Order is wizard-display order.
 
-    `hactool_override` flows from the wizard's persisted user-picked
-    path (setup_state.json's `hactool_path` key); `prod_keys_override`
-    flows from `prodkeys_path`. Pass None on first invocation or when
-    the user has not yet picked a custom location for that prereq."""
-    return [
-        # MSVC runtime first: it's the cheapest probe (one ctypes.WinDLL
-        # per DLL, ~1 ms total) AND the foundational dep for every native
-        # Python wheel downstream (oead, lz4). A green here sets the right
-        # expectation for the user before the heavier toolchain checks
-        # start; a red here explains a class of mysterious "DLL load
-        # failed" errors that would otherwise surface inside the extract
-        # step's venv bootstrap.
+    When `require_build_tools` is None (default), auto-detects whether prebuilt
+    `subsdk9` + `main.npdm` binaries are bundled (`_setup/prebuilt/exefs/`). If
+    prebuilt binaries are present, the C++ cross-compile toolchain detectors
+    (LLVM 19, WinLibs, sail deps, CMake, Ninja) are skipped and only the map
+    extraction prerequisites (MSVC runtime, Python 3.12, hactool, prod.keys)
+    are checked.
+    """
+    if require_build_tools is None:
+        from .build import prebuilt_exefs_dir
+        require_build_tools = prebuilt_exefs_dir() is None
+
+    results = [
         check_msvc_runtime(),
-        # Cross-compile toolchain (replaces devkitPro since the 2026-05-21
-        # Hakkun cutover) — these two are the heaviest and most likely to be
-        # missing, so they go first among the downloads.
-        check_llvm19(),
-        check_winlibs(),
-        check_sail_python_deps(),
-        check_cmake(),
-        check_ninja(),
+    ]
+    if require_build_tools:
+        results.extend([
+            check_llvm19(),
+            check_winlibs(),
+            check_sail_python_deps(),
+            check_cmake(),
+            check_ninja(),
+        ])
+    results.extend([
         check_python312(),
         check_hactool(override_path=hactool_override),
         check_prod_keys(override_path=prod_keys_override),
-    ]
+    ])
+    return results
 
 
 def all_ok(results: list[PrereqResult]) -> bool:

@@ -610,6 +610,32 @@ class TalkatooPoolMsg:
 
 
 @dataclass
+class CaptureTableMsg:
+    """Runtime capture bit -> SMO hack_name mapping pushed after HELLO.
+
+    Enables prebuilt Switch binaries (compiled without capture_map.json) to
+    enforce M7 capture locks and reconcile the compendium using SMO-internal
+    hack names.
+    """
+    t: str = "capture_table"
+    entries: list[dict] = field(default_factory=list)
+    aliases: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class ShineTableMsg:
+    """Chunked runtime shine table pushed after HELLO.
+
+    Enables prebuilt Switch binaries (compiled with an empty shine_table.h) to
+    resolve (stage, obj) <-> shine_uid / display name / progression flags at
+    runtime without a local C++ build.
+    """
+    t: str = "shine_table"
+    reset: bool = False
+    rows: list[dict] = field(default_factory=list)
+
+
+@dataclass
 class MoonLabelMsg:
     """M6 phase A.5 — Channel A: replace the moon-get cutscene's pane text
     with AP-aware text. Bridge sends this in the same TCP push as the

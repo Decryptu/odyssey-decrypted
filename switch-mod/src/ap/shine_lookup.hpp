@@ -30,6 +30,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <string_view>
@@ -37,6 +38,94 @@
 #include "shine_table.h"
 
 namespace smoap::game {
+
+// Runtime shine table populated from the bridge via `shine_table` chunks
+// after HELLO. Allows prebuilt release binaries (compiled in CI with an empty
+// compile-time shine_table.h) to resolve moons at runtime with zero heap
+// allocation (BSS fixed buffers, M6.1 allocator-safe).
+inline constexpr std::size_t kMaxRuntimeShineRows = 512;
+
+struct RuntimeShineRow {
+    char stage_name[64] = {};
+    char object_id[32] = {};
+    int shine_uid = -1;
+    char kingdom[24] = {};
+    char shine_id[128] = {};
+    bool progression = false;
+};
+
+namespace detail {
+
+inline RuntimeShineRow g_runtime_shine_rows[kMaxRuntimeShineRows]{};
+inline std::size_t g_runtime_shine_count = 0;
+inline std::atomic_flag g_runtime_shine_lock = ATOMIC_FLAG_INIT;
+
+struct ShineTableGuard {
+    ShineTableGuard()  { while (g_runtime_shine_lock.test_and_set(std::memory_order_acquire)) {} }
+    ~ShineTableGuard() { g_runtime_shine_lock.clear(std::memory_order_release); }
+};
+
+template <std::size_t N>
+inline void copyShineField(char (&dst)[N], const char* src) {
+    if (!src) {
+        dst[0] = '\0';
+        return;
+    }
+    std::size_t i = 0;
+    while (i + 1 < N && src[i] != '\0') {
+        dst[i] = src[i];
+        ++i;
+    }
+    dst[i] = '\0';
+}
+
+}  // namespace detail
+
+inline void resetRuntimeShineTable() {
+    detail::ShineTableGuard g;
+    detail::g_runtime_shine_count = 0;
+}
+
+inline bool appendRuntimeShineRow(const char* stage_name,
+                                  const char* object_id,
+                                  int shine_uid,
+                                  const char* kingdom,
+                                  const char* shine_id,
+                                  bool progression) {
+    detail::ShineTableGuard g;
+    if (detail::g_runtime_shine_count >= kMaxRuntimeShineRows) return false;
+    auto& row = detail::g_runtime_shine_rows[detail::g_runtime_shine_count++];
+    detail::copyShineField(row.stage_name, stage_name);
+    detail::copyShineField(row.object_id, object_id);
+    row.shine_uid = shine_uid;
+    detail::copyShineField(row.kingdom, kingdom);
+    detail::copyShineField(row.shine_id, shine_id);
+    row.progression = progression;
+    return true;
+}
+
+inline std::size_t runtimeShineRowCount() {
+    detail::ShineTableGuard g;
+    return detail::g_runtime_shine_count;
+}
+
+// Iterate active shine rows (runtime table when populated, else compile-time
+// kShineTable). Callback signature: void(const char* kingdom, const char* shine_id,
+// int shine_uid, bool progression).
+template <typename Fn>
+inline void forEachShineRow(Fn&& fn) {
+    detail::ShineTableGuard g;
+    if (detail::g_runtime_shine_count > 0) {
+        for (std::size_t i = 0; i < detail::g_runtime_shine_count; ++i) {
+            const auto& r = detail::g_runtime_shine_rows[i];
+            fn(r.kingdom, r.shine_id, r.shine_uid, r.progression);
+        }
+        return;
+    }
+    for (const auto& r : kShineTable) {
+        fn(r.kingdom.data(), r.shine_id.data(), r.shine_uid, r.progression);
+    }
+}
 
 // Kingdoms that have no Talkatoo NPC. Talkatoo% relies on Talkatoo naming a
 // moon before its collection counts; a kingdom without Talkatoo can NEVER
@@ -66,6 +155,16 @@ inline int shineUidByStageObj(const char* stage, const char* obj) {
     const std::string_view sv_stage{stage};
     const std::string_view sv_obj{obj};
     if (sv_stage.empty() || sv_obj.empty()) return -1;
+    detail::ShineTableGuard g;
+    if (detail::g_runtime_shine_count > 0) {
+        for (std::size_t i = 0; i < detail::g_runtime_shine_count; ++i) {
+            const auto& row = detail::g_runtime_shine_rows[i];
+            if (sv_stage == row.stage_name && sv_obj == row.object_id) {
+                return row.shine_uid;
+            }
+        }
+        return -1;
+    }
     for (const auto& row : kShineTable) {
         if (row.stage_name == sv_stage && row.object_id == sv_obj) {
             return row.shine_uid;
@@ -82,6 +181,14 @@ inline int shineUidByDisplayName(const char* display_name) {
     if (display_name == nullptr) return -1;
     const std::string_view sv{display_name};
     if (sv.empty()) return -1;
+    detail::ShineTableGuard g;
+    if (detail::g_runtime_shine_count > 0) {
+        for (std::size_t i = 0; i < detail::g_runtime_shine_count; ++i) {
+            const auto& row = detail::g_runtime_shine_rows[i];
+            if (sv == row.shine_id) return row.shine_uid;
+        }
+        return -1;
+    }
     for (const auto& row : kShineTable) {
         if (row.shine_id == sv) return row.shine_uid;
     }
@@ -103,6 +210,16 @@ inline bool isProgressionShine(const char* stage, const char* obj) {
     const std::string_view sv_stage{stage};
     const std::string_view sv_obj{obj};
     if (sv_stage.empty() || sv_obj.empty()) return false;
+    detail::ShineTableGuard g;
+    if (detail::g_runtime_shine_count > 0) {
+        for (std::size_t i = 0; i < detail::g_runtime_shine_count; ++i) {
+            const auto& row = detail::g_runtime_shine_rows[i];
+            if (sv_stage == row.stage_name && sv_obj == row.object_id) {
+                return row.progression;
+            }
+        }
+        return false;
+    }
     for (const auto& row : kShineTable) {
         if (row.stage_name == sv_stage && row.object_id == sv_obj) {
             return row.progression;
@@ -125,6 +242,19 @@ inline bool isNoTalkatooKingdomShine(const char* stage, const char* obj) {
     const std::string_view sv_stage{stage};
     const std::string_view sv_obj{obj};
     if (sv_stage.empty() || sv_obj.empty()) return false;
+    detail::ShineTableGuard g;
+    if (detail::g_runtime_shine_count > 0) {
+        for (std::size_t i = 0; i < detail::g_runtime_shine_count; ++i) {
+            const auto& row = detail::g_runtime_shine_rows[i];
+            if (sv_stage == row.stage_name && sv_obj == row.object_id) {
+                for (const auto& kingdom : kNoTalkatooKingdoms) {
+                    if (kingdom == row.kingdom) return true;
+                }
+                return false;
+            }
+        }
+        return false;
+    }
     for (const auto& row : kShineTable) {
         if (row.stage_name == sv_stage && row.object_id == sv_obj) {
             for (const auto& kingdom : kNoTalkatooKingdoms) {

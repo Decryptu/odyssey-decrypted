@@ -559,6 +559,40 @@ TEST(decode_cappy_rejects_unknown_field) {
     EXPECT(!decodeFrom(R"({"t":"cappy","text":"x","seq":1})", m));
 }
 
+TEST(decode_capture_table) {
+    DecodedMsg m;
+    EXPECT(decodeFrom(
+        R"json({"t":"capture_table","entries":[{"bit":0,"hack":"Kuribo"},{"bit":3,"hack":"TRex"}],"aliases":[{"bit":12,"hack":"GotogotonLake"}]})json",
+        m));
+    EXPECT_EQ_S(m.t, "capture_table");
+    EXPECT_EQ_I(static_cast<long long>(m.capture_table.entry_count), 2LL);
+    EXPECT_EQ_I(static_cast<long long>(m.capture_table.entries[0].bit), 0LL);
+    EXPECT_EQ_S(m.capture_table.entries[0].hack, "Kuribo");
+    EXPECT_EQ_I(static_cast<long long>(m.capture_table.entries[1].bit), 3LL);
+    EXPECT_EQ_S(m.capture_table.entries[1].hack, "TRex");
+    EXPECT_EQ_I(static_cast<long long>(m.capture_table.alias_count), 1LL);
+    EXPECT_EQ_I(static_cast<long long>(m.capture_table.aliases[0].bit), 12LL);
+    EXPECT_EQ_S(m.capture_table.aliases[0].hack, "GotogotonLake");
+    EXPECT(!m.capture_table.truncated);
+}
+
+TEST(decode_shine_table_chunk) {
+    DecodedMsg m;
+    EXPECT(decodeFrom(
+        R"json({"t":"shine_table","reset":true,"rows":[{"stage":"WaterfallWorldHomeStage","obj":"obj214","uid":12,"kingdom":"Cascade","shine_id":"Our First Power Moon","progression":true}]})json",
+        m));
+    EXPECT_EQ_S(m.t, "shine_table");
+    EXPECT(m.shine_table.reset);
+    EXPECT_EQ_I(static_cast<long long>(m.shine_table.row_count), 1LL);
+    EXPECT_EQ_S(m.shine_table.rows[0].stage, "WaterfallWorldHomeStage");
+    EXPECT_EQ_S(m.shine_table.rows[0].obj, "obj214");
+    EXPECT_EQ_I(static_cast<long long>(m.shine_table.rows[0].uid), 12LL);
+    EXPECT_EQ_S(m.shine_table.rows[0].kingdom, "Cascade");
+    EXPECT_EQ_S(m.shine_table.rows[0].shine_id, "Our First Power Moon");
+    EXPECT(m.shine_table.rows[0].progression);
+    EXPECT(!m.shine_table.truncated);
+}
+
 TEST(decode_unknown_type_returns_true_with_t) {
     DecodedMsg m;
     EXPECT(decodeFrom(R"({"t":"future_type","x":1,"y":"z"})", m));

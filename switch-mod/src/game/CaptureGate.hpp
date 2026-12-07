@@ -9,7 +9,17 @@
 #include <cstdint>
 #include <string>
 
+namespace smoap::ap {
+struct CaptureTable;
+}
+
 namespace smoap::game {
+
+// Install a runtime capture hack-name table pushed by the bridge after HELLO.
+// Enables prebuilt release binaries (compiled without capture_map.json) to
+// enforce M7 capture locks and reconcile the compendium using SMO-internal
+// hack names. Worker-thread safe (fixed BSS buffers + spinlock).
+void setRuntimeCaptureTable(const smoap::ap::CaptureTable& table);
 
 // Returns the bit index for `cap_name` (matching apworld's enemy ordering)
 // or 0xff if the name is unknown.

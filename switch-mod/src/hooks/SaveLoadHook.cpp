@@ -13,7 +13,7 @@
 #include "../ap/ApClient.hpp"
 #include "../ap/ApProtocol.hpp"  // kCheckFieldCap
 #include "../ap/ApState.hpp"
-#include "../ap/shine_table.h"
+#include "../ap/shine_lookup.hpp"
 #include "../game/KingdomUnlock.hpp"
 #include "../ui/CappyMessenger.hpp"
 #include "../util/Log.hpp"
@@ -62,23 +62,24 @@ void premarkNonApMoonsIfTalkatooMode() {
     // call is TODO — see file header comment).
     std::size_t would_premark = 0;
     std::size_t hits = 0;
-    for (const auto& row : smoap::game::kShineTable) {
-        // AP-form kingdom → bit. Translation is identity for everything
-        // except "Bowser's" → bit 12 (see KingdomUnlock.cpp).
-        const std::uint8_t bit = smoap::game::kingdomBitFor(row.kingdom.data());
-        if (bit >= kK) continue;  // unknown kingdom — leave it alone
-        bool in_pool = false;
-        for (std::size_t i = 0; i < pool_count[bit]; ++i) {
-            if (std::strcmp(pool[bit][i], row.shine_id.data()) == 0) {
-                in_pool = true; break;
+    smoap::game::forEachShineRow(
+        [&](const char* kingdom, const char* shine_id, int /*uid*/, bool /*prog*/) {
+            // AP-form kingdom → bit. Translation is identity for everything
+            // except "Bowser's" → bit 12 (see KingdomUnlock.cpp).
+            const std::uint8_t bit = smoap::game::kingdomBitFor(kingdom);
+            if (bit >= kK) return;  // unknown kingdom — leave it alone
+            bool in_pool = false;
+            for (std::size_t i = 0; i < pool_count[bit]; ++i) {
+                if (std::strcmp(pool[bit][i], shine_id) == 0) {
+                    in_pool = true; break;
+                }
             }
-        }
-        if (in_pool) {
-            ++hits;
-        } else {
-            ++would_premark;
-        }
-    }
+            if (in_pool) {
+                ++hits;
+            } else {
+                ++would_premark;
+            }
+        });
     SMOAP_LOG_INFO("[talkatoo-premark] pool-hit=%zu would-premark=%zu (NOT WIRED — see file header)",
                    hits, would_premark);
 }

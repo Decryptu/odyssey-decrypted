@@ -49,6 +49,8 @@ class ShineMap:
         # is the canonical AP location form, shine_uid is what the Switch keys
         # the palette table by. Built at load() time alongside the forward maps.
         self._uid_by_location: dict[tuple[str, str], int] = {}
+        # Full entry inverse for runtime shine_table push to prebuilt Switch mods.
+        self._entry_by_location: dict[tuple[str, str], tuple[str, str, int]] = {}
         self._source = path
         if path is not None and path.exists():
             self.load(path)
@@ -96,6 +98,7 @@ class ShineMap:
         self._by_pair = staging._by_pair
         self._by_uid = staging._by_uid
         self._uid_by_location = staging._uid_by_location
+        self._entry_by_location = staging._entry_by_location
         self._source = path
         return len(self._by_pair)
 
@@ -119,6 +122,7 @@ class ShineMap:
             if isinstance(uid, int):
                 self._by_uid[uid] = res
                 self._uid_by_location[(kingdom, shine)] = uid
+                self._entry_by_location[(kingdom, shine)] = (stage, obj, uid)
         log.info("ShineMap loaded %d entries from %s", len(self._by_pair), source)
 
     def resolve(
@@ -151,6 +155,16 @@ class ShineMap:
             return None
         return self._uid_by_location.get((kingdom, shine_id))
 
+    def resolve_entry_by_location(
+        self,
+        kingdom: str | None,
+        shine_id: str | None,
+    ) -> tuple[str, str, int] | None:
+        """Inverse of resolve(): (kingdom, shine_id) -> (stage_name, object_id, shine_uid)."""
+        if not (kingdom and shine_id):
+            return None
+        return self._entry_by_location.get((kingdom, shine_id))
+
 
 class CaptureMap:
     """Resolve raw hack_name -> apworld-canonical cap name (and vice versa).
@@ -171,7 +185,8 @@ class CaptureMap:
 
     def __init__(self, path: Path | None = None):
         self._table: dict[str, str] = {}        # hack_name -> cap
-        self._reverse: dict[str, str] = {}      # cap -> hack_name
+        self._reverse: dict[str, str] = {}      # cap -> primary hack_name
+        self._reverse_all: dict[str, list[str]] = {}  # cap -> [hack_name, ...]
         self._source = path
         if path is not None and path.exists():
             self.load(path)
@@ -202,6 +217,7 @@ class CaptureMap:
         staging._load_text(path.read_text(encoding="utf-8"), source=str(path))
         self._table = staging._table
         self._reverse = staging._reverse
+        self._reverse_all = staging._reverse_all
         self._source = path
         return len(self._table)
 
@@ -221,6 +237,9 @@ class CaptureMap:
                 # hack_names (rare; aliases in the M5.8 extractor handle
                 # the known cases).
                 self._reverse.setdefault(cap, hack)
+                hacks = self._reverse_all.setdefault(cap, [])
+                if hack not in hacks:
+                    hacks.append(hack)
         log.info("CaptureMap loaded %d entries from %s "
                  "(%d unique caps in reverse map)",
                  len(self._table), source, len(self._reverse))
@@ -242,6 +261,15 @@ class CaptureMap:
         if not cap:
             return None
         return self._reverse.get(cap, cap)
+
+    def cap_to_hacks(self, cap: str | None) -> list[str]:
+        """Return all SMO hack_names mapped to `cap` in insertion order."""
+        if not cap:
+            return []
+        hacks = self._reverse_all.get(cap)
+        if hacks:
+            return list(hacks)
+        return [cap]
 
     def iter_all(self) -> list[tuple[str, str]]:
         """Return every (cap, hack_name) pair in deterministic order.

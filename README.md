@@ -24,16 +24,16 @@ This project provides an in-game module that:
 - **Super Mario Odyssey 1.4.0 or 1.4.1** (both ship byte-identical executables; see [ROADMAP.md](ROADMAP.md))
 - **Eden or Ryujinx emulator**, or a **modded Switch (Atmosphere CFW)**
 - **Windows or Linux PC** on the same LAN as the Switch
-- **Archipelago, Python 3.12, LLVM 19, msys2 mingw64 g++, CMake, Ninja, hactool, prod.keys**
+- **Archipelago, Python 3.12, hactool, prod.keys** (for one-time local moon/capture name extraction from your SMO dump; releases bundle prebuilt `subsdk9` + `main.npdm` so no local C++ compiler is required)
 
-See [`docs/first-time-setup.md`](docs/first-time-setup.md) for the full prereq table with install links. On Linux the whole toolchain comes from the Nix flake instead — one `nix develop`, no per-tool installs; see [`docs/build-linux.md`](docs/build-linux.md).
+See [`docs/first-time-setup.md`](docs/first-time-setup.md) for the full prereq table with install links. Contributors building `switch-mod` from source also need LLVM 19, CMake, Ninja, and MSYS2 mingw64 g++ (or the Nix flake on Linux — [`docs/build-linux.md`](docs/build-linux.md)).
 
 ## Installation
 
 1. **Download `odyssey_decrypted.apworld`** from the [Releases page](../../releases).
 2. **Drop it into your Archipelago install's `custom_worlds/`** directory.
 3. **Open the Archipelago Launcher and click "Odyssey Decrypted Client"** in the Clients list.
-4. **Run `/setup`** in the SMO Client command bar. The setup wizard walks you through prereq checks → SMO NSP pick → moon/capture extraction → Switch-mod compile → deploy to SD card (or Ryujinx). You only need to do this **once per machine** (or again after upgrading to a new SMO Archipelago release). Your PC's LAN IP is auto-detected and baked in as a fallback; runtime UDP discovery handles routine IP changes automatically.
+4. **Run `/setup`** in the SMO Client command bar. The setup wizard walks you through prereq checks → SMO Base + Update NSP pick → local moon/capture extraction → deploying the prebuilt Switch mod to Eden, Ryujinx, or your Switch SD card. You only need to do this **once per machine** (or again after upgrading to a new Odyssey Decrypted release). Runtime UDP discovery locates your PC automatically on loopback and LAN.
 5. **Boot SMO.** The mod loads on game start and dials your PC every couple seconds until SMO Client is listening.
 6. **Join a multiworld.** Type the host/port and your slot name into the Connect bar in SMO Client and click *Connect* — exactly like any other Archipelago client.
 

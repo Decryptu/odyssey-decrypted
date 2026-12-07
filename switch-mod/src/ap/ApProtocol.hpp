@@ -506,6 +506,53 @@ struct ShopLabels {
     bool truncated = false;
 };
 
+// Bridge -> Switch runtime capture hack-name table.
+//
+// Prebuilt release binaries compile without the user's local capture_map.json,
+// so kCaptureHackNames in capture_table.h holds English AP names rather than
+// SMO-internal hack names (e.g. "T-Rex" vs "TRex") and kCaptureHackAliases is
+// empty. Pushing this table on HELLO lets CaptureGate map SMO-internal hack
+// names to AP capture bits at runtime without requiring a local C++ rebuild.
+inline constexpr std::size_t kCaptureTableMaxEntries = 64;
+inline constexpr std::size_t kCaptureTableMaxAliases = 32;
+
+struct CaptureTableEntry {
+    std::uint8_t bit = 0xff;
+    char hack[kCheckFieldCap] = {};
+};
+
+struct CaptureTable {
+    CaptureTableEntry entries[kCaptureTableMaxEntries]{};
+    std::size_t entry_count = 0;
+    CaptureTableEntry aliases[kCaptureTableMaxAliases]{};
+    std::size_t alias_count = 0;
+    bool truncated = false;
+};
+
+// Bridge -> Switch runtime shine table (chunked).
+//
+// Prebuilt release binaries compile with an empty shine_table.h (no NSP in CI).
+// The bridge streams the (stage, obj, uid, kingdom, shine_id, progression)
+// intersection in chunks after HELLO (first chunk sets reset=true), populating
+// the Switch's in-memory lookup table for Talkatoo% and SaveLoadHook.
+inline constexpr std::size_t kShineTableChunkMax = 32;
+
+struct ShineTableWireRow {
+    char stage[kCheckFieldCap] = {};
+    char obj[32] = {};
+    int uid = -1;
+    char kingdom[24] = {};
+    char shine_id[kMediumFieldCap] = {};
+    bool progression = false;
+};
+
+struct ShineTableChunk {
+    bool reset = false;
+    ShineTableWireRow rows[kShineTableChunkMax]{};
+    std::size_t row_count = 0;
+    bool truncated = false;
+};
+
 // (de)serialization --------------------------------------------------------
 // Implementations in ApProtocol.cpp use util/Json.hpp (no STL exceptions).
 //
@@ -547,6 +594,8 @@ struct DecodedMsg {
     Outstanding outstanding{};
     TalkatooPool talkatoo_pool{};
     ShopLabels shop_labels{};
+    CaptureTable capture_table{};
+    ShineTableChunk shine_table{};
 };
 bool decode(const char* data, std::size_t len, DecodedMsg& out);
 

@@ -316,6 +316,10 @@ async def main(args: argparse.Namespace) -> None:
         # Capture-table drift policing: compared against the Switch mod's HELLO
         # cap_table_hash (baked into capture_table.h by sync_capture_table.py).
         cap_table_hash=dp.cap_table_hash,
+        # Runtime lookup tables pushed after HELLO so prebuilt Switch binaries
+        # (compiled in CI without local NSP maps) work with zero local compile.
+        get_capture_table=ctx.build_capture_table_for_switch,
+        get_shine_table_rows=ctx.build_shine_table_for_switch,
     )
     ctx.switch = sw
     # M-color: ApClient → SwitchServer palette callback. Wired post-

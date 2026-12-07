@@ -310,43 +310,76 @@ bool resolveBridge(BridgeTarget& out, std::uint16_t discovery_port) {
         }
     }
 
-    // ---- Step 2: subnet sweep using BRIDGE_HOST_STRING as the seed ----
-    ::in_addr seed_ia{};
-    if (nn::socket::InetAton(BRIDGE_HOST_STRING, &seed_ia) == 0) {
-        SMOAP_LOG_WARN("[discover] BRIDGE_HOST_STRING ('%s') is not a valid "
-                       "IPv4 literal; sweep disabled",
-                       BRIDGE_HOST_STRING);
-    } else {
-        // Convert seed IP to host order for report header.
+    // ---- Step 2: subnet sweep ----
+    // When built with a specific LAN IP (-DBRIDGE_HOST=192.168.x.y), sweep
+    // that /24 first. When built as a prebuilt release (-DBRIDGE_HOST=127.0.0.1)
+    // or if the baked /24 gets no reply, sweep the most common home-LAN /24
+    // subnets so real Switch hardware discovers SMOClient without a local build.
+    static constexpr const char* kCommonLanSeeds[] = {
+        "192.168.1.1",
+        "192.168.0.1",
+        "10.0.0.1",
+        "192.168.2.1",
+        "172.16.0.1",
+    };
+
+    u32 tried_prefixes[1 + (sizeof(kCommonLanSeeds) / sizeof(kCommonLanSeeds[0]))]{};
+    std::size_t tried_count = 0;
+
+    auto trySeed = [&](const char* seed_str) -> bool {
+        ::in_addr seed_ia{};
+        if (nn::socket::InetAton(seed_str, &seed_ia) == 0) {
+            return false;
+        }
         const u32 seed_nbo = seed_ia.s_addr;
+        // Skip loopback (127.x.x.x) — Step 1 already probed 127.0.0.1.
+        if ((seed_nbo & 0xFFu) == 127u) {
+            return false;
+        }
+        const u32 prefix_nbo = seed_nbo & 0x00FFFFFFu;
+        for (std::size_t i = 0; i < tried_count; ++i) {
+            if (tried_prefixes[i] == prefix_nbo) return false;
+        }
+        tried_prefixes[tried_count++] = prefix_nbo;
+
         const u32 seed_ho = ((seed_nbo & 0xFFu) << 24) |
                             ((seed_nbo & 0xFF00u) << 8) |
                             ((seed_nbo & 0xFF0000u) >> 8) |
                             ((seed_nbo & 0xFF000000u) >> 24);
-        report.self_ip = seed_ho;  // NOTE: "self_ip" here is actually the seed IP, not Switch's IP — we no longer query nifm
+        report.self_ip = seed_ho;
         report.subnet_mask = kSubnetMask;
 
         const s32 fd = openUdpSocket();
-        if (fd >= 0) {
-            BridgeTarget t;
-            const bool ok = sweepSubnet(
-                fd, probe, probe_len, seed_nbo,
-                discovery_port, report, t);
-            closeSocket(fd);
-            if (ok) {
-                std::snprintf(report.last_bridge_host,
-                              sizeof(report.last_bridge_host),
-                              "%s", t.host.c_str());
-                report.last_bridge_port = t.port;
-                report.last_success_ms = ApState::nowMs();
-                publishReport(report);
-                SMOAP_LOG_INFO("[discover] resolved via subnet sweep -> %s:%u",
-                               t.host.c_str(), t.port);
-                out = t;
-                return true;
-            }
-        } else {
+        if (fd < 0) {
             SMOAP_LOG_WARN("[discover] UDP socket() failed (sweep step)");
+            return false;
+        }
+        BridgeTarget t;
+        const bool ok = sweepSubnet(
+            fd, probe, probe_len, seed_nbo,
+            discovery_port, report, t);
+        closeSocket(fd);
+        if (ok) {
+            std::snprintf(report.last_bridge_host,
+                          sizeof(report.last_bridge_host),
+                          "%s", t.host.c_str());
+            report.last_bridge_port = t.port;
+            report.last_success_ms = ApState::nowMs();
+            publishReport(report);
+            SMOAP_LOG_INFO("[discover] resolved via subnet sweep -> %s:%u",
+                           t.host.c_str(), t.port);
+            out = t;
+            return true;
+        }
+        return false;
+    };
+
+    if (trySeed(BRIDGE_HOST_STRING)) {
+        return true;
+    }
+    for (const char* fallback_seed : kCommonLanSeeds) {
+        if (trySeed(fallback_seed)) {
+            return true;
         }
     }
 

@@ -32,6 +32,7 @@
 #include "ApProtocol.hpp"
 #include "ApState.hpp"
 #include "capture_table.h"
+#include "shine_lookup.hpp"
 #include "../game/CaptureGate.hpp"
 #include "../game/KingdomUnlock.hpp"
 #include "../game/MoonApply.hpp"
@@ -1073,6 +1074,39 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
                                    tp.kingdom, tp.moon_count);
                 }
             }
+        }
+    } else if (eq(m.t, "capture_table")) {
+        smoap::game::setRuntimeCaptureTable(m.capture_table);
+        if (m.capture_table.truncated) {
+            SMOAP_LOG_WARN("[capture-table] truncated at entries=%zu aliases=%zu",
+                           m.capture_table.entry_count, m.capture_table.alias_count);
+        }
+        SMOAP_LOG_INFO("[capture-table] applied runtime table entries=%zu aliases=%zu",
+                       m.capture_table.entry_count, m.capture_table.alias_count);
+    } else if (eq(m.t, "shine_table")) {
+        const auto& st_chunk = m.shine_table;
+        if (st_chunk.reset) {
+            smoap::game::resetRuntimeShineTable();
+        }
+        std::size_t added = 0;
+        std::size_t dropped = 0;
+        for (std::size_t i = 0; i < st_chunk.row_count; ++i) {
+            const auto& r = st_chunk.rows[i];
+            if (smoap::game::appendRuntimeShineRow(
+                    r.stage, r.obj, r.uid, r.kingdom, r.shine_id, r.progression)) {
+                ++added;
+            } else {
+                ++dropped;
+            }
+        }
+        if (st_chunk.truncated || dropped > 0) {
+            SMOAP_LOG_WARN("[shine-table] chunk truncated=%d added=%zu dropped=%zu total=%zu",
+                           st_chunk.truncated ? 1 : 0, added, dropped,
+                           smoap::game::runtimeShineRowCount());
+        } else {
+            SMOAP_LOG_INFO("[shine-table] chunk reset=%d added=%zu total=%zu",
+                           st_chunk.reset ? 1 : 0, added,
+                           smoap::game::runtimeShineRowCount());
         }
     } else {
         SMOAP_LOG_WARN("unknown message t=%s", m.t);

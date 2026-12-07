@@ -144,7 +144,7 @@ def _staging_has_files(staging: Path) -> bool:
     """True iff at least one of the expected subdirs landed non-empty —
     used to reject a zip whose prefix filters matched no real entries
     (a truncated or corrupt apworld)."""
-    for subdir in ("scripts", "switch_mod", "data"):
+    for subdir in ("scripts", "switch_mod", "prebuilt", "data"):
         d = staging / subdir
         try:
             if d.is_dir() and any(d.iterdir()):
@@ -212,7 +212,7 @@ def _extract_bundled_tree() -> Path:
     # file is the one missing — that's already a clear "rebuild the
     # apworld with --bundle-mod" message.
     def _cache_looks_intact() -> bool:
-        for subdir in ("scripts", "switch_mod", "data"):
+        for subdir in ("scripts", "switch_mod", "prebuilt", "data"):
             d = dst / subdir
             try:
                 if d.is_dir() and any(d.iterdir()):
@@ -932,6 +932,42 @@ def run_build_switchmod(
     )
 
 
+def prebuilt_exefs_dir() -> Path | None:
+    """Return the bundled prebuilt exefs directory (`subsdk9` + `main.npdm`)
+    if present and non-empty, else None.
+
+    Release builds bundle precompiled v1.4.0/v1.4.1 binaries under
+    `_setup/prebuilt/exefs/` inside `odyssey_decrypted.apworld`. When present,
+    the setup wizard skips the local C++ toolchain (LLVM/WinLibs/CMake/Ninja)
+    and deploys these binaries directly; runtime lookup tables are pushed by
+    SMOClient after HELLO.
+    """
+    try:
+        root = _extract_bundled_tree()
+    except (RuntimeError, OSError):
+        return None
+    exefs = root / "prebuilt" / "exefs"
+    subsdk = exefs / "subsdk9"
+    npdm = exefs / "main.npdm"
+    try:
+        if subsdk.is_file() and npdm.is_file() and subsdk.stat().st_size > 0 and npdm.stat().st_size > 0:
+            return exefs
+    except OSError:
+        return None
+    return None
+
+
+def collect_prebuilt_outputs() -> dict[str, Path] | None:
+    """Return {logical_name: path} for bundled prebuilt binaries, or None."""
+    exefs = prebuilt_exefs_dir()
+    if exefs is None:
+        return None
+    return {
+        "subsdk9": exefs / "subsdk9",
+        "main.npdm": exefs / "main.npdm",
+    }
+
+
 def collect_build_outputs() -> dict[str, Path]:
     """Returns {logical_name: path} for the two artifacts the deploy
     step needs (or raises FileNotFoundError if any is missing — caller
@@ -947,7 +983,13 @@ def collect_build_outputs() -> dict[str, Path]:
     discovers the PC's IP at runtime via UDP subnet sweep, so the same
     subsdk9 binary works on every LAN. Matches the two-key shape of
     deploy.py's _sd_layout / _ryujinx_layout."""
-    mod_root = bundled_switch_mod()
+    try:
+        mod_root = bundled_switch_mod()
+    except FileNotFoundError:
+        prebuilt = collect_prebuilt_outputs()
+        if prebuilt is not None:
+            return prebuilt
+        raise
     sd = mod_root / "build" / "sd" / "atmosphere" / "contents" / "0100000000010000"
     outputs = {
         "subsdk9": sd / "exefs" / "subsdk9",
@@ -955,6 +997,9 @@ def collect_build_outputs() -> dict[str, Path]:
     }
     missing = [name for name, p in outputs.items() if not p.exists()]
     if missing:
+        prebuilt = collect_prebuilt_outputs()
+        if prebuilt is not None:
+            return prebuilt
         raise FileNotFoundError(
             f"build did not produce expected outputs: {missing} "
             f"(check {mod_root / 'build'} for details)"

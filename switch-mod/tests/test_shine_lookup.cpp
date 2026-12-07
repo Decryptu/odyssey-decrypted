@@ -347,6 +347,28 @@ TEST(named_set_covers_all_known_shine_uids) {
     }
 }
 
+TEST(runtime_shine_table_overrides_compile_time_table) {
+    resetRuntimeShineTable();
+    EXPECT_EQ_I(static_cast<int>(runtimeShineRowCount()), 0);
+
+    EXPECT(appendRuntimeShineRow(
+        "CapWorldHomeStage", "obj999", 777, "Cap", "Runtime Test Moon", true));
+    EXPECT(appendRuntimeShineRow(
+        "BossRaidWorldHomeStage", "obj888", 778, "Ruined", "Ruined Runtime Moon", false));
+    EXPECT_EQ_I(static_cast<int>(runtimeShineRowCount()), 2);
+
+    EXPECT_EQ_I(shineUidByStageObj("CapWorldHomeStage", "obj999"), 777);
+    EXPECT_EQ_I(shineUidByDisplayName("Runtime Test Moon"), 777);
+    EXPECT_TRUE(isProgressionShine("CapWorldHomeStage", "obj999"));
+    EXPECT_FALSE(isNoTalkatooKingdomShine("CapWorldHomeStage", "obj999"));
+    EXPECT_TRUE(isNoTalkatooKingdomShine("BossRaidWorldHomeStage", "obj888"));
+
+    // Resetting restores fallback to compile-time kShineTable.
+    resetRuntimeShineTable();
+    EXPECT_EQ_I(static_cast<int>(runtimeShineRowCount()), 0);
+    EXPECT_EQ_I(shineUidByStageObj("CapWorldHomeStage", "obj999"), -1);
+}
+
 }  // namespace
 
 int main() {

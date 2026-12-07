@@ -27,6 +27,7 @@ from .protocol import (
     ActivateMsg,
     ApStateMsg,
     CappyMsg,
+    CaptureTableMsg,
     CheckedReplayMsg,
     ErrMsg,
     HelloAckMsg,
@@ -37,6 +38,7 @@ from .protocol import (
     OutstandingMsg,
     PongMsg,
     ShineScoutsMsg,
+    ShineTableMsg,
     ShopLabelsMsg,
     TalkatooPoolMsg,
     kingdom_ap_to_switch,
@@ -48,6 +50,11 @@ from .state import BridgeState, CheckEvent, ItemEvent
 # palette ints. Switch merges chunks by shine_uid overwrite, so order and
 # count are immaterial.
 _SCOUT_CHUNK_SIZE = 200
+
+# Max rows per ShineTableMsg chunk. Each row is ~140 bytes wire; 25 rows
+# (~3.5 KiB) stays comfortably below MAX_LINE_BYTES (8 KiB) and the Switch's
+# kShineTableChunkMax (32).
+_SHINE_TABLE_CHUNK_SIZE = 25
 
 log = logging.getLogger(__name__)
 
@@ -314,6 +321,8 @@ class SwitchServer:
         is_goal_finished: GoalFinishedProbe | None = None,
         client_ver: str = "",
         cap_table_hash: str = "",
+        get_capture_table: Callable[[], tuple[list[dict], list[dict]]] | None = None,
+        get_shine_table_rows: Callable[[], list[dict]] | None = None,
     ):
         self._host = host
         self._port = port
@@ -329,6 +338,8 @@ class SwitchServer:
         self._get_outstanding = get_outstanding_entries
         self._client_ver = client_ver
         self._cap_table_hash = cap_table_hash
+        self._get_capture_table = get_capture_table
+        self._get_shine_table_rows = get_shine_table_rows
         self._capturesanity_enabled = capturesanity_enabled
         self._get_all_captures = get_all_captures
         self._is_ap_ready = is_ap_ready
@@ -1091,6 +1102,40 @@ class SwitchServer:
             client_ver=self._client_ver or None,
         ))
 
+    async def push_runtime_tables(self, conn: _SwitchConn | None = None) -> None:
+        """Push runtime capture_table and chunked shine_table to the Switch.
+
+        Enables prebuilt Switch binaries (compiled in CI without local NSP maps)
+        to enforce M7 capture locks and Talkatoo% lookups immediately on connect.
+        No-op when the providers are unset or return empty tables.
+        """
+        target = conn if conn is not None else self._active_conn()
+        if target is None:
+            return
+        if self._get_capture_table is not None:
+            try:
+                entries, aliases = self._get_capture_table()
+            except Exception:
+                log.exception("get_capture_table failed")
+                entries, aliases = [], []
+            if entries:
+                await self._send_to_conn(
+                    target, CaptureTableMsg(entries=entries, aliases=aliases)
+                )
+        if self._get_shine_table_rows is not None:
+            try:
+                rows = self._get_shine_table_rows()
+            except Exception:
+                log.exception("get_shine_table_rows failed")
+                rows = []
+            if rows:
+                for i in range(0, len(rows), _SHINE_TABLE_CHUNK_SIZE):
+                    chunk = rows[i : i + _SHINE_TABLE_CHUNK_SIZE]
+                    await self._send_to_conn(
+                        target,
+                        ShineTableMsg(reset=(i == 0), rows=chunk),
+                    )
+
     async def _run_post_hello_replay(self, conn: _SwitchConn) -> None:
         """Replay state to a newly-active Switch.
 
@@ -1100,6 +1145,11 @@ class SwitchServer:
         OutstandingMsg carries authoritative per-kingdom balance and
         non-Moon items skip on the mod side via dedupe.
         """
+        # Push runtime capture/shine lookup tables FIRST so prebuilt Switch
+        # binaries have SMO hack names + shine_uid rows before item/capture
+        # replays or Talkatoo% pools land.
+        await self.push_runtime_tables(conn)
+
         # M6 phase D — push authoritative per-kingdom balance BEFORE the
         # item replay, but only if compute_outstanding has a reading.
         if (

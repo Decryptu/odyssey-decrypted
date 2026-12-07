@@ -881,6 +881,54 @@ class SMOContext(CommonContext):
             return False
         return (after != before) or (before == 0 and after > 0)
 
+    def build_capture_table_for_switch(self) -> tuple[list[dict], list[dict]]:
+        """Build runtime (entries, aliases) mapping AP capture bit -> SMO hack_name.
+
+        Mirrors `scripts/sync_capture_table.py` so prebuilt Switch binaries
+        (compiled without capture_map.json) get exact SMO-internal hack names
+        and multi-variant aliases at connect time.
+        """
+        captures = self.dp.capture_names
+        if not captures:
+            return [], []
+        entries: list[dict] = []
+        aliases: list[dict] = []
+        for bit, cap_name in enumerate(captures):
+            hacks = self.capture_map.cap_to_hacks(cap_name)
+            primary = hacks[0] if hacks else cap_name
+            entries.append({"bit": bit, "hack": primary})
+            for extra in hacks[1:]:
+                aliases.append({"bit": bit, "hack": extra})
+        return entries, aliases
+
+    def build_shine_table_for_switch(self) -> list[dict]:
+        """Build runtime shine_table rows from locations.json x shine_map.json.
+
+        Mirrors `scripts/sync_shine_table.py` so prebuilt Switch binaries
+        (compiled with an empty shine_table.h) get full Talkatoo% / shine_uid
+        lookup coverage at connect time.
+        """
+        if len(self.shine_map) == 0:
+            return []
+        rows: list[dict] = []
+        for loc_name in self.dp.static_location_names:
+            cl = self.dp.classify_location(loc_name)
+            if cl.kind != ItemKind.MOON or not cl.kingdom or not cl.shine_id:
+                continue
+            resolved = self.shine_map.resolve_entry_by_location(cl.kingdom, cl.shine_id)
+            if resolved is None:
+                continue
+            stage_name, object_id, shine_uid = resolved
+            rows.append({
+                "stage": stage_name,
+                "obj": object_id,
+                "uid": shine_uid,
+                "kingdom": cl.kingdom,
+                "shine_id": cl.shine_id,
+                "progression": self.dp.is_progression_location(loc_name),
+            })
+        return rows
+
     async def _handle_ap_package(self, cmd: str, args: dict) -> None:
         if cmd == "Connected":
             # Sentinel-driven map reload BEFORE anything that depends on
@@ -903,6 +951,8 @@ class SMOContext(CommonContext):
                     + " from %APPDATA%/SMOArchipelago/data/ "
                     "(wizard ran since SMOClient started)."
                 )
+                if self.switch is not None:
+                    await self.switch.push_runtime_tables()
             self._populate_datapackage_from_self()
             self.state.set_ap_conn("ready")
             # Slot-change reset (load-bearing). When SMOClient stays

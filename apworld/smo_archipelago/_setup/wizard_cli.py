@@ -526,34 +526,17 @@ def _touch_maps_sentinel_safe(callback: "EventCallback | None",
 def run_build(
     bridge_host: str,
     *,
+    force_build: bool = False,
     callback: EventCallback | None = None,
     t0: float | None = None,
 ) -> BuildOutcome:
-    """Sync the generated capture table, then run the Switch-mod build.
-
-    `bridge_host` is baked into subsdk9 at compile time and used by
-    ApDiscovery as the SEED for the unicast /24 sweep — the actual
-    SMOClient might be on a neighbouring octet after DHCP renumber, the
-    sweep covers that. The wizard normally fills this from
-    `client.net_util.detect_lan_ip()`; the CLI does the same when
-    `--bridge-host` is omitted.
-
-    Pre-warms the prereq detectors that populate the resolved-bin
-    caches `run_build_switchmod` reads when exporting `SMOAP_*_BIN` env
-    vars to the build subprocess. The Kivy wizard's page order
-    guarantees the prereq page ran before build, but wizard_cli's
-    `--phases build` (alone) doesn't have that natural sequencing.
-    Without the prewarm, each unset cache falls through to
-    `build_switchmod.py`'s hardcoded default -- and per upstream PR
-    #171's audit, those defaults are not safe for end-user machines
-    (literal-username Ninja path, wrong-Python `sys.executable` under
-    Archipelago's 3.13/3.14 launcher fallback, cmake bin-vs-exe slot
-    mismatch). Mirrors upstream commits c9a3a54 + 1bec0e0; the bug
-    class is "resolver/consumer inconsistency", and every cache the
-    build consumes has to be aligned.
+    """Use bundled prebuilt mod binaries when available, otherwise sync tables
+    and run the local Switch-mod cross-compile.
     """
     from .build import (
+        BuildResult,
         collect_build_outputs,
+        collect_prebuilt_outputs,
         run_build_switchmod,
         run_sync_capture_table,
         run_sync_shine_table,
@@ -566,6 +549,23 @@ def run_build(
     anchor = t0 if t0 is not None else time.monotonic()
     _emit(callback, "phase_start", phase=PHASE_BUILD, t0=anchor,
           bridge_host=bridge_host)
+
+    if not force_build:
+        prebuilt = collect_prebuilt_outputs()
+        if prebuilt is not None:
+            _emit(callback, "log", phase=PHASE_BUILD, t0=anchor,
+                  line="[wizard_cli] using bundled prebuilt v1.4.0/v1.4.1 "
+                       "subsdk9 + main.npdm — skipping local C++ compile")
+            _emit(callback, "build_outputs", t0=anchor,
+                  files={k: str(v) for k, v in prebuilt.items()})
+            _emit(callback, "phase_end", phase=PHASE_BUILD, t0=anchor, ok=True)
+            return BuildOutcome(
+                ok=True,
+                step_results={
+                    "prebuilt": BuildResult(ok=True, returncode=0, log="prebuilt")
+                },
+                outputs=prebuilt,
+            )
 
     # Every resolved-bin cache `run_build_switchmod` consumes:
     #   python312 -> SMOAP_PYTHON_BIN (PR #169 / c9a3a54)

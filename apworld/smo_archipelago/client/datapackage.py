@@ -228,6 +228,16 @@ class DataPackage:
         """
         return self._cap_table_hash
 
+    @property
+    def capture_names(self) -> list[str]:
+        """Ordered Capture-category item names from `items.json`."""
+        return list(self._capture_names)
+
+    @property
+    def static_location_names(self) -> list[str]:
+        """Ordered location names from `locations.json`."""
+        return list(self._location_categories.keys())
+
     # ---- Wired up at runtime when the AP server sends DataPackage ----
 
     def update_from_ap(self, game: str, package: dict[str, Any]) -> None:

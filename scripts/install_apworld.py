@@ -120,6 +120,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
              "moon/capture maps from the user's NSP and sync the capture "
              "bit-index table.",
     )
+    p.add_argument(
+        "--bundle-prebuilt",
+        type=Path,
+        default=None,
+        help="Directory containing prebuilt subsdk9 and main.npdm to bundle "
+             "under _setup/prebuilt/exefs/ in the zip so end users can deploy "
+             "without installing a local C++ toolchain.",
+    )
     return p.parse_args(argv)
 
 
@@ -250,6 +258,23 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 2
 
+    bundled_prebuilt_files: list[Path] = []
+    if args.bundle_prebuilt is not None:
+        prebuilt_dir = args.bundle_prebuilt
+        missing_prebuilt = []
+        for name in ("subsdk9", "main.npdm"):
+            p = prebuilt_dir / name
+            if not p.is_file() or p.stat().st_size == 0:
+                missing_prebuilt.append(p)
+            else:
+                bundled_prebuilt_files.append(p)
+        if missing_prebuilt:
+            print(
+                f"FAIL: --bundle-prebuilt requested but missing/empty: {missing_prebuilt}",
+                file=sys.stderr,
+            )
+            return 2
+
     with zipfile.ZipFile(DST, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in apworld_files:
             # Inside the zip, paths must be `odyssey_decrypted/...` so Archipelago
@@ -276,18 +301,32 @@ def main(argv: list[str] | None = None) -> int:
                 Path("odyssey_decrypted") / "_setup" / "scripts" / p.name,
             )
 
+        # Prebuilt Switch mod binaries land under odyssey_decrypted/_setup/prebuilt/exefs/.
+        for p in bundled_prebuilt_files:
+            _add_to_zip(
+                zf, p,
+                Path("odyssey_decrypted") / "_setup" / "prebuilt" / "exefs" / p.name,
+            )
+
     for legacy in LEGACY_DSTS:
         if legacy.exists():
             legacy.unlink()
             print(f"     removed stale {legacy.name}")
 
-    total_files = len(apworld_files) + len(bundled_mod_files) + len(bundled_script_files)
+    total_files = (
+        len(apworld_files)
+        + len(bundled_mod_files)
+        + len(bundled_script_files)
+        + len(bundled_prebuilt_files)
+    )
     size_kb = DST.stat().st_size / 1024
     extras = []
     if args.bundle_mod:
         extras.append(f"+{len(bundled_mod_files)} mod")
     if args.bundle_scripts:
         extras.append(f"+{len(bundled_script_files)} script")
+    if args.bundle_prebuilt is not None:
+        extras.append(f"+{len(bundled_prebuilt_files)} prebuilt")
     extras_str = (" " + " ".join(extras)) if extras else ""
     print(f"OK: wrote {DST} ({total_files} files{extras_str}, {size_kb:.1f} KiB)")
     return 0
