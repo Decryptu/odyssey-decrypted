@@ -18,7 +18,7 @@ Everything a contributor needs, with no other context. Keep it current. [ROADMAP
 | `scripts/` | Build, extraction, packaging, and test helpers (`build_switchmod.py`, `extract_shine_map.py`, `install_apworld.py`, `sync_capture_table.py`, `sync_shine_table.py`, `build_poptracker_pack.py`) |
 | `poptracker/` | PopTracker auto-tracking pack sources |
 | `site/` | GitHub Pages player hub (setup decision tree + YAML generator) |
-| `tools/` | Repo maintenance scripts: `check_public_metadata.py`, `build_yaml_schema.py` |
+| `tools/` | Repo maintenance & analysis scripts: `check_public_metadata.py`, `build_yaml_schema.py`, `simulate_pacing.py` |
 | `docs/` | Architecture, wire protocol, first-time setup, extraction, and milestone docs |
 | `.githooks/` | Local Git hooks (`commit-msg`, `pre-push`) enforcing human-only public metadata |
 | `.github/workflows/` | CI workflows (`pages.yml`, `public-metadata.yml`, build/test workflows) |
@@ -62,6 +62,10 @@ Upstream targets SMO v1.0.0 (`3ca12dfaaf9c82da064d1698df79cda1`), whose `main.ns
 - **Regenerate YAML generator schema** (after changing `apworld/smo_archipelago/hooks/Options.py`):
   ```sh
   python tools/build_yaml_schema.py
+  ```
+- **Monte Carlo seed pacing simulator** (analyze sphere depth, check utilization, and bottlenecks across option presets):
+  ```sh
+  python tools/simulate_pacing.py --preset default,capturesanity,festival_caps,lean --seeds 100 --verbose
   ```
 - **Switch mod build** (requires submodules initialized + LLVM 19 / CMake / Ninja):
   ```sh

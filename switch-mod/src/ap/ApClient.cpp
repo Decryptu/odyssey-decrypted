@@ -869,13 +869,15 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
         std::snprintf(st.local_slot, sizeof(st.local_slot),
                       "%s", m.hello_ack.slot);
         st.deathlink_enabled.store(m.hello_ack.deathlink_enabled, std::memory_order_relaxed);
+        st.hud_overlay_enabled.store(m.hello_ack.hud_overlay_enabled, std::memory_order_relaxed);
         st.conn.store(ConnState::Ready, std::memory_order_release);
         st.bridge_connected.store(true, std::memory_order_release);
-        SMOAP_LOG_INFO("hello_ack: ok=%d seed=%s slot=%s deathlink_enabled=%d client_ver=%s mod_ver=%s cap_table_hash=%s",
+        SMOAP_LOG_INFO("hello_ack: ok=%d seed=%s slot=%s deathlink_enabled=%d hud_overlay=%d client_ver=%s mod_ver=%s cap_table_hash=%s",
                        m.hello_ack.ok ? 1 : 0,
                        m.hello_ack.seed,
                        m.hello_ack.slot,
                        m.hello_ack.deathlink_enabled ? 1 : 0,
+                       m.hello_ack.hud_overlay_enabled ? 1 : 0,
                        m.hello_ack.client_ver[0] ? m.hello_ack.client_ver : "(unset)",
                        SMO_AP_MOD_VERSION_STRING,
                        m.hello_ack.cap_table_hash[0] ? m.hello_ack.cap_table_hash : "(unset)");

@@ -112,11 +112,14 @@ is a no-op.
 // baked at apworld build time (mirror of the Switch's `mod_ver` in
 // `hello`); the mod logs both versions so the user sees the pair side-
 // by-side. `cap_table_hash` is the bridge's expected SHA-1 over the ordered
-// Capture-category items in `data/items.json`. On a version or capture-table
+// Capture-category items in `data/items.json`. `hud_overlay_enabled` is an
+// optional boolean (omitted when default-off) toggling the on-Switch ImGui
+// AP-credit HUD overlay; SMOClient can also re-send `hello_ack` mid-session
+// via `/hud on|off` to toggle it live. On a version or capture-table
 // mismatch the bridge replies with `ok=false` + an `err` string identifying
 // which side to upgrade/rebuild, then closes the socket. The mod treats
 // `ok=false` as "do not transition to Ready".
-{"t":"hello_ack","ok":true,"seed":"X4F2","slot":"Mario","cap_table_hash":"sha1:...","client_ver":"0.1.0"}
+{"t":"hello_ack","ok":true,"seed":"X4F2","slot":"Mario","cap_table_hash":"sha1:...","hud_overlay_enabled":false,"client_ver":"0.1.0"}
 
 // Authoritative replay sent immediately after hello_ack so the Switch can
 // rebuild its `locations_checked` set and not double-send checks.

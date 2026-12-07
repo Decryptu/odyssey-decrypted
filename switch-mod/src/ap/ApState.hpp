@@ -530,6 +530,11 @@ public:
     // messages are queued (in case the flag flips later) but never applied.
     std::atomic<bool> deathlink_enabled{false};
 
+    // Bridge sets hud_overlay_enabled in hello_ack (or via `/hud on|off`) so
+    // the user can opt into the compact ImGui AP-credit HUD overlay alongside
+    // Cappy speech bubbles and the vanilla moon counter.
+    std::atomic<bool> hud_overlay_enabled{false};
+
     // PlayerHitPointData* captured on every DeathHook fire so the frame thread
     // can call DeathHook::Orig with it later when applying an inbound kill.
     // Stored as void* to avoid leaking the game header into ApState.hpp.

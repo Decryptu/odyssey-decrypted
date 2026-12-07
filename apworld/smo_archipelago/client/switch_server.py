@@ -301,6 +301,7 @@ class SwitchServer:
         on_death: DeathHandler | None = None,
         on_kingdom_exit: KingdomExitHandler | None = None,
         deathlink_enabled: bool = False,
+        hud_overlay_enabled: bool = False,
         compose_moon_label: LabelComposer | None = None,
         on_pay_snapshot: PaySnapshotHandler | None = None,
         get_outstanding_entries: OutstandingProvider | None = None,
@@ -322,6 +323,7 @@ class SwitchServer:
         self._on_death = on_death
         self._on_kingdom_exit = on_kingdom_exit
         self._deathlink_enabled = deathlink_enabled
+        self._hud_overlay_enabled = bool(hud_overlay_enabled)
         self._compose_label = compose_moon_label
         self._on_pay_snapshot = on_pay_snapshot
         self._get_outstanding = get_outstanding_entries
@@ -438,6 +440,27 @@ class SwitchServer:
             slot=self._state.slot,
             cap_table_hash=self._cap_table_hash,
             deathlink_enabled=self._deathlink_enabled,
+            hud_overlay_enabled=self._hud_overlay_enabled if self._hud_overlay_enabled else None,
+            client_ver=self._client_ver or None,
+        ))
+
+    def set_hud_overlay_enabled(self, enabled: bool) -> None:
+        """Update the optional Switch ImGui AP-credit HUD overlay flag."""
+        self._hud_overlay_enabled = bool(enabled)
+
+    async def push_hud_overlay_helloack(self) -> None:
+        """Re-send HelloAckMsg with the current `_hud_overlay_enabled` to the
+        active Switch so `/hud on|off` takes effect immediately."""
+        conn = self._active_conn()
+        if conn is None or conn.writer.is_closing():
+            return
+        await self._send_to_conn(conn, HelloAckMsg(
+            ok=True,
+            seed=self._state.seed,
+            slot=self._state.slot,
+            cap_table_hash=self._cap_table_hash,
+            deathlink_enabled=self._deathlink_enabled,
+            hud_overlay_enabled=self._hud_overlay_enabled,
             client_ver=self._client_ver or None,
         ))
 
@@ -1064,6 +1087,7 @@ class SwitchServer:
             slot=self._state.slot,
             cap_table_hash=self._cap_table_hash or conn.hello.get("cap_table_hash", ""),
             deathlink_enabled=self._deathlink_enabled,
+            hud_overlay_enabled=True if self._hud_overlay_enabled else None,
             client_ver=self._client_ver or None,
         ))
 

@@ -13,7 +13,4 @@ A reliable Super Mario Odyssey **v1.4.0** Archipelago multiworld experience: gen
 
 ## Planned
 
-| Item | Notes |
-|---|---|
-| Dedicated AP-credit HUD overlay | Optional ImGui credit summary overlay alongside Cappy speech bubbles and the vanilla HUD counter. |
-| Seed pacing simulator | Monte Carlo seed simulator for analyzing SMO randomizer pacing across option sets. |
+_No additional items currently planned._

@@ -35,6 +35,9 @@ class BridgeOptions:
     # Paths to the raw-ID resolution tables. Default to the data/ siblings.
     shine_map_path: str = ""
     capture_map_path: str = ""
+    # Opt-in ImGui AP-credit HUD overlay on the Switch (also toggleable live
+    # with `/hud on|off` in SMOClient).
+    hud_overlay: bool = False
 
 
 @dataclass

@@ -227,6 +227,7 @@ async def main(args: argparse.Namespace) -> None:
         shine_map=shine_map,
         capture_map=capture_map,
         deathlink_enabled=cfg.deathlink.enabled,
+        hud_overlay_enabled=cfg.bridge.hud_overlay,
         # M-color: thread the ColorsConfig in so LocationInfo handling can
         # derive per-shine palette indices and push them to the Switch.
         colors_config=cfg.colors,
@@ -264,6 +265,7 @@ async def main(args: argparse.Namespace) -> None:
         # remaining AP locations when the option is on (no-op otherwise).
         on_kingdom_exit=ctx.sweep_kingdom_on_exit,
         deathlink_enabled=cfg.deathlink.enabled,
+        hud_overlay_enabled=cfg.bridge.hud_overlay,
         compose_moon_label=ctx.compose_moon_label_for_location,
         # M6 phase D: route incoming PaySnapshotMsg through ctx. The
         # handler folds per-kingdom PayShineNum into BridgeState and

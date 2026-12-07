@@ -274,6 +274,10 @@ class HelloAckMsg:
     # set here, so the user enables/disables DeathLink in bridge config rather
     # than rebuilding the mod. Older Switch builds (M4-era) ignore the field.
     deathlink_enabled: bool = False
+    # Optional ImGui AP-credit HUD overlay toggle on the Switch. None omits the
+    # field from the wire (default off, back-compatible with older Switch
+    # builds); True/False pushes an explicit toggle via HelloAck.
+    hud_overlay_enabled: bool | None = None
     # SMOClient version baked at apworld build time. The Switch mod logs it on
     # receipt so a real-Switch player whose lm-log is captured can see both
     # versions side-by-side; bridge also includes it in `err` text on

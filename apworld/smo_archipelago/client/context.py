@@ -114,7 +114,38 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
             f"scout_cache={len(ctx.scout_cache)} entries"
         )
         self.output(f"deathlink={'on' if ctx.deathlink_enabled else 'off'} "
+                    f"hud_overlay={'on' if ctx.hud_overlay_enabled else 'off'} "
                     f"deaths_observed={snap.get('death_count', 0)}")
+        return True
+
+    def _cmd_hud(self, mode: str = "") -> bool:
+        """Toggle the optional on-Switch ImGui AP-credit HUD overlay.
+
+        Usage: `/hud` (show current state), `/hud on`, `/hud off`, or
+        `/hud toggle`. Pushes a live `hello_ack` update to the connected
+        Switch so the overlay appears or hides immediately without a reconnect.
+        """
+        ctx: SMOContext = self.ctx  # type: ignore[assignment]
+        arg = mode.strip().lower()
+        if not arg:
+            self.output(f"hud_overlay={'on' if ctx.hud_overlay_enabled else 'off'} (use '/hud on' or '/hud off')")
+            return True
+        if arg in ("on", "1", "true", "enable"):
+            new_val = True
+        elif arg in ("off", "0", "false", "disable"):
+            new_val = False
+        elif arg == "toggle":
+            new_val = not ctx.hud_overlay_enabled
+        else:
+            self.output(f"(unknown mode {mode!r} — use 'on', 'off', or 'toggle')")
+            return False
+        ctx.hud_overlay_enabled = new_val
+        if ctx.switch is not None:
+            ctx.switch.set_hud_overlay_enabled(new_val)
+            async_start(ctx.switch.push_hud_overlay_helloack(), name="cmd hud")
+            self.output(f"AP-credit HUD overlay {'enabled' if new_val else 'disabled'} (pushed to Switch)")
+        else:
+            self.output(f"AP-credit HUD overlay {'enabled' if new_val else 'disabled'} (will apply on Switch connect)")
         return True
 
     def _cmd_inject_deathlink(self, source: str = "TestRig", cause: str = "manual injection") -> bool:
@@ -266,6 +297,7 @@ class SMOContext(CommonContext):
         shine_map: ShineMap,
         capture_map: CaptureMap,
         deathlink_enabled: bool = False,
+        hud_overlay_enabled: bool = False,
         display_enabled: bool = True,
         colors_config: ColorsConfig | None = None,
         shine_map_path: str = "",
@@ -295,6 +327,7 @@ class SMOContext(CommonContext):
         # warning can fire again if a future extraction is also lossy.
         self._warned_stale_shine_map: bool = False
         self.deathlink_enabled = deathlink_enabled
+        self.hud_overlay_enabled = bool(hud_overlay_enabled)
         # Default True (= captures are AP-gated, current behavior) until
         # the AP Connected handler flips it from slot_data. UI uses this
         # to hide the "Captures unlocked" section when capturesanity is

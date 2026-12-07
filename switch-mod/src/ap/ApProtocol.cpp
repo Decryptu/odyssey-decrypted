@@ -238,14 +238,16 @@ bool readKindField(Reader& r, ItemKind& out) {
 }
 
 bool parseHelloAck(Reader& r, HelloAck& out) {
+    out = HelloAck{};
     std::string_view key;
     while (r.nextField(key)) {
         if      (key == "ok")                { if (!r.nextBool(out.ok)) return false; }
         else if (key == "seed")              { if (!readIntoField(r, out.seed)) return false; }
         else if (key == "slot")              { if (!readIntoField(r, out.slot)) return false; }
         else if (key == "cap_table_hash")    { if (!readIntoField(r, out.cap_table_hash)) return false; }
-        else if (key == "deathlink_enabled") { if (!r.nextBool(out.deathlink_enabled)) return false; }
-        else if (key == "client_ver")        { if (!readIntoField(r, out.client_ver)) return false; }
+        else if (key == "deathlink_enabled")   { if (!r.nextBool(out.deathlink_enabled)) return false; }
+        else if (key == "hud_overlay_enabled") { if (!r.nextBool(out.hud_overlay_enabled)) return false; }
+        else if (key == "client_ver")          { if (!readIntoField(r, out.client_ver)) return false; }
         else if (key == "err")               { if (!readIntoField(r, out.err)) return false; }
         else                                 { return false; }  // unknown field
     }

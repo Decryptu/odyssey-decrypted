@@ -15,6 +15,7 @@
 // Hides instantly on TCP-up. See header.
 
 #include "ApDebugConsole.hpp"
+#include "ApHudOverlay.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -223,7 +224,9 @@ void initDebugConsole() {
 
 void drawDebugConsole() {
 #ifdef SMOAP_HAS_DEBUG_RENDERER
-    if (!overlayShouldShow()) return;
+    const bool show_debug = overlayShouldShow();
+    const bool show_hud = shouldDrawHudOverlay();
+    if (!show_debug && !show_hud) return;
 
     auto* backend = hk::gfx::ImGuiBackendNvn::instance();
     // Lazy-setup on first eligible draw, once NVN has come up. If NVN
@@ -239,7 +242,8 @@ void drawDebugConsole() {
     if (!drawContext) return;
 
     ImGui::NewFrame();
-    renderOverlayWindow();
+    if (show_debug) renderOverlayWindow();
+    if (show_hud)   renderHudOverlayWindow();
     ImGui::Render();
     // Inline the NVN cmd-buffer pointer — it's a detail::Ptr<void>
     // wrapper, not a raw pointer, so we can't `auto*` it locally

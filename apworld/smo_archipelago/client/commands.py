@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 HELP_TEXT = """\
 SMO Client commands (type with leading /):
   /smo_status                       show client-side tracker state
+  /hud [on|off]                     toggle the optional on-Switch ImGui
+                                    AP-credit HUD overlay (or show status)
   /warp [cascade|cap]               teleport Mario to a hub kingdom so he can
                                     escape a one-way kingdom (e.g. stuck in
                                     Bowser's without Pokio). Default: cascade.
