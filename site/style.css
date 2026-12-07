@@ -734,36 +734,6 @@ main.yaml-main {
 }
 
 /* =========================================================
-   Status Info Grid (Wardrobe Tiles)
-   ========================================================= */
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 0.7rem;
-  padding: 1.25rem;
-  background: var(--smo-tray);
-}
-
-.info-box {
-  padding: 1rem 1.1rem;
-  background: var(--smo-white);
-  box-shadow: var(--shadow-tile);
-  border-top: 3px solid var(--smo-gold);
-}
-.info-box h3 {
-  margin: 0 0 0.35rem;
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: var(--smo-ink);
-}
-.info-box p {
-  margin: 0;
-  font-size: 0.87rem;
-  color: var(--smo-ink-muted);
-  line-height: 1.48;
-}
-
-/* =========================================================
    YAML Generator
    ========================================================= */
 .yaml-band {

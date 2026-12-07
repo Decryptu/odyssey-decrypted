@@ -15,12 +15,5 @@ A reliable Super Mario Odyssey **v1.4.0** Archipelago multiworld experience: gen
 
 | Item | Notes |
 |---|---|
-| HELLO `cap_table_hash` drift detection | Populate `cap_table_hash` in the HELLO handshake to detect capture-table drift between `switch-mod` and `apworld`. |
 | Dedicated AP-credit HUD overlay | Optional ImGui credit summary overlay alongside Cappy speech bubbles and the vanilla HUD counter. |
 | Seed pacing simulator | Monte Carlo seed simulator for analyzing SMO randomizer pacing across option sets. |
-
-## Decisions
-- Use the Archipelago game name `Odyssey Decrypted`, zip stem `odyssey_decrypted.apworld`, launch suffix `.odysseyap`, and `apworld/smo_archipelago/` layout (keeping off both `worlds.smo` and upstream `worlds.meatballs`).
-- Target **Super Mario Odyssey v1.4.0** instead of v1.0.0. Because 1.4.0 strips `main.nso` symbols, maintain explicit versioned `sail` symbol mappings and verify struct layouts against 1.4.0 binaries (using `super-odyssey-pc-recomp` as an external reference where helpful).
-- Never commit Nintendo IP, game dumps, encryption keys, or bulk-extracted strings (`shine_map.json`, `capture_map.json`, `shine_table.h`, `capture_table.h`). All game strings are extracted locally from the player's own dump.
-- Host the player hub (interactive setup decision tree + first-party YAML generator) on GitHub Pages via `.github/workflows/pages.yml`, generated from the shipped `apworld/smo_archipelago/hooks/Options.py`.
