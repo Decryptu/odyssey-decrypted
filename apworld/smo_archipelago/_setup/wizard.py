@@ -402,12 +402,12 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         root.add_widget(_h1("SMO Archipelago — Setup"))
         msg = (
             "This wizard prepares everything SMOClient needs to talk to "
-            "Super Mario Odyssey v1.4.0 on Eden, Ryujinx, or a modded "
+            "Super Mario Odyssey v1.4.0 / v1.4.1 on Eden, Ryujinx, or a modded "
             "Switch. Run it the first time you set up the client, and again "
             "whenever you update to a newer apworld, your bridge PC's LAN "
             "IP changes, or you want to switch deploy targets.\n\n"
             "REQUIREMENTS — confirm these BEFORE continuing:\n"
-            "  - SMO v1.4.0 (Base NSP + v1.4.0 Update NSP). Standalone "
+            "  - SMO v1.4.0 or v1.4.1 (Base NSP + Update NSP). Standalone "
             "1.0.0 NSP/XCI dumps are also supported for map extraction.\n"
             "  - Eden or Ryujinx emulator, OR a modded Switch running "
             "Atmosphere CFW (FW 21.x / 22). Both emulators and Atmosphere "
@@ -1045,15 +1045,15 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         s.bind(on_pre_enter=_on_enter)
         return s
 
-    # --- 3. NSP/XCI picker (Base + optional v1.4.0 Update NSP)
+    # --- 3. NSP/XCI picker (Base + optional v1.4.0/v1.4.1 Update NSP)
     def build_nsp() -> Screen:
         s = Screen(name="nsp")
         root = BoxLayout(orientation="vertical", padding=20, spacing=12)
         root.add_widget(_h1("Pick your SMO dump (Base + Update NSP)"))
         root.add_widget(_label(
             "Browse to your Super Mario Odyssey Base NSP (or XCI). For SMO "
-            "v1.4.0, also pick your v1.4.0 Update NSP (v327680) below — "
-            "nstool will extract the patched 1.4.0 RomFS metadata. Leave "
+            "v1.4.0 or v1.4.1, also pick your Update NSP (v327680 / v393216) "
+            "below — nstool will extract the patched RomFS metadata. Leave "
             "Update NSP blank for a standalone 1.0.0 NSP/XCI. Moon + capture "
             "names are extracted to %APPDATA%/SMOArchipelago/data/ and never "
             "leave your machine.\n\n"
@@ -1081,14 +1081,14 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         picker_row.add_widget(browse_btn)
         root.add_widget(picker_row)
 
-        # Row 2: Optional v1.4.0 Update NSP
-        root.add_widget(_label("Update NSP (v1.4.0, optional):", height=24))
+        # Row 2: Optional v1.4.0 / v1.4.1 Update NSP
+        root.add_widget(_label("Update NSP (v1.4.0 / v1.4.1, optional):", height=24))
         update_row = BoxLayout(orientation="horizontal", size_hint_y=None,
                                height=48, spacing=8)
         initial_update_path = wizard_state.get("update_nsp_path")
         update_input = TextInput(
             text=(str(initial_update_path) if initial_update_path
-                  else "(optional — click Browse for SMO v1.4.0 Update NSP)"),
+                  else "(optional — click Browse for SMO v1.4.0/v1.4.1 Update NSP)"),
             readonly=True,
             multiline=False,
         )
@@ -1147,7 +1147,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             from Utils import open_filename
             current = wizard_state.get("update_nsp_path") or wizard_state.get("dump_path")
             picked = open_filename(
-                "Select Super Mario Odyssey v1.4.0 Update NSP",
+                "Select Super Mario Odyssey v1.4.0 / v1.4.1 Update NSP",
                 (("Switch update NSP", (".nsp",)),),
                 suggest=str(current) if current else "",
             )
@@ -1161,7 +1161,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
 
         def on_clear_update(_i) -> None:
             wizard_state["update_nsp_path"] = None
-            update_input.text = "(optional — click Browse for SMO v1.4.0 Update NSP)"
+            update_input.text = "(optional — click Browse for SMO v1.4.0/v1.4.1 Update NSP)"
             state = load_setup_state()
             state.pop("update_nsp_path", None)
             save_setup_state(state)
@@ -1395,7 +1395,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 )
             elif update_nsp is not None:
                 status.text = (
-                    f"Extracting v1.4.0 from {dump.name} + {update_nsp.name}... "
+                    f"Extracting from {dump.name} + {update_nsp.name}... "
                     f"(2-5 minutes typical)"
                 )
             else:
@@ -2043,7 +2043,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 summary = (
                     f"Copied {len(result.files)} files to {result.target}.\n\n"
                     "What to do next:\n"
-                    "  - For Eden: boot SMO v1.4.0 in Eden; the mod is "
+                    "  - For Eden: boot SMO v1.4.0 / v1.4.1 in Eden; the mod is "
                     "already in the load directory (ensure OdysseyDecrypted "
                     "is enabled under game properties -> Add-Ons).\n"
                     "  - For Ryujinx: boot SMO in Ryujinx; the mod is "

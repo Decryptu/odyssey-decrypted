@@ -195,15 +195,15 @@ jobs:
           # Any tag containing `-` (e.g. v1.0.0-rc1) is marked as pre-release.
           prerelease: ${{ contains(github.ref, '-') }}
           body: |
-            ## Odyssey Decrypted ${{ github.ref_name }} (SMO v1.4.0)
+            ## Odyssey Decrypted ${{ github.ref_name }} (SMO v1.4.0 / v1.4.1)
 
-            Archipelago multiworld mod and client for **Super Mario Odyssey v1.4.0** on **Eden**, **Ryujinx**, and modded Switch hardware (Atmosphere CFW).
+            Archipelago multiworld mod and client for **Super Mario Odyssey v1.4.0 / v1.4.1** on **Eden**, **Ryujinx**, and modded Switch hardware (Atmosphere CFW).
 
             ### First-time users — start here
 
             - **Player Hub & YAML Generator:** https://decryptu.github.io/odyssey-decrypted/
             - **Setup Guide:** [docs/first-time-setup.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/first-time-setup.md)
-            - Drop `odyssey_decrypted.apworld` into Archipelago's `custom_worlds/` folder, open **Odyssey Decrypted Client**, and run `/setup` to extract your SMO v1.4.0 Base + Update NSP and build/deploy the mod.
+            - Drop `odyssey_decrypted.apworld` into Archipelago's `custom_worlds/` folder, open **Odyssey Decrypted Client**, and run `/setup` to extract your SMO v1.4.0 / v1.4.1 Base + Update NSP and build/deploy the mod.
 
             ### Optional: PopTracker pack
 

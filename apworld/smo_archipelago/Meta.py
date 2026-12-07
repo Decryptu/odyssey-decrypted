@@ -64,7 +64,7 @@ def set_world_webworld(web: WebWorld) -> WebWorld:
 # Meta Properties
 #################
 world_description: str = set_world_description("""
-    Odyssey Decrypted is the Archipelago world for Super Mario Odyssey (v1.4.0) on Eden, Ryujinx, or a modded Nintendo Switch.
+    Odyssey Decrypted is the Archipelago world for Super Mario Odyssey (v1.4.0 / v1.4.1) on Eden, Ryujinx, or a modded Nintendo Switch.
     An in-game module detects moons / captures / scenario events automatically, applies received AP items live,
     and enforces capture locks until the AP item is received.
     """)

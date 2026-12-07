@@ -3,7 +3,7 @@
 Everything a contributor needs, with no other context. Keep it current. [ROADMAP.md](ROADMAP.md) lists what is in progress and planned.
 
 ## What this is
-- A fork and continuation of [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (**Spicy Meatball Overdrive**), targeting **Super Mario Odyssey v1.4.0** on emulators (Eden, Ryujinx) and modded Switch hardware.
+- A fork and continuation of [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (**Spicy Meatball Overdrive**), targeting **Super Mario Odyssey v1.4.0 / v1.4.1** on emulators (Eden, Ryujinx) and modded Switch hardware.
 - Two-tier architecture:
   1. **Switch / emulator mod** (`switch-mod/`): a LibHakkun `subsdk9` C++ module that hooks SMO's moon, capture, scenario, and credits routines and communicates over local TCP/UDP JSON with the PC client.
   2. **Archipelago world & PC client** (`apworld/smo_archipelago/`): packages as `odyssey_decrypted.apworld`, registers **Odyssey Decrypted Client** in the Archipelago Launcher, and connects the Switch mod to the Archipelago server.
@@ -45,8 +45,8 @@ Bulk-extracted Nintendo assets, binaries, and encryption keys must stay gitignor
 
 Functional identifiers and community-curated apworld names in `apworld/smo_archipelago/data/` are tracked; verbatim game string tables are always extracted locally from the user's own dump.
 
-## Porting to Super Mario Odyssey v1.4.0
-Upstream targets SMO v1.0.0 (`3ca12dfaaf9c82da064d1698df79cda1`), whose `main.nso` shipped unstripped. SMO v1.4.0 ships a stripped `main.nso` delivered as an update NSP on top of the base NSP. Key areas for the 1.4.0 port:
+## Porting to Super Mario Odyssey v1.4.0 / v1.4.1
+Upstream targets SMO v1.0.0 (`3ca12dfaaf9c82da064d1698df79cda1`), whose `main.nso` shipped unstripped. SMO v1.4.0 (`v327680`) and v1.4.1 (`v393216`) ship **byte-identical** `main`, `rtld`, `sdk`, and `subsdk0` executables (build-id `b424be150a8e7d78701cbe7a439d9ebf` for `main`, `fcf93a41b08c5193a1410d262602dc621617c56f` for `sdk`) and identical RomFS metadata (`SystemData` and `MessageData`); only `main.npdm`'s ACID signature was re-signed in v1.4.1. Consequently, a single `subsdk9` + `main.npdm` build supports both v1.4.0 and v1.4.1. Key areas for the 1.4.x port:
 1. **Build ID**: Record the 1.4.0 `main.nso` build-id in `switch-mod/config/VersionList.sym` under `@smo` (e.g., `140 = <build-id>`).
 2. **Symbol catalog**: Add `@smo:140` entries in `switch-mod/syms/game/SmoApSymbols.sym` with explicit 1.4.0 offsets or `sail` patterns for all ~47 hooked functions and vtables.
 3. **Inline hooks**: Update the hardcoded `StaffRollScene::init` BL offset in `switch-mod/src/hooks/CreditsStartHook.cpp` (`0x4C54A4` on 1.0.0) to its 1.4.0 equivalent (gated by target version or symbol lookup).

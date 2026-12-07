@@ -171,7 +171,7 @@ def build_schema() -> dict:
     return {
         "game": ap_meta["game"],
         "world_version": ap_meta["world_version"],
-        "target_smo_version": "1.4.0",
+        "target_smo_version": "1.4.0 / 1.4.1",
         "groups": [{"id": gid, "title": title, "description": desc} for gid, title, desc in GROUP_META],
         "presets": PRESETS,
         "options": parse_options(),

@@ -3,6 +3,7 @@
 @smo = main
 
 100 = 3ca12dfaaf9c82da064d1698df79cda1
+// SMO 1.4.0 (v327680) and 1.4.1 (v393216) ship byte-identical main, rtld, sdk, and subsdk0.
 140 = b424be150a8e7d78701cbe7a439d9ebf
 
 @multimedia

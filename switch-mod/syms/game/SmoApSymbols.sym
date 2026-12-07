@@ -1,7 +1,8 @@
-// SMO 1.4.0 (build-id b424be150a8e7d78701cbe7a439d9ebf) symbol table.
-// SMO 1.4.0's main.nso is stripped of dynamic symbols, so every entry below
-// is an explicit main-module offset under @smo:140 verified against the
-// extracted 1.4.0 main.nso and cross-checked with 1.0.0.
+// SMO 1.4.0 / 1.4.1 (build-id b424be150a8e7d78701cbe7a439d9ebf) symbol table.
+// SMO 1.4.0 (v327680) and 1.4.1 (v393216) ship byte-identical main.nso binaries.
+// main.nso is stripped of dynamic symbols, so every entry below is an explicit
+// main-module offset under @smo:140 verified against the extracted main.nso and
+// cross-checked with 1.0.0.
 
 @smo:140
 

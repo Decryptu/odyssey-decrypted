@@ -1002,7 +1002,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--update-nsp", type=Path, default=None,
-        help="Path to SMO v1.4.0 Update NSP (optional; paired with --dump Base NSP via nstool).",
+        help="Path to SMO v1.4.0 / v1.4.1 Update NSP (optional; paired with --dump Base NSP via nstool).",
     )
     p.add_argument(
         "--bridge-host", default="",

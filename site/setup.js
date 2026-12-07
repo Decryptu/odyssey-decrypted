@@ -50,8 +50,8 @@
   function stepDefs() {
     return {
       dump: [
-        'Prepare your Super Mario Odyssey v1.4.0 dump & keys',
-        'Have your own legally dumped Super Mario Odyssey <strong>Base NSP</strong>, <strong>v1.4.0 Update NSP</strong>, and Switch <code>prod.keys</code> ready on your PC. These stay local and are used to extract moon/capture names.'
+        'Prepare your Super Mario Odyssey v1.4.0 / v1.4.1 dump & keys',
+        'Have your own legally dumped Super Mario Odyssey <strong>Base NSP</strong>, <strong>v1.4.0 or v1.4.1 Update NSP</strong>, and Switch <code>prod.keys</code> ready on your PC. These stay local and are used to extract moon/capture names.'
       ],
       archipelago: [
         'Install Archipelago Launcher',
@@ -87,15 +87,15 @@
       ],
       platform_eden: [
         'Install the mod in Eden',
-        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and build the v1.4.0 <code>subsdk9</code> mod. Deploy the <code>0100000000010000</code> mod folder into Eden\'s Atmosphere/mod directory (right-click Super Mario Odyssey in Eden → <strong>Open Mod Data Location</strong>).'
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and build the v1.4.0 / v1.4.1 <code>subsdk9</code> mod. Deploy the <code>0100000000010000</code> mod folder into Eden\'s Atmosphere/mod directory (right-click Super Mario Odyssey in Eden → <strong>Open Mod Data Location</strong>).'
       ],
       platform_ryujinx: [
         'Install the mod in Ryujinx',
-        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables, build the v1.4.0 mod, and deploy it to Ryujinx\'s Atmosphere/mods folder for title <code>0100000000010000</code>.'
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables, build the v1.4.0 / v1.4.1 mod, and deploy it to Ryujinx\'s Atmosphere/mods folder for title <code>0100000000010000</code>.'
       ],
       platform_switch: [
         'Deploy the mod to your Switch SD card',
-        'Make sure your Switch (Atmosphere CFW) is on the same LAN as your PC. Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher, run <code>/setup</code> to bake your PC\'s LAN subnet and build the v1.4.0 <code>subsdk9</code> mod, then copy <code>atmosphere/contents/0100000000010000/</code> onto your Switch SD card.'
+        'Make sure your Switch (Atmosphere CFW) is on the same LAN as your PC. Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher, run <code>/setup</code> to bake your PC\'s LAN subnet and build the v1.4.0 / v1.4.1 <code>subsdk9</code> mod, then copy <code>atmosphere/contents/0100000000010000/</code> onto your Switch SD card.'
       ],
       poptracker: [
         'Install the PopTracker pack',
@@ -103,7 +103,7 @@
       ],
       new_save: [
         'Boot SMO and start a fresh save BEFORE opening Odyssey Decrypted Client',
-        '<strong>Important:</strong> Launch Super Mario Odyssey (v1.4.0) and start a brand-new save file first. Loading a save with existing progress while the client is listening can replay old moons as fresh checks.'
+        '<strong>Important:</strong> Launch Super Mario Odyssey (v1.4.0 / v1.4.1) and start a brand-new save file first. Loading a save with existing progress while the client is listening can replay old moons as fresh checks.'
       ],
       connect: [
         'Connect in Odyssey Decrypted Client and play',

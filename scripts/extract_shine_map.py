@@ -919,7 +919,7 @@ def extract_romfs_update_nstool(
             ("/1/SystemData", sys_out),
             ("/1/LocalizedData/USen/MessageData", msg_out),
         ]:
-            print(f"[extract] extracting {vpath} from patched 1.4.0 RomFS...", file=sys.stderr, flush=True)
+            print(f"[extract] extracting {vpath} from patched 1.4.0/1.4.1 RomFS...", file=sys.stderr, flush=True)
             r = subprocess.run(
                 base_cmd + ["-x", vpath, str(dest), str(upd_prog)],
                 capture_output=True, text=True,
@@ -1458,8 +1458,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--nsp", type=Path, default=None,
                     help=f"SMO Base NSP (default: {DEFAULT_NSP})")
     ap.add_argument("--update-nsp", type=Path, default=None,
-                    help="SMO v1.4.0 Update NSP (used with --nsp via nstool "
-                         "to extract patched 1.4.0 RomFS metadata)")
+                    help="SMO v1.4.0 / v1.4.1 Update NSP (used with --nsp via nstool "
+                         "to extract patched RomFS metadata)")
     ap.add_argument("--xci", type=Path, default=None,
                     help="SMO XCI cartridge dump. Mutually exclusive "
                          "with --nsp. Requires title.keys (NSPs ship a .tik; "

@@ -1,8 +1,8 @@
 # Odyssey Decrypted (Super Mario Odyssey Archipelago)
 
-An Archipelago multiworld randomizer and client for **Super Mario Odyssey (v1.4.0)** on emulators (Eden, Ryujinx) and modded Nintendo Switch hardware.
+An Archipelago multiworld randomizer and client for **Super Mario Odyssey (v1.4.0 / v1.4.1)** on emulators (Eden, Ryujinx) and modded Nintendo Switch hardware.
 
-Forked from [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (*Spicy Meatball Overdrive*) and enhanced for **SMO v1.4.0** compatibility, Eden emulator support, and a self-hosted player hub.
+Forked from [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipelago) (*Spicy Meatball Overdrive*) and enhanced for **SMO v1.4.0 / v1.4.1** compatibility, Eden emulator support, and a self-hosted player hub.
 
 - **Player Hub & Setup Guide**: [decryptu.github.io/odyssey-decrypted](https://decryptu.github.io/odyssey-decrypted/)
 - **YAML Generator**: [decryptu.github.io/odyssey-decrypted/yaml.html](https://decryptu.github.io/odyssey-decrypted/yaml.html)
@@ -21,7 +21,7 @@ This project provides an in-game module that:
 
 ## Requirements
 
-- **Super Mario Odyssey 1.4.0** (port from 1.0.0 in progress — see [ROADMAP.md](ROADMAP.md))
+- **Super Mario Odyssey 1.4.0 or 1.4.1** (both ship byte-identical executables; see [ROADMAP.md](ROADMAP.md))
 - **Eden or Ryujinx emulator**, or a **modded Switch (Atmosphere CFW)**
 - **Windows or Linux PC** on the same LAN as the Switch
 - **Archipelago, Python 3.12, LLVM 19, msys2 mingw64 g++, CMake, Ninja, hactool, prod.keys**
