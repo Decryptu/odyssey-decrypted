@@ -43,6 +43,11 @@ from .protocol import (
     TalkatooPoolMsg,
     kingdom_ap_to_switch,
 )
+from .save_binding import (
+    BindingCheckResult,
+    SaveBindingStore,
+    compute_save_fingerprint,
+)
 from .state import BridgeState, CheckEvent, ItemEvent
 
 # Max scout entries per ShineScoutsMsg. Each entry is ~25 bytes wire; 200
@@ -323,6 +328,7 @@ class SwitchServer:
         cap_table_hash: str = "",
         get_capture_table: Callable[[], tuple[list[dict], list[dict]]] | None = None,
         get_shine_table_rows: Callable[[], list[dict]] | None = None,
+        save_bindings: SaveBindingStore | None = None,
     ):
         self._host = host
         self._port = port
@@ -340,6 +346,7 @@ class SwitchServer:
         self._cap_table_hash = cap_table_hash
         self._get_capture_table = get_capture_table
         self._get_shine_table_rows = get_shine_table_rows
+        self._save_bindings = save_bindings
         self._capturesanity_enabled = capturesanity_enabled
         self._get_all_captures = get_all_captures
         self._is_ap_ready = is_ap_ready
@@ -385,6 +392,22 @@ class SwitchServer:
         self._held_snapshot_entries: "list[dict] | None" = None
         self._held_snapshot_goal: bool = False
         self._held_snapshot_from_reconcile: bool = False
+        self._held_snapshot_device_id: str = ""
+        self._held_snapshot_save_slot: int | None = None
+        # Stale-save guard state:
+        #   "ok"       — save verified (or legacy unwired); all telemetry flows.
+        #   "held"     — snapshot held pending /confirm_snapshot or /reject_snapshot;
+        #                live checks, goals, kingdom exits, and pay snapshots are
+        #                buffered instead of reaching AP.
+        #   "rejected" — operator ran /reject_snapshot; all AP-mutating telemetry
+        #                is dropped until a fresh or matching save loads.
+        self._save_guard_state: str = "ok"
+        self._save_guard_reason: str = ""
+        self._save_guard_detail: str = ""
+        self._held_live_checks: list[dict] = []
+        self._held_live_goal: bool = False
+        self._held_kingdom_exits: list[tuple[str, str]] = []
+        self._held_pay_snapshot: dict | None = None
         # loc_ids freshly dispatched from a snapshot drain (NOT already in
         # locations_checked when drain began). Each waits for its scout to
         # land via LocationInfo absorption; when the scout shows the item is
@@ -1253,6 +1276,23 @@ class SwitchServer:
             return
 
         if t == "check":
+            if self._save_guard_state == "held":
+                if len(self._held_live_checks) < 256:
+                    self._held_live_checks.append(msg)
+                log.warning(
+                    "[save-guard] live check buffered while save is held "
+                    "(kind=%s stage=%s obj=%s; buffered=%d)",
+                    msg.get("kind"), msg.get("stage_name"), msg.get("object_id"),
+                    len(self._held_live_checks),
+                )
+                return
+            if self._save_guard_state == "rejected":
+                log.warning(
+                    "[save-guard] dropping live check from rejected save "
+                    "(kind=%s stage=%s obj=%s) — load the right save or New Game",
+                    msg.get("kind"), msg.get("stage_name"), msg.get("object_id"),
+                )
+                return
             if self._is_ap_ready is not None and not self._is_ap_ready():
                 self._pending_live_checks.append(msg)
                 log.info(
@@ -1262,6 +1302,19 @@ class SwitchServer:
                 return
             await self._dispatch_check(msg)
         elif t == "goal":
+            if self._save_guard_state == "held":
+                self._held_live_goal = True
+                log.warning(
+                    "[save-guard] live goal buffered while save is held "
+                    "(device=%r)", conn.device_id,
+                )
+                return
+            if self._save_guard_state == "rejected":
+                log.warning(
+                    "[save-guard] dropping live goal from rejected save (device=%r)",
+                    conn.device_id,
+                )
+                return
             log.info("switch %r reported goal completion", conn.device_id)
             await self._on_goal()
         elif t == "death":
@@ -1276,6 +1329,20 @@ class SwitchServer:
             dest_stage = str(msg.get("dest_stage") or "")
             if not kingdom:
                 log.warning("kingdom_exit without kingdom from %r: %s", conn.device_id, msg)
+                return
+            if self._save_guard_state == "held":
+                if len(self._held_kingdom_exits) < 32:
+                    self._held_kingdom_exits.append((kingdom, dest_stage))
+                log.warning(
+                    "[save-guard] kingdom_exit buffered while save is held (kingdom=%s)",
+                    kingdom,
+                )
+                return
+            if self._save_guard_state == "rejected":
+                log.warning(
+                    "[save-guard] dropping kingdom_exit from rejected save (kingdom=%s)",
+                    kingdom,
+                )
                 return
             log.info("switch %r left kingdom %r -> %r", conn.device_id, kingdom, dest_stage)
             if self._on_kingdom_exit is None:
@@ -1301,6 +1368,19 @@ class SwitchServer:
         elif t == "state_end":
             await self._on_state_end()
         elif t == "pay_snapshot":
+            if self._save_guard_state == "held":
+                self._held_pay_snapshot = msg
+                log.info(
+                    "[save-guard] pay_snapshot stashed while save is held (device=%r)",
+                    conn.device_id,
+                )
+                return
+            if self._save_guard_state == "rejected":
+                log.warning(
+                    "[save-guard] dropping pay_snapshot from rejected save (device=%r)",
+                    conn.device_id,
+                )
+                return
             await self._on_pay_snapshot_msg(msg)
         else:
             log.warning("unknown message type from Switch: %s", t)
@@ -1412,15 +1492,35 @@ class SwitchServer:
         goal_reached: bool,
         from_reconcile: bool,
     ) -> None:
-        """Route a snapshot through the /confirm_snapshot gate.
+        """Route a snapshot through seed-to-save binding + /confirm_snapshot gate.
 
-        Wrapper around `_dispatch_snapshot_entries` that classifies first.
-        Auto-confirms a snapshot that wouldn't credit any new AP location
-        (empty New-Game state, reconnect-mid-session where everything is
-        already in `locations_checked`, redundant goal_reached on an
-        already-goaled slot). Otherwise stashes the entries on the held
-        slot and waits for the operator's /confirm_snapshot.
+        Wrapper around `_dispatch_snapshot_entries` that checks both:
+          1. Persisted seed-to-save binding (when `save_bindings` is wired):
+             a non-fresh save previously bound to a DIFFERENT (seed, slot) is
+             always held as a seed mismatch — even if its moons happen to
+             overlap with `locations_checked`. A fresh save (0 moons, no goal)
+             auto-binds to the current (seed, slot) with zero friction.
+          2. Uncredited-progress classifier (`_classify_snapshot_for_user_confirm`):
+             holds any snapshot that would credit at least one NEW AP location
+             or report a fresh goal.
+
+        While held (or after /reject_snapshot), live checks, goals, kingdom
+        exits, and pay snapshots are gated until the player confirms or loads
+        a fresh / matching save.
         """
+        device_id = self._active_device_id or ""
+        save_slot = self._state.last_snapshot_save_slot
+        binding_check: BindingCheckResult | None = None
+        if self._save_bindings is not None:
+            binding_check = self._save_bindings.check_binding(
+                device_id=device_id,
+                save_slot=save_slot,
+                current_seed=self._state.seed,
+                current_slot=self._state.slot,
+                entries=entries,
+                goal_reached=goal_reached,
+            )
+
         auto_confirm, new_count, already_count = _classify_snapshot_for_user_confirm(
             entries,
             goal_reached,
@@ -1428,43 +1528,92 @@ class SwitchServer:
             self._get_already_checked,
             self._is_goal_finished,
         )
-        if auto_confirm:
+
+        is_seed_mismatch = (
+            binding_check is not None and binding_check.status == "mismatch"
+        )
+        if auto_confirm and not is_seed_mismatch:
+            was_gated = self._save_guard_state != "ok"
             log.info(
-                "[confirm-gate] auto-confirming snapshot (new=%d already=%d goal=%s)",
+                "[confirm-gate] auto-confirming snapshot (new=%d already=%d goal=%s binding=%s)",
                 new_count, already_count, goal_reached,
+                binding_check.status if binding_check is not None else "unwired",
             )
-            # Auto-confirm supersedes any prior held snapshot — a fresh
-            # state_end is authoritative for current Switch state. New
-            # Game produces an empty snapshot that auto-confirms; without
-            # this clear, the previously-held wrong-save entries would
-            # outlive their intent and a later /confirm_snapshot would
-            # credit stale moons.
-            self._held_snapshot_entries = None
-            self._held_snapshot_goal = False
-            self._held_snapshot_from_reconcile = False
+            # Auto-confirm supersedes any prior held/rejected snapshot — a fresh
+            # state_end is authoritative for current Switch state.
+            self._clear_held_state()
+            self._save_guard_state = "ok"
+            self._save_guard_reason = ""
+            self._save_guard_detail = ""
+            if self._save_bindings is not None and binding_check is not None:
+                self._save_bindings.bind(
+                    device_id=device_id,
+                    save_slot=save_slot,
+                    seed=self._state.seed,
+                    slot=self._state.slot,
+                    fingerprint=binding_check.fingerprint,
+                    moon_count=binding_check.moon_count,
+                )
             await self._dispatch_snapshot_entries(
                 entries, goal_reached, from_reconcile=from_reconcile,
             )
+            if was_gated:
+                _client_log.info(
+                    "Save verified — check reporting is now enabled."
+                )
+                await self.send_cappy(CappyMsg(text="Save verified — checks enabled"))
             return
 
         was_holding = self._held_snapshot_entries is not None
+        self._clear_held_state()
         self._held_snapshot_entries = list(entries)
         self._held_snapshot_goal = bool(goal_reached)
         self._held_snapshot_from_reconcile = from_reconcile
+        self._held_snapshot_device_id = device_id
+        self._held_snapshot_save_slot = save_slot
+        self._save_guard_state = "held"
+
         verb = "replaced" if was_holding else "held"
+        goal_clause = ", goal_reached=true" if goal_reached else ""
+        if is_seed_mismatch and binding_check is not None and binding_check.existing is not None:
+            ex = binding_check.existing
+            self._save_guard_reason = "seed_mismatch"
+            self._save_guard_detail = (
+                f"bound to seed={ex.seed or '?'} slot={ex.slot or '?'} "
+                f"(current seed={self._state.seed or '?'} slot={self._state.slot or '?'})"
+            )
+            prompt = (
+                f"Save mismatch on {device_id or 'Switch'}: this save "
+                f"({binding_check.moon_count} moon(s)) was previously bound to "
+                f"seed {ex.seed or '?'} (slot {ex.slot or '?'}), not current "
+                f"seed {self._state.seed or '?'} (slot {self._state.slot or '?'}). "
+                "Check reporting is PAUSED. Load the matching save or start New Game, "
+                "or type /confirm_snapshot to rebind this save, or /reject_snapshot to discard."
+            )
+            cappy_text = "Wrong seed save! Confirm or reject in SMOClient"
+        else:
+            self._save_guard_reason = "uncredited_progress"
+            self._save_guard_detail = (
+                f"{new_count} new moon(s), {already_count} already-credited{goal_clause}"
+            )
+            prompt = (
+                f"Switch loaded a save with {new_count} new moon(s) + "
+                f"{already_count} already-credited{goal_clause} — held to "
+                "protect against the wrong save auto-loading. "
+                "Check reporting is PAUSED until resolved. "
+                "Type /confirm_snapshot to apply, or /reject_snapshot to "
+                "discard and load a different save."
+            )
+            if new_count > 0:
+                cappy_text = f"Save held ({new_count} moons) — confirm in SMOClient"
+            else:
+                cappy_text = "Save held (goal) — confirm in SMOClient"
+
         log.warning(
-            "[confirm-gate] snapshot %s — pending /confirm_snapshot "
+            "[confirm-gate] snapshot %s (reason=%s) — pending /confirm_snapshot "
             "(new=%d already=%d goal_reached=%s). "
             "Type /confirm_snapshot to apply, /reject_snapshot to discard.",
-            verb, new_count, already_count, goal_reached,
-        )
-        goal_clause = ", goal_reached=true" if goal_reached else ""
-        prompt = (
-            f"Switch loaded a save with {new_count} new moon(s) + "
-            f"{already_count} already-credited{goal_clause} — held to "
-            "protect against the wrong save auto-loading. "
-            "Type /confirm_snapshot to apply, or /reject_snapshot to "
-            "discard and load a different save."
+            verb, self._save_guard_reason, new_count, already_count, goal_reached,
         )
         # Surface in the Archipelago tab — `log` (module logger) and
         # `_state.add_log` (BridgeState buffer) don't render there, and
@@ -1472,9 +1621,22 @@ class SwitchServer:
         # respond.
         _client_log.warning(prompt)
         self._state.add_log(f"[confirm-gate] {prompt}")
+        await self.send_cappy(CappyMsg(text=cappy_text))
+
+    def _clear_held_state(self) -> None:
+        self._held_snapshot_entries = None
+        self._held_snapshot_goal = False
+        self._held_snapshot_from_reconcile = False
+        self._held_snapshot_device_id = ""
+        self._held_snapshot_save_slot = None
+        self._held_live_checks = []
+        self._held_live_goal = False
+        self._held_kingdom_exits = []
+        self._held_pay_snapshot = None
 
     async def confirm_pending_snapshot(self) -> bool:
-        """Apply the held snapshot through the normal dispatch path.
+        """Apply the held snapshot (and any buffered live telemetry) to AP,
+        rebind the save to the current (seed, slot), and re-enable checks.
 
         Returns True when a snapshot was released, False when nothing was
         held. Wired to /confirm_snapshot in SMOClientCommandProcessor.
@@ -1484,34 +1646,105 @@ class SwitchServer:
         entries = self._held_snapshot_entries
         goal_reached = self._held_snapshot_goal
         from_reconcile = self._held_snapshot_from_reconcile
-        self._held_snapshot_entries = None
-        self._held_snapshot_goal = False
-        self._held_snapshot_from_reconcile = False
+        device_id = self._held_snapshot_device_id or self._active_device_id or ""
+        save_slot = self._held_snapshot_save_slot
+        live_checks = list(self._held_live_checks)
+        live_goal = self._held_live_goal
+        kingdom_exits = list(self._held_kingdom_exits)
+        pay_snapshot = self._held_pay_snapshot
+
+        self._clear_held_state()
+        self._save_guard_state = "ok"
+        self._save_guard_reason = ""
+        self._save_guard_detail = ""
+
+        if self._save_bindings is not None:
+            fp, moon_count = compute_save_fingerprint(entries, goal_reached)
+            self._save_bindings.bind(
+                device_id=device_id,
+                save_slot=save_slot,
+                seed=self._state.seed,
+                slot=self._state.slot,
+                fingerprint=fp,
+                moon_count=moon_count,
+            )
+
         log.info(
-            "[confirm-gate] confirming held snapshot (%d entries goal=%s)",
-            len(entries), goal_reached,
+            "[confirm-gate] confirming held snapshot (%d entries goal=%s "
+            "live_checks=%d live_goal=%s exits=%d pay=%s)",
+            len(entries), goal_reached, len(live_checks), live_goal,
+            len(kingdom_exits), pay_snapshot is not None,
         )
         await self._dispatch_snapshot_entries(
             entries, goal_reached, from_reconcile=from_reconcile,
         )
+        for c in live_checks:
+            await self._dispatch_check(c)
+        if live_goal and not goal_reached:
+            await self._on_goal()
+        if kingdom_exits and self._on_kingdom_exit is not None:
+            for kingdom, dest_stage in kingdom_exits:
+                await self._on_kingdom_exit(kingdom, dest_stage)
+        if pay_snapshot is not None:
+            await self._on_pay_snapshot_msg(pay_snapshot)
+        await self.send_cappy(CappyMsg(text="Save confirmed — checks enabled"))
         return True
 
     def reject_pending_snapshot(self) -> bool:
-        """Discard the held snapshot without forwarding.
+        """Discard the held snapshot without forwarding, and keep check
+        reporting locked until a fresh or matching save loads.
 
         Returns True when something was discarded. Wired to /reject_snapshot.
-        Synchronous because the discard is just clearing local state.
+        Synchronous because the discard is just updating local state.
         """
         if self._held_snapshot_entries is None:
             return False
         log.info(
-            "[confirm-gate] rejecting held snapshot (%d entries goal=%s)",
+            "[confirm-gate] rejecting held snapshot (%d entries goal=%s "
+            "live_checks=%d); check reporting stays paused until a matching save loads",
             len(self._held_snapshot_entries), self._held_snapshot_goal,
+            len(self._held_live_checks),
         )
-        self._held_snapshot_entries = None
-        self._held_snapshot_goal = False
-        self._held_snapshot_from_reconcile = False
+        self._clear_held_state()
+        self._save_guard_state = "rejected"
+        self._save_guard_reason = "rejected"
+        self._save_guard_detail = (
+            "Save rejected; load the matching save or start New Game."
+        )
         return True
+
+    def reset_save_guard_for_seed_change(self) -> None:
+        """Reset in-memory save guard state when AP switches to a new seed/slot."""
+        self._clear_held_state()
+        self._save_guard_state = "ok"
+        self._save_guard_reason = ""
+        self._save_guard_detail = ""
+
+    def unbind_active_save(self) -> bool:
+        """Remove persisted seed-to-save binding(s) for the active Switch."""
+        if self._save_bindings is None:
+            return False
+        device_id = self._active_device_id or ""
+        if not device_id:
+            return False
+        return self._save_bindings.unbind(device_id)
+
+    def save_guard_status(self) -> dict[str, Any]:
+        """Return a snapshot of the save guard & binding state for UI / status."""
+        device_id = self._active_device_id or ""
+        binding = None
+        if self._save_bindings is not None and device_id:
+            binding = self._save_bindings.get(
+                device_id, self._state.last_snapshot_save_slot,
+            )
+        return {
+            "state": self._save_guard_state,
+            "reason": self._save_guard_reason,
+            "detail": self._save_guard_detail,
+            "held_summary": self.held_snapshot_summary(),
+            "held_live_checks": len(self._held_live_checks),
+            "binding": binding,
+        }
 
     def held_snapshot_summary(self) -> "tuple[int, int, bool] | None":
         """Report what is currently held, for /smo_status display.

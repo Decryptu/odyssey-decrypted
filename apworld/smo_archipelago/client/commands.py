@@ -30,6 +30,11 @@ log = logging.getLogger(__name__)
 HELP_TEXT = """\
 SMO Client commands (type with leading /):
   /smo_status                       show client-side tracker state
+  /confirm_snapshot                 confirm a held save and bind it to this seed
+  /reject_snapshot                  discard a held save (keeps checks paused until
+                                    you load the right save or start New Game)
+  /unbind_save                      clear the persisted seed-to-save binding for
+                                    the active Switch
   /hud [on|off]                     toggle the optional on-Switch ImGui
                                     AP-credit HUD overlay (or show status)
   /warp [cascade|cap]               teleport Mario to a hub kingdom so he can

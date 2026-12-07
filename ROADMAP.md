@@ -15,7 +15,6 @@ A reliable Super Mario Odyssey **v1.4.0 / v1.4.1** Archipelago multiworld experi
 
 | Item | Notes |
 |---|---|
-| Seed-to-save binding / stale-save guard | Detect mismatched or non-fresh saves on connect/load and gate check reporting until confirmed so prior save progress cannot flood AP with stale checks. |
 | Talkatoo Mode Phase 2 (pre-mark non-AP moons) | Complete `premarkNonApMoonsIfTalkatooMode()` in `SaveLoadHook.cpp` to call `setGotShine` for non-AP moons instead of only counting them. |
 | Fix first-death inbound DeathLink | Cache `PlayerHitPointData*` from an earlier frame/init/damage hook so inbound DeathLinks arriving before Mario's first organic death (or after a stage reload) are applied instead of dropped. |
 | Locked-capture error SFX | Wire `playSE_NG` in `CaptureGate.cpp` to play an in-game error sound when a locked capture snaps Mario back out. |

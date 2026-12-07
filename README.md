@@ -37,7 +37,7 @@ See [`docs/first-time-setup.md`](docs/first-time-setup.md) for the full prereq t
 5. **Boot SMO.** The mod loads on game start and dials your PC every couple seconds until SMO Client is listening.
 6. **Join a multiworld.** Type the host/port and your slot name into the Connect bar in SMO Client and click *Connect* — exactly like any other Archipelago client.
 
-> ⚠️ **Start a new save before opening SMO Client.** The Switch mod talks to SMO Client as soon as the client is listening — well before you click *Connect* — and any moon/capture/scenario event the game fires from that moment on is a candidate to be reported as a fresh check. Loading a save with prior progress can replay state-restore events that look identical to fresh collects. Boot SMO and start a new game first, then open SMO Client.
+> ⚠️ **Start a new save for each multiworld seed.** SMO Client binds each save to its `(seed, slot)` and automatically pauses check reporting (including live checks, goals, kingdom exits, and pay snapshots) if a non-fresh save with uncredited progress or a save from a different seed loads. If a wrong save auto-loads, back out to the title screen and start **New Game** (or load the right save) to resume automatically — or use `/confirm_snapshot` to bind and apply it, `/reject_snapshot` to discard it, or `/unbind_save` to clear a stored binding.
 
 Detailed walkthrough: [`docs/first-time-setup.md`](docs/first-time-setup.md).
 

@@ -543,6 +543,16 @@ def _format_switch_pill(ctx: "SMOContext") -> str:
         # active and auto-promotion). Show the first as "waiting".
         return f"[color=#ff9800]{switches[0]['device_id']}[/color]"
     badge = f"  [color=#888888](+{extras})[/color]" if extras else ""
+    sg_state = "ok"
+    if hasattr(sw, "save_guard_status"):
+        try:
+            sg_state = str(sw.save_guard_status().get("state") or "ok")
+        except Exception:
+            sg_state = "ok"
+    if sg_state == "held":
+        return f"[color=#f44336]{active_name} (SAVE HELD)[/color]{badge}"
+    if sg_state == "rejected":
+        return f"[color=#f44336]{active_name} (WRONG SAVE)[/color]{badge}"
     return f"[color=#4caf50]{active_name}[/color]{badge}"
 
 
@@ -563,6 +573,30 @@ def _format_odyssey(ctx: "SMOContext") -> str:
     exit_thresholds = ctx.dp.kingdom_exit_thresholds()
 
     parts: list[str] = []
+    sg: dict = {}
+    if ctx.switch is not None and hasattr(ctx.switch, "save_guard_status"):
+        try:
+            sg = ctx.switch.save_guard_status()
+        except Exception:
+            sg = {}
+    sg_state = str(sg.get("state") or "ok")
+    if sg_state == "held":
+        detail = sg.get("detail") or "unconfirmed save loaded"
+        live_n = int(sg.get("held_live_checks") or 0)
+        live_note = f" ({live_n} live check(s) buffered)" if live_n else ""
+        parts.append(
+            "[color=#f44336][b]SAVE GUARD: CHECK REPORTING PAUSED[/b][/color]\n"
+            f"  {detail}{live_note}\n"
+            "  Run [b]/confirm_snapshot[/b] to bind & apply, or "
+            "[b]/reject_snapshot[/b] and load the right save / New Game."
+        )
+        parts.append("")
+    elif sg_state == "rejected":
+        parts.append(
+            "[color=#f44336][b]SAVE GUARD: REJECTED SAVE — CHECKS PAUSED[/b][/color]\n"
+            "  Back out to the title screen and load the right save or start New Game."
+        )
+        parts.append("")
     parts.append("[b]Moons by kingdom[/b]    [i]earned / needed to exit[/i]")
     all_k = sorted(set(moons_recv) | set(exit_thresholds), key=_kingdom_sort_key)
     if ctx.is_festival_goal():
@@ -603,4 +637,12 @@ def _format_odyssey(ctx: "SMOContext") -> str:
         parts.append(", ".join(caps) if caps else "[i](none yet)[/i]")
         parts.append("")
     parts.append("[b]DeathLink[/b]: " + ("ENABLED" if ctx.deathlink_enabled else "disabled"))
+    if sg:
+        binding = sg.get("binding")
+        if sg_state != "ok":
+            parts.append(f"[b]Save guard[/b]: [color=#f44336]{sg_state.upper()}[/color]")
+        elif binding is not None:
+            parts.append(
+                f"[b]Save binding[/b]: seed={binding.seed or '?'} slot={binding.slot or '?'}"
+            )
     return "\n".join(parts)

@@ -116,6 +116,20 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         self.output(f"deathlink={'on' if ctx.deathlink_enabled else 'off'} "
                     f"hud_overlay={'on' if ctx.hud_overlay_enabled else 'off'} "
                     f"deaths_observed={snap.get('death_count', 0)}")
+        if ctx.switch is not None and hasattr(ctx.switch, "save_guard_status"):
+            sg = ctx.switch.save_guard_status()
+            guard_line = f"save_guard={sg.get('state', 'ok')}"
+            if sg.get("reason"):
+                guard_line += f" ({sg['reason']}: {sg.get('detail', '')})"
+            if sg.get("held_live_checks"):
+                guard_line += f" buffered_live_checks={sg['held_live_checks']}"
+            binding = sg.get("binding")
+            if binding is not None:
+                guard_line += (
+                    f" bound_seed={binding.seed or '?'}"
+                    f" bound_slot={binding.slot or '?'}"
+                )
+            self.output(guard_line)
         return True
 
     def _cmd_hud(self, mode: str = "") -> bool:
@@ -210,9 +224,13 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
             self.output("(no held snapshot — nothing to confirm)")
             return False
         new_count, already_count, goal = summary
+        sg = ctx.switch.save_guard_status() if hasattr(ctx.switch, "save_guard_status") else {}
+        live_n = int(sg.get("held_live_checks") or 0)
+        live_clause = f" + {live_n} buffered live check(s)" if live_n else ""
         self.output(
             f"applying held snapshot: {new_count} new + {already_count} "
-            f"already-credited, goal_reached={goal}"
+            f"already-credited, goal_reached={goal}{live_clause} "
+            "(binding save to this seed/slot)"
         )
         async_start(ctx.switch.confirm_pending_snapshot(), name="cmd confirm_snapshot")
         return True
@@ -221,9 +239,9 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         """Discard the held Switch state snapshot without applying.
 
         Use this when the held snapshot belongs to a save you DIDN'T mean
-        to load. After rejecting, back out to the title screen, load the
-        correct save (or start New Game) — the next snapshot supersedes
-        anything previously held.
+        to load. Check reporting stays paused until you back out to the
+        title screen and load the correct save (or start New Game) — the
+        next snapshot supersedes the rejected state.
         """
         ctx: SMOContext = self.ctx  # type: ignore[assignment]
         if ctx.switch is None:
@@ -237,9 +255,32 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         if ctx.switch.reject_pending_snapshot():
             self.output(
                 f"discarded held snapshot ({new_count} new + "
-                f"{already_count} already-credited, goal_reached={goal})"
+                f"{already_count} already-credited, goal_reached={goal}). "
+                "Check reporting remains PAUSED until you load the right save or start New Game."
+            )
+            async_start(
+                ctx.switch.send_cappy(
+                    CappyMsg(text="Save rejected — load right save or New Game")
+                ),
+                name="cmd reject_snapshot cappy",
             )
             return True
+        return False
+
+    def _cmd_unbind_save(self) -> bool:
+        """Clear the persisted seed-to-save binding for the active Switch.
+
+        Use this if you intentionally want SMOClient to forget which seed
+        the active Switch's save was bound to.
+        """
+        ctx: SMOContext = self.ctx  # type: ignore[assignment]
+        if ctx.switch is None or not hasattr(ctx.switch, "unbind_active_save"):
+            self.output("(no Switch connected — nothing to unbind)")
+            return False
+        if ctx.switch.unbind_active_save():
+            self.output("Cleared persisted seed-to-save binding for active Switch.")
+            return True
+        self.output("(no persisted save binding found for active Switch)")
         return False
 
     def _cmd_setup(self) -> bool:
@@ -408,6 +449,10 @@ class SMOContext(CommonContext):
         # via location check doesn't fire — the bridge tees a
         # report_goal() off report_check() instead.
         self._goal_location_name: str | None = None
+        # Last AP seed we completed a Connected handshake for. Used alongside
+        # `state.slot` to detect seed changes even when the new seed reuses
+        # the same slot name.
+        self._last_connected_seed: str = ""
 
     # ----------------------------------------------------------- AP overrides
 
@@ -974,15 +1019,27 @@ class SMOContext(CommonContext):
             # intact to suppress duplicate Cappy bubbles / double moon
             # credit on AP's full-history replay.
             new_slot = self.auth or ""
-            if self.state.slot and new_slot and self.state.slot != new_slot:
+            cur_seed = self.state.seed or ""
+            slot_changed = bool(self.state.slot and new_slot and self.state.slot != new_slot)
+            seed_changed = bool(
+                self._last_connected_seed and cur_seed
+                and self._last_connected_seed != cur_seed
+            )
+            if slot_changed or seed_changed:
                 log.info(
-                    "slot change %r -> %r: clearing per-slot bridge state",
-                    self.state.slot, new_slot,
+                    "seed/slot change (%r/%r -> %r/%r): clearing per-slot bridge state",
+                    self._last_connected_seed, self.state.slot, cur_seed, new_slot,
                 )
                 self.state.clear_received()
                 self._switch_reported_loc_ids.clear()
                 self._goal_reported = False
+                if self.switch is not None and hasattr(
+                    self.switch, "reset_save_guard_for_seed_change"
+                ):
+                    self.switch.reset_save_guard_for_seed_change()
             self.state.slot = new_slot
+            if cur_seed:
+                self._last_connected_seed = cur_seed
             # Note: no pre-arm for `_goal_reported`. The latch lives only in
             # `report_goal()` and only matters within a single SMOClient
             # process — across reconnects the worst case is one duplicate

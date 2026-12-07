@@ -34,6 +34,7 @@ from .datapackage import DataPackage
 from .discovery import DEFAULT_DISCOVERY_PORT, DiscoveryResponder
 from .maps import CaptureMap, ShineMap
 from .protocol import KillMsg
+from .save_binding import SaveBindingStore
 from .state import BridgeState
 from .switch_server import SwitchServer
 
@@ -320,6 +321,8 @@ async def main(args: argparse.Namespace) -> None:
         # (compiled in CI without local NSP maps) work with zero local compile.
         get_capture_table=ctx.build_capture_table_for_switch,
         get_shine_table_rows=ctx.build_shine_table_for_switch,
+        # Persisted seed-to-save binding store under %APPDATA%/SMOArchipelago/.
+        save_bindings=SaveBindingStore(),
     )
     ctx.switch = sw
     # M-color: ApClient → SwitchServer palette callback. Wired post-
