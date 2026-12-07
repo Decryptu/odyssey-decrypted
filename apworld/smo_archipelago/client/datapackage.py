@@ -9,9 +9,11 @@ Two sources combine:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -53,6 +55,17 @@ def _parse_kingdom_exit_thresholds(regions_text: str) -> dict[str, int]:
         if n > thresholds.get(kingdom, 0):
             thresholds[kingdom] = n
     return thresholds
+
+
+def compute_capture_table_hash(captures: Iterable[str]) -> str:
+    """Compute canonical SHA-1 hash of the ordered Capture item names.
+
+    Matches `scripts/sync_capture_table.py`'s `compute_capture_table_hash`
+    byte-for-byte so HELLO drift detection catches any added, removed,
+    renamed, or reordered capture between `switch-mod` and `apworld`.
+    """
+    payload = "\n".join(captures).encode("utf-8")
+    return "sha1:" + hashlib.sha1(payload).hexdigest()
 
 
 @dataclass
@@ -109,6 +122,10 @@ class DataPackage:
         # Built from the apworld's items.json / locations.json / categories.json
         self._item_categories: dict[str, list[str]] = {}
         self._location_categories: dict[str, list[str]] = {}
+        # Ordered Capture-category item names from items.json, used to derive
+        # `cap_table_hash` for HELLO drift detection against switch-mod.
+        self._capture_names: list[str] = []
+        self._cap_table_hash: str = ""
         # Per-kingdom Odyssey-power threshold parsed from regions.json.
         self._kingdom_exit_thresholds: dict[str, int] = {}
         # Location names whose `progression: true` flag is set in
@@ -128,10 +145,15 @@ class DataPackage:
         locations_path = data_dir / "locations.json"
         regions_path = data_dir / "regions.json"
         if items_path.exists():
+            captures: list[str] = []
             for entry in json.loads(items_path.read_text(encoding="utf-8")):
                 name = entry.get("name")
                 if name:
-                    self._item_categories[name] = entry.get("category", []) or []
+                    cats = entry.get("category", []) or []
+                    self._item_categories[name] = cats
+                    if "Capture" in cats:
+                        captures.append(name)
+            self._set_capture_names(captures)
         if locations_path.exists():
             for entry in json.loads(locations_path.read_text(encoding="utf-8")):
                 name = entry.get("name")
@@ -165,12 +187,18 @@ class DataPackage:
             except (FileNotFoundError, OSError):
                 log.warning("apworld %s missing from package %r", filename, package)
                 continue
+            captures: list[str] = []
             for entry in json.loads(text):
                 name = entry.get("name")
                 if name:
-                    target[name] = entry.get("category", []) or []
+                    cats = entry.get("category", []) or []
+                    target[name] = cats
+                    if filename == "items.json" and "Capture" in cats:
+                        captures.append(name)
                     if filename == "locations.json" and entry.get("progression", False):
                         self._progression_locations.add(name)
+            if filename == "items.json":
+                self._set_capture_names(captures)
         try:
             regions_text = data_root.joinpath("regions.json").read_text(encoding="utf-8")
         except (FileNotFoundError, OSError):
@@ -182,6 +210,23 @@ class DataPackage:
             package, len(self._item_categories), len(self._location_categories),
             len(self._kingdom_exit_thresholds),
         )
+
+    def _set_capture_names(self, captures: list[str]) -> None:
+        self._capture_names = list(captures)
+        self._cap_table_hash = (
+            compute_capture_table_hash(self._capture_names)
+            if self._capture_names
+            else ""
+        )
+
+    @property
+    def cap_table_hash(self) -> str:
+        """Canonical SHA-1 hash of the ordered Capture items in `items.json`.
+
+        Empty string when `items.json` was not loaded or contained no Capture
+        entries.
+        """
+        return self._cap_table_hash
 
     # ---- Wired up at runtime when the AP server sends DataPackage ----
 

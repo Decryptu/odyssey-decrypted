@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include <string_view>
 
 #include "hk/os/Thread.h"
 #include "hk/svc/api.h"
@@ -30,6 +31,7 @@
 #include "ApDiscovery.hpp"
 #include "ApProtocol.hpp"
 #include "ApState.hpp"
+#include "capture_table.h"
 #include "../game/CaptureGate.hpp"
 #include "../game/KingdomUnlock.hpp"
 #include "../game/MoonApply.hpp"
@@ -588,9 +590,14 @@ void ApClient::sendHello() {
     Hello hello;
     hello.mod_ver = SMO_AP_MOD_VERSION_STRING;
     hello.smo_ver = SMO_VERSION_STRING;
+    hello.cap_table_hash.assign(smoap::game::kCaptureTableHash.data(),
+                                smoap::game::kCaptureTableHash.size());
     smoap::util::json::LineBuffer line;
     encodeHello(line, hello);
-    SMOAP_LOG_INFO("[conn] sending HELLO (%zu bytes)", line.size());
+    SMOAP_LOG_INFO("[conn] sending HELLO (%zu bytes, cap_table_hash=%.*s)",
+                   line.size(),
+                   static_cast<int>(smoap::game::kCaptureTableHash.size()),
+                   smoap::game::kCaptureTableHash.data());
     const auto r = sockSend(socket_fd_, line.data(), line.size());
     SMOAP_LOG_INFO("[conn] HELLO send returned %d errno=%d", r.ret, r.err);
 }
@@ -850,9 +857,12 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
     if (eq(m.t, "hello_ack")) {
         auto& st = ApState::instance();
         if (!m.hello_ack.ok) {
-            SMOAP_LOG_ERROR("hello_ack REJECTED: ok=false bridge=%s mod=%s err=%s",
+            SMOAP_LOG_ERROR("hello_ack REJECTED: ok=false bridge=%s mod=%s bridge_cap=%s mod_cap=%.*s err=%s",
                             m.hello_ack.client_ver[0] ? m.hello_ack.client_ver : "(unknown)",
                             SMO_AP_MOD_VERSION_STRING,
+                            m.hello_ack.cap_table_hash[0] ? m.hello_ack.cap_table_hash : "(unset)",
+                            static_cast<int>(smoap::game::kCaptureTableHash.size()),
+                            smoap::game::kCaptureTableHash.data(),
                             m.hello_ack.err);
             return;
         }
@@ -861,13 +871,22 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
         st.deathlink_enabled.store(m.hello_ack.deathlink_enabled, std::memory_order_relaxed);
         st.conn.store(ConnState::Ready, std::memory_order_release);
         st.bridge_connected.store(true, std::memory_order_release);
-        SMOAP_LOG_INFO("hello_ack: ok=%d seed=%s slot=%s deathlink_enabled=%d client_ver=%s mod_ver=%s",
+        SMOAP_LOG_INFO("hello_ack: ok=%d seed=%s slot=%s deathlink_enabled=%d client_ver=%s mod_ver=%s cap_table_hash=%s",
                        m.hello_ack.ok ? 1 : 0,
                        m.hello_ack.seed,
                        m.hello_ack.slot,
                        m.hello_ack.deathlink_enabled ? 1 : 0,
                        m.hello_ack.client_ver[0] ? m.hello_ack.client_ver : "(unset)",
-                       SMO_AP_MOD_VERSION_STRING);
+                       SMO_AP_MOD_VERSION_STRING,
+                       m.hello_ack.cap_table_hash[0] ? m.hello_ack.cap_table_hash : "(unset)");
+        if (m.hello_ack.cap_table_hash[0] != '\0'
+            && std::string_view(m.hello_ack.cap_table_hash) != smoap::game::kCaptureTableHash) {
+            SMOAP_LOG_WARN("hello_ack cap_table_hash drift: bridge=%s mod=%.*s — "
+                           "rebuild switch-mod after scripts/sync_capture_table.py",
+                           m.hello_ack.cap_table_hash,
+                           static_cast<int>(smoap::game::kCaptureTableHash.size()),
+                           smoap::game::kCaptureTableHash.data());
+        }
     } else if (eq(m.t, "checked_replay")) {
         for (std::size_t i = 0; i < m.checked_replay.id_count; ++i) {
             const auto& ref = m.checked_replay.ids[i];

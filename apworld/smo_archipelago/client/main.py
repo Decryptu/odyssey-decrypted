@@ -311,6 +311,9 @@ async def main(args: argparse.Namespace) -> None:
         # + an [version mismatch] log line surfaced in the Kivy UI naming
         # both versions, so the user knows which side to update.
         client_ver=__version__,
+        # Capture-table drift policing: compared against the Switch mod's HELLO
+        # cap_table_hash (baked into capture_table.h by sync_capture_table.py).
+        cap_table_hash=dp.cap_table_hash,
     )
     ctx.switch = sw
     # M-color: ApClient → SwitchServer palette callback. Wired post-

@@ -25,10 +25,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import sys
 import time
 from itertools import cycle
+from pathlib import Path
 
 HOST = "127.0.0.1"
 PORT = 17777
@@ -63,9 +65,23 @@ async def reader_loop(reader: asyncio.StreamReader) -> None:
                     print(f"[fake-switch] parse error: {e!r} on {line[:200]!r}")
 
 
+def _default_cap_table_hash() -> str:
+    items_path = (
+        Path(__file__).resolve().parent.parent
+        / "apworld" / "smo_archipelago" / "data" / "items.json"
+    )
+    if not items_path.exists():
+        return ""
+    items = json.loads(items_path.read_text(encoding="utf-8"))
+    captures = [it["name"] for it in items if "Capture" in (it.get("category") or [])]
+    if not captures:
+        return ""
+    return "sha1:" + hashlib.sha1("\n".join(captures).encode("utf-8")).hexdigest()
+
+
 async def writer_loop(writer: asyncio.StreamWriter, device_id: str = "") -> None:
-    hello: dict = {"t": "hello", "mod_ver": "fake-0.0.1", "smo_ver": "1.3.0",
-                   "cap_table_hash": "sha1:fake"}
+    hello: dict = {"t": "hello", "mod_ver": "fake-0.0.1", "smo_ver": "1.4.0",
+                   "cap_table_hash": _default_cap_table_hash()}
     if device_id:
         hello["device_id"] = device_id
     writer.write((json.dumps(hello) + "\n").encode("utf-8"))

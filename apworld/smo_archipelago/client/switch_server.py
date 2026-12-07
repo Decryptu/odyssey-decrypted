@@ -312,6 +312,7 @@ class SwitchServer:
         resolve_entry_to_loc_id: EntryResolver | None = None,
         is_goal_finished: GoalFinishedProbe | None = None,
         client_ver: str = "",
+        cap_table_hash: str = "",
     ):
         self._host = host
         self._port = port
@@ -325,6 +326,7 @@ class SwitchServer:
         self._on_pay_snapshot = on_pay_snapshot
         self._get_outstanding = get_outstanding_entries
         self._client_ver = client_ver
+        self._cap_table_hash = cap_table_hash
         self._capturesanity_enabled = capturesanity_enabled
         self._get_all_captures = get_all_captures
         self._is_ap_ready = is_ap_ready
@@ -434,10 +436,9 @@ class SwitchServer:
             ok=True,
             seed=self._state.seed,
             slot=self._state.slot,
-            # cap_table_hash is only used by the Switch's HELLO log line;
-            # the handler doesn't act on it. Empty is fine for the re-push.
-            cap_table_hash="",
+            cap_table_hash=self._cap_table_hash,
             deathlink_enabled=self._deathlink_enabled,
+            client_ver=self._client_ver or None,
         ))
 
     def set_capturesanity_enabled(self, enabled: bool) -> None:
@@ -869,9 +870,12 @@ class SwitchServer:
             smo_ver=str(hello_msg.get("smo_ver") or ""),
         )
 
-        # Version policing — apply before auto-bind so a mismatched
-        # connection never becomes active.
-        if not await self._policy_check_version(conn, hello_msg):
+        # Version and capture-table policing — apply before auto-bind so a
+        # mismatched connection never becomes active.
+        if (
+            not await self._policy_check_version(conn, hello_msg)
+            or not await self._policy_check_cap_table(conn, hello_msg)
+        ):
             if self._connections.get(effective_id) is conn:
                 del self._connections[effective_id]
                 self._state.unregister_switch(effective_id)
@@ -1005,9 +1009,50 @@ class SwitchServer:
             ok=False,
             seed=self._state.seed,
             slot=self._state.slot,
-            cap_table_hash=msg.get("cap_table_hash", ""),
+            cap_table_hash=self._cap_table_hash or msg.get("cap_table_hash", ""),
             deathlink_enabled=self._deathlink_enabled,
             client_ver=self._client_ver,
+            err=err,
+        ))
+        return False
+
+    async def _policy_check_cap_table(self, conn: _SwitchConn, msg: dict) -> bool:
+        """Refuse the connection when Switch and bridge capture tables drifted.
+
+        Returns True when the connection is OK to proceed, False when we
+        already sent a HelloAck(ok=false) and the caller should tear down.
+
+        Back-compat: if the bridge has no configured hash, skip the check. If
+        an older Switch build omits `cap_table_hash`, log a warning and allow
+        the connection rather than breaking legacy clients.
+        """
+        if not self._cap_table_hash:
+            return True
+        mod_cap_hash = str(msg.get("cap_table_hash") or "")
+        if not mod_cap_hash:
+            log.warning(
+                "[cap_table] switch %r HELLO omitted cap_table_hash "
+                "(expected %s); skipping drift check for back-compat",
+                conn.device_id, self._cap_table_hash,
+            )
+            return True
+        if mod_cap_hash == self._cap_table_hash:
+            return True
+        err = (
+            f"Capture table mismatch: SMOClient is {self._cap_table_hash}, "
+            f"Switch mod is {mod_cap_hash}. Re-run /setup to rebuild and "
+            f"redeploy the Switch mod."
+        )
+        log.error("[cap_table] refusing Switch connection — %s", err)
+        _client_log.error("[cap_table mismatch] %s", err)
+        self._state.add_log(f"[cap_table mismatch] {err}")
+        await self._send_to_conn(conn, HelloAckMsg(
+            ok=False,
+            seed=self._state.seed,
+            slot=self._state.slot,
+            cap_table_hash=self._cap_table_hash,
+            deathlink_enabled=self._deathlink_enabled,
+            client_ver=self._client_ver or None,
             err=err,
         ))
         return False
@@ -1017,7 +1062,7 @@ class SwitchServer:
             ok=True,
             seed=self._state.seed,
             slot=self._state.slot,
-            cap_table_hash=conn.hello.get("cap_table_hash", ""),
+            cap_table_hash=self._cap_table_hash or conn.hello.get("cap_table_hash", ""),
             deathlink_enabled=self._deathlink_enabled,
             client_ver=self._client_ver or None,
         ))

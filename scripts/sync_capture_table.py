@@ -26,9 +26,20 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
+
+
+def compute_capture_table_hash(captures: list[str]) -> str:
+    """Compute canonical SHA-1 hash of the ordered Capture item names.
+
+    Must stay byte-identical to `datapackage.compute_capture_table_hash` on
+    the Python client side so HELLO drift detection compares apples to apples.
+    """
+    payload = "\n".join(captures).encode("utf-8")
+    return "sha1:" + hashlib.sha1(payload).hexdigest()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         for extra in cap_to_hacks.get(name, [])[1:]:
             aliases.append((extra, i))
 
+    cap_table_hash = compute_capture_table_hash(captures)
     cap_body  = "\n".join(f'    "{name}",' for name in captures)
     hack_body = "\n".join(f'    "{name}",' for name in hack_names)
     alias_body = "\n".join(f'    {{"{h}", {b}}},' for h, b in aliases)
@@ -125,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{source_line}\n"
         f"// Count: {len(captures)} captures, {diverged} diverged hack/cap "
         f"pairs, {len(aliases)} extra hack-name aliases\n"
+        f"// Hash: {cap_table_hash}\n"
         "\n"
         "#pragma once\n"
         "\n"
@@ -133,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
         "#include <string_view>\n"
         "\n"
         "namespace smoap::game {\n"
+        "\n"
+        f'inline constexpr std::string_view kCaptureTableHash = "{cap_table_hash}";\n'
         "\n"
         f"inline constexpr std::array<std::string_view, {len(captures)}> kCaptureNames = {{\n"
         f"{cap_body}\n"
@@ -168,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     out_path.write_text(content, encoding="utf-8")
     print(f"Wrote {len(captures)} capture names + {len(aliases)} aliases to "
           f"{out_path} ({diverged} diverged hack/cap pairs, "
+          f"hash={cap_table_hash}, "
           f"capture_map.json {'found' if capture_map_path.exists() else 'MISSING — using identity'})")
     return 0
 

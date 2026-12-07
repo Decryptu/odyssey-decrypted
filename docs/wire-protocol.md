@@ -13,8 +13,11 @@ Single persistent TCP connection. Each message is one line of UTF-8 JSON termina
 ## Switch → Bridge
 
 ```jsonc
-// Sent first, after TCP connect succeeds.
-{"t":"hello","mod_ver":"0.1.0+abc1234","smo_ver":"1.3.0","cap_table_hash":"sha1:..."}
+// Sent first, after TCP connect succeeds. `cap_table_hash` is
+// `"sha1:" + sha1("\n".join(captures))` over the ordered Capture-category item
+// names in `data/items.json` (baked into `capture_table.h` by
+// `scripts/sync_capture_table.py`).
+{"t":"hello","mod_ver":"0.1.0+abc1234","smo_ver":"1.4.0","cap_table_hash":"sha1:..."}
 
 // A location was just checked in-game. Exactly one of the optional fields
 // should be present per kind:
@@ -108,9 +111,11 @@ is a no-op.
 // Reply to the Switch's hello. `client_ver` is the SMOClient version
 // baked at apworld build time (mirror of the Switch's `mod_ver` in
 // `hello`); the mod logs both versions so the user sees the pair side-
-// by-side. On a version mismatch the bridge replies with `ok=false` +
-// an `err` string identifying which side to upgrade, then closes the
-// socket. The mod treats `ok=false` as "do not transition to Ready".
+// by-side. `cap_table_hash` is the bridge's expected SHA-1 over the ordered
+// Capture-category items in `data/items.json`. On a version or capture-table
+// mismatch the bridge replies with `ok=false` + an `err` string identifying
+// which side to upgrade/rebuild, then closes the socket. The mod treats
+// `ok=false` as "do not transition to Ready".
 {"t":"hello_ack","ok":true,"seed":"X4F2","slot":"Mario","cap_table_hash":"sha1:...","client_ver":"0.1.0"}
 
 // Authoritative replay sent immediately after hello_ack so the Switch can
