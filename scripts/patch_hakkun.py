@@ -68,7 +68,9 @@ These re-activate only if the pin ever rolls back to a tree that predates them.
      `codeberg.org/fruityloops1/LibHakkun/releases/download/stdlib-19.1.0/`
      (same two tarballs; the Codeberg tag drops the `-3` suffix). 10b makes
      the curl step fail loudly instead of saving an HTTP error body under
-     the tarball's name. Worth upstreaming.
+     the tarball's name. 10c adds a Windows-only `--ssl-no-revoke` fallback
+     when Schannel TLS/revocation checks fail (curl exit 35 or 60), keeping
+     strict revocation checking on the primary attempt. Worth upstreaming.
 """
 
 import os
@@ -387,6 +389,43 @@ def main() -> int:
             "            f'If LibHakkun moved its release hosting again, update the '\n"
             "            f'URL in scripts/patch_hakkun.py (patch 10a).')",
             sentinel="SMO_HAKKUN_PATCH_10B",
+        ),
+    )
+
+    # Windows' built-in Schannel curl enforces online CRL/OCSP certificate
+    # revocation checks by default and fails with exit 35 (or 60) behind
+    # proxies, corporate firewalls, or flaky/offline revocation responders.
+    # Passing `--ssl-no-revoke` unconditionally weakens TLS revocation
+    # checking for everyone and breaks non-Schannel curl builds (exit 2).
+    # Instead, keep strict checking on the first attempt and only retry
+    # with `--ssl-no-revoke` on Windows when curl exits with a TLS error.
+    # Applied as a separate patch (10C) so already-patched trees carrying
+    # 10B upgrade cleanly without resetting the submodule.
+    report(
+        "setup_libcxx_prepackaged.py Windows Schannel fallback",
+        patch_file(
+            os.path.join(HAKKUN, "tools", "setup_libcxx_prepackaged.py"),
+            "    result = subprocess.run(\n"
+            "        ['curl', '-f', '-S', '-O', '-L', '--retry', '3', prepackaged_source])\n"
+            "    if result.returncode != 0 or not os.path.exists(prepackaged_source_tar_name):\n",
+            "    result = subprocess.run(\n"
+            "        ['curl', '-f', '-S', '-O', '-L', '--retry', '3', prepackaged_source])\n"
+            "    # SMO_HAKKUN_PATCH_10C: Windows' built-in Schannel curl can fail TLS\n"
+            "    # revocation checks behind proxies/firewalls or offline CRL/OCSP\n"
+            "    # responders (curl exit 35 / 60). Keep strict revocation checking by\n"
+            "    # default and only retry with --ssl-no-revoke as a Windows fallback.\n"
+            "    if sys.platform == 'win32' and result.returncode in (35, 60):\n"
+            "        print(\n"
+            "            f'Windows curl TLS check failed (exit {result.returncode}); '\n"
+            "            'retrying with --ssl-no-revoke')\n"
+            "        fallback = subprocess.run([\n"
+            "            'curl', '-f', '-S', '-O', '-L', '--retry', '3',\n"
+            "            '--ssl-no-revoke', prepackaged_source,\n"
+            "        ])\n"
+            "        if (fallback.returncode == 0 and os.path.exists(prepackaged_source_tar_name)) or fallback.returncode != 2:\n"
+            "            result = fallback\n"
+            "    if result.returncode != 0 or not os.path.exists(prepackaged_source_tar_name):\n",
+            sentinel="SMO_HAKKUN_PATCH_10C",
         ),
     )
 

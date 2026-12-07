@@ -16,8 +16,10 @@ exercise the patched download function with `subprocess.run` stubbed.
 from __future__ import annotations
 
 import importlib.util
+import io
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -125,6 +127,7 @@ def test_patch_is_idempotent(tmp_path, monkeypatch):
     # 10B and make 10A self-report already-applied when it hadn't run.
     assert once.count("SMO_HAKKUN_PATCH_10A") == 1
     assert once.count("SMO_HAKKUN_PATCH_10B") == 1
+    assert once.count("SMO_HAKKUN_PATCH_10C") == 1
 
 
 def test_already_codeberg_tree_is_left_alone(tmp_path, monkeypatch):
@@ -171,8 +174,164 @@ def test_patched_download_fails_loudly(tmp_path, monkeypatch, returncode):
     message = str(excinfo.value)
     assert _CODEBERG in message
     assert "patch_hakkun.py" in message
-    assert calls and "-f" in calls[0]
+    assert len(calls) == 1
+    assert "-f" in calls[0]
+    assert "--ssl-no-revoke" not in calls[0]
     assert calls[0][-1].startswith(_CODEBERG)
+
+
+def _write_minimal_tarball(dest: Path) -> None:
+    """Create a minimal valid .tar.xz containing a marker file."""
+    with tarfile.open(dest, "w:xz") as tf:
+        data = b"ok\n"
+        info = tarfile.TarInfo(name="marker.txt")
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+
+
+def test_windows_primary_success_never_relaxes_revocation(tmp_path, monkeypatch):
+    """Strict Schannel revocation checking stays active on the primary attempt;
+    if that succeeds, --ssl-no-revoke is never passed."""
+    script = _fake_hakkun(tmp_path)
+    _run_patcher(tmp_path, monkeypatch)
+
+    calls: list[list[str]] = []
+
+    class _Result:
+        def __init__(self, rc: int) -> None:
+            self.returncode = rc
+
+    def _fake_run(argv, *args, **kwargs):
+        calls.append(list(argv))
+        _write_minimal_tarball(tmp_path / "stdlib-19.1.0_clang_19.1.7.tar.xz")
+        return _Result(0)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.chdir(tmp_path)
+
+    source = script.read_text(encoding="utf-8")
+    exec(compile(source, str(script), "exec"), {"__name__": "not_main"})
+
+    assert len(calls) == 1
+    assert "--ssl-no-revoke" not in calls[0]
+    assert (tmp_path / "marker.txt").read_text(encoding="utf-8") == "ok\n"
+
+
+@pytest.mark.parametrize("tls_exit", [35, 60])
+def test_windows_schannel_fallback_recovers_on_tls_error(tmp_path, monkeypatch, tls_exit):
+    """On Windows, curl exit 35/60 retries once with --ssl-no-revoke and
+    succeeds when the fallback downloads the tarball."""
+    script = _fake_hakkun(tmp_path)
+    _run_patcher(tmp_path, monkeypatch)
+
+    calls: list[list[str]] = []
+
+    class _Result:
+        def __init__(self, rc: int) -> None:
+            self.returncode = rc
+
+    def _fake_run(argv, *args, **kwargs):
+        calls.append(list(argv))
+        if len(calls) == 1:
+            return _Result(tls_exit)
+        _write_minimal_tarball(tmp_path / "stdlib-19.1.0_clang_19.1.7.tar.xz")
+        return _Result(0)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.chdir(tmp_path)
+
+    source = script.read_text(encoding="utf-8")
+    exec(compile(source, str(script), "exec"), {"__name__": "not_main"})
+
+    assert len(calls) == 2
+    assert "--ssl-no-revoke" not in calls[0]
+    assert "--ssl-no-revoke" in calls[1]
+    assert (tmp_path / "marker.txt").read_text(encoding="utf-8") == "ok\n"
+
+
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+def test_non_windows_never_uses_ssl_no_revoke(tmp_path, monkeypatch, platform):
+    """--ssl-no-revoke is Windows Schannel-only; POSIX platforms must not
+    retry with it even on curl exit 35."""
+    script = _fake_hakkun(tmp_path)
+    _run_patcher(tmp_path, monkeypatch)
+
+    calls: list[list[str]] = []
+
+    class _Result:
+        def __init__(self, rc: int) -> None:
+            self.returncode = rc
+
+    def _fake_run(argv, *args, **kwargs):
+        calls.append(list(argv))
+        return _Result(35)
+
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.chdir(tmp_path)
+
+    source = script.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        exec(compile(source, str(script), "exec"), {"__name__": "not_main"})
+
+    assert len(calls) == 1
+    assert "--ssl-no-revoke" not in calls[0]
+    assert "curl exit 35" in str(excinfo.value)
+
+
+def test_windows_fallback_preserves_original_exit_if_flag_unsupported(tmp_path, monkeypatch):
+    """If a non-Schannel curl on Windows rejects --ssl-no-revoke (exit 2),
+    the error reports the original TLS exit code rather than exit 2."""
+    script = _fake_hakkun(tmp_path)
+    _run_patcher(tmp_path, monkeypatch)
+
+    calls: list[list[str]] = []
+
+    class _Result:
+        def __init__(self, rc: int) -> None:
+            self.returncode = rc
+
+    def _fake_run(argv, *args, **kwargs):
+        calls.append(list(argv))
+        return _Result(35 if len(calls) == 1 else 2)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.chdir(tmp_path)
+
+    source = script.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        exec(compile(source, str(script), "exec"), {"__name__": "not_main"})
+
+    assert len(calls) == 2
+    assert "--ssl-no-revoke" in calls[1]
+    assert "curl exit 35" in str(excinfo.value)
+
+
+def test_patch_10c_upgrades_existing_10b_tree(tmp_path, monkeypatch):
+    """A working tree that already had 10A + 10B applied upgrades cleanly
+    to 10C on the next patch_hakkun run without resetting the submodule."""
+    pre_10c = (
+        '#!/usr/bin/env python3\n'
+        'import os, subprocess, tarfile, sys\n'
+        'prepackaged_source_tar_name = "stdlib-19.1.0_clang_19.1.7.tar.xz"\n'
+        '# SMO_HAKKUN_PATCH_10A\n'
+        f'prepackaged_source = "{_CODEBERG}" + prepackaged_source_tar_name\n'
+        'def downloadAndExtractPrepackaged():\n'
+        '    # SMO_HAKKUN_PATCH_10B: fail loudly.\n'
+        '    result = subprocess.run(\n'
+        "        ['curl', '-f', '-S', '-O', '-L', '--retry', '3', prepackaged_source])\n"
+        '    if result.returncode != 0 or not os.path.exists(prepackaged_source_tar_name):\n'
+        '        raise SystemExit("fail")\n'
+    )
+    script = _fake_hakkun(tmp_path, pre_10c)
+    assert _run_patcher(tmp_path, monkeypatch) == 0
+    upgraded = script.read_text(encoding="utf-8")
+    assert "SMO_HAKKUN_PATCH_10C" in upgraded
+    assert "--ssl-no-revoke" in upgraded
+    compile(upgraded, str(script), "exec")
 
 
 def test_repo_submodule_copy_is_patched_when_present():
@@ -186,6 +345,7 @@ def test_repo_submodule_copy_is_patched_when_present():
     if "SMO_HAKKUN_PATCH_10A" not in text:
         pytest.skip("patch_hakkun.py has not been run against this checkout")
     assert 'prepackaged_source = "https://github.com/' not in text
+    assert "SMO_HAKKUN_PATCH_10C" in text
 
 
 if __name__ == "__main__":

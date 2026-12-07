@@ -15,7 +15,6 @@ A reliable Super Mario Odyssey **v1.4.0** Archipelago multiworld experience: gen
 
 | Item | Notes |
 |---|---|
-| Windows stdlib download Schannel fallback | Relax Schannel certificate revocation check only as a fallback when Windows stdlib download fails during `switch-mod` setup. |
 | HELLO `cap_table_hash` drift detection | Populate `cap_table_hash` in the HELLO handshake to detect capture-table drift between `switch-mod` and `apworld`. |
 | Dedicated AP-credit HUD overlay | Optional ImGui credit summary overlay alongside Cappy speech bubbles and the vanilla HUD counter. |
 | Seed pacing simulator | Monte Carlo seed simulator for analyzing SMO randomizer pacing across option sets. |
