@@ -1,3 +1,15 @@
 {
-  "versions": []
+  "versions": [
+    {
+      "package_version": "0.2.0",
+      "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.2.0/smo-poptracker-v0.2.0.zip",
+      "sha256": "a7ad56549c3fcbff748a430884b19ad18c30ace45371607b2dcc0b39b2abff33",
+      "changelog": [
+        "Bump version to 0.2.0",
+        "client: add seed-to-save binding and stale-save check guard",
+        "Support prebuilt switch-mod releases with runtime table delivery",
+        "Document and enable SMO v1.4.1 compatibility across setup, extractor, and site"
+      ]
+    }
+  ]
 }
