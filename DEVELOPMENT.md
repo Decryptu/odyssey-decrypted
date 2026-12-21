@@ -7,7 +7,7 @@ Everything a contributor needs, with no other context. Keep it current. [ROADMAP
 - Two-tier architecture:
   1. **Switch / emulator mod** (`switch-mod/`): a LibHakkun `subsdk9` C++ module that hooks SMO's moon, capture, scenario, and credits routines and communicates over local TCP/UDP JSON with the PC client.
   2. **Archipelago world & PC client** (`apworld/smo_archipelago/`): packages as `odyssey_decrypted.apworld`, registers **Odyssey Decrypted Client** in the Archipelago Launcher, and connects the Switch mod to the Archipelago server.
-- **Player hub** (`site/`): GitHub Pages site with a first-party YAML generator (`site/yaml.html`) and an interactive setup checklist (`site/index.html`) covering role (join / host / solo), platform (Eden / Ryujinx / Switch), and hosting mode.
+- **Player hub** (`site/`): GitHub Pages site with a first-party YAML generator (`site/yaml.html`), a moon map with live room tracking (`site/map.html`), and an interactive setup checklist (`site/index.html`) covering role (join / host / solo), platform (Eden / Ryujinx / Switch), and hosting mode.
 
 ## Repository layout
 
@@ -17,7 +17,7 @@ Everything a contributor needs, with no other context. Keep it current. [ROADMAP
 | `switch-mod/` | LibHakkun `subsdk9` C++ module, `sail` symbol catalogs (`syms/`), version list (`config/VersionList.sym`), hooks (`src/hooks/`), and host-runnable C++ tests (`tests/`) |
 | `scripts/` | Build, extraction, packaging, and test helpers (`build_switchmod.py`, `extract_shine_map.py`, `install_apworld.py`, `sync_capture_table.py`, `sync_shine_table.py`, `build_poptracker_pack.py`) |
 | `poptracker/` | PopTracker auto-tracking pack sources |
-| `site/` | GitHub Pages player hub (setup decision tree + YAML generator) |
+| `site/` | GitHub Pages player hub (setup decision tree, YAML generator, moon map with live tracking) |
 | `tools/` | Repo maintenance & analysis scripts: `check_public_metadata.py`, `build_yaml_schema.py`, `simulate_pacing.py` |
 | `docs/` | Architecture, wire protocol, first-time setup, extraction, and milestone docs |
 | `.githooks/` | Local Git hooks (`commit-msg`, `pre-push`) enforcing human-only public metadata |
@@ -63,6 +63,15 @@ Upstream targets SMO v1.0.0 (`3ca12dfaaf9c82da064d1698df79cda1`), whose `main.ns
   ```sh
   python tools/build_yaml_schema.py
   ```
+- **Moon map** (`site/map.html`): kingdom terrain and moon pins come from `site/data/map.json`, generated from the game's own data. The file holds only numbers and apworld location names: a coarse top-down height grid per kingdom, rasterized from the home stage's (and its zones') terrain collision, and each moon's map pin from `SystemData/ShineInfo.szs` (`ShinePosList`, the positions the in-game map uses; moons inside sub-areas sit at their entrance). Regenerate it when locations change. Extract `StageData` and `ObjectData` from the patched 1.4.0 RomFS into a short scratch folder, run `extract_shine_map.py` first (for `shine_map.json` and `.romfs-cache`), then:
+  ```sh
+  nstool -k prod.keys --basenca <base program NCA> --tik <update .tik> -x /1/StageData C:/t/smo/StageData <update program NCA>
+  nstool -k prod.keys --basenca <base program NCA> --tik <update .tik> -x /1/ObjectData C:/t/smo/ObjectData <update program NCA>
+  scripts/.extract-venv/Scripts/python -m pip install numpy
+  scripts/.extract-venv/Scripts/python tools/extract_map_geometry.py --romfs C:/t/smo
+  python tools/check_map_data.py
+  ```
+  Delete the scratch folder afterwards (ObjectData is about 3.6 GB). Live tracking on the page is a read-only `Tracker` connection (`site/tracker.js`); it never sends checks.
 - **Monte Carlo seed pacing simulator** (analyze sphere depth, check utilization, and bottlenecks across option presets):
   ```sh
   python tools/simulate_pacing.py --preset default,capturesanity,festival_caps,lean --seeds 100 --verbose

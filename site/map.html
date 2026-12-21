@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Odyssey Decrypted moon map: every Archipelago moon on terrain generated from the game's own collision data, with live tracking of your room.">
+  <title>Moon Map — Odyssey Decrypted</title>
+  <link rel="icon" href="./assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@500;600;700;800&display=swap">
+  <script type="module" src="./map.js"></script>
+</head>
+<body class="map-page">
+  <header class="bar">
+    <a class="brand" href="./">
+      <img src="./assets/logo.png" alt="Captured Luncheon Kingdom Meat with Mario's cap and mustache" width="46" height="30">
+      <span>Odyssey Decrypted</span>
+    </a>
+    <nav aria-label="Project">
+      <a href="./#setup">Setup Guide</a>
+      <a href="./yaml.html">YAML Generator</a>
+      <a href="./map.html" aria-current="page">Moon Map</a>
+      <a href="https://github.com/Decryptu/odyssey-decrypted">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="map-layout">
+    <aside class="map-side" aria-label="Map controls">
+      <section class="map-panel">
+        <h2>Live tracking</h2>
+        <form id="room-form" class="map-form" autocomplete="on">
+          <label>Room address <input id="room-address" name="address" placeholder="archipelago.gg:38281" required></label>
+          <label>Slot name <input id="room-slot" name="slot" placeholder="Your slot" required></label>
+          <label>Password <input id="room-password" name="password" type="password" autocomplete="off" placeholder="Only if the room has one"></label>
+          <div class="map-form-row">
+            <button type="submit" id="room-connect">Connect</button>
+            <button type="button" id="room-disconnect" hidden>Disconnect</button>
+          </div>
+          <p id="room-status" class="map-status" role="status" aria-live="polite">Read-only: the map only listens, it never sends checks.</p>
+        </form>
+        <details class="map-spoiler">
+          <summary>Or open a spoiler log</summary>
+          <input id="spoiler-file" type="file" accept=".txt,text/plain">
+          <label id="spoiler-player-row" hidden>Player <select id="spoiler-player"></select></label>
+        </details>
+      </section>
+
+      <section class="map-panel">
+        <h2>Show</h2>
+        <div class="map-filter" role="radiogroup" aria-label="Moons to show">
+          <label><input type="radio" name="show" value="all" checked> All</label>
+          <label><input type="radio" name="show" value="open"> Not found</label>
+          <label><input type="radio" name="show" value="done"> Found</label>
+        </div>
+        <input id="map-search" type="search" placeholder="Search moons or items" aria-label="Search moons or items">
+      </section>
+
+      <section class="map-panel">
+        <h2>Kingdoms <span id="total-progress" class="map-count"></span></h2>
+        <ol id="kingdom-list" class="kingdom-list"></ol>
+      </section>
+    </aside>
+
+    <section class="map-stage" aria-label="Kingdom map">
+      <div class="map-head">
+        <h1 id="kingdom-title">Loading…</h1>
+        <span id="kingdom-progress" class="map-count"></span>
+        <div class="map-zoom">
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" id="zoom-reset">Fit</button>
+        </div>
+      </div>
+      <div id="map-view" class="map-view" tabindex="0" aria-label="Map. Drag to pan, scroll to zoom.">
+        <canvas id="map-canvas"></canvas>
+        <div id="map-tip" class="map-tip" hidden></div>
+      </div>
+      <p class="map-legend">
+        <span class="dot dot-open"></span> Not found
+        <span class="dot dot-done"></span> Found
+        <span class="dot dot-inside"></span> Inside a door, pipe or sub-area
+        <span class="dot dot-new"></span> Just found
+        · Terrain is generated from the game's collision data.
+      </p>
+      <section class="map-panel map-other">
+        <h2>Not on the map</h2>
+        <ul id="other-list" class="other-list"></ul>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

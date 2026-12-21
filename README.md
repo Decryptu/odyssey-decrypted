@@ -6,6 +6,7 @@ Forked from [mdietz94/smo_archipelago](https://github.com/mdietz94/smo_archipela
 
 - **Player Hub & Setup Guide**: [decryptu.github.io/odyssey-decrypted](https://decryptu.github.io/odyssey-decrypted/)
 - **YAML Generator**: [decryptu.github.io/odyssey-decrypted/yaml.html](https://decryptu.github.io/odyssey-decrypted/yaml.html)
+- **Moon Map**: [decryptu.github.io/odyssey-decrypted/map.html](https://decryptu.github.io/odyssey-decrypted/map.html): every moon on terrain generated from the game's data. Enter your room address and slot to follow your run live, or open a spoiler log.
 - **Roadmap**: [ROADMAP.md](ROADMAP.md)
 
 This project provides an in-game module that:
