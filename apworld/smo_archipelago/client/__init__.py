@@ -8,4 +8,4 @@ __init__ is also imported at AP generation time on headless hosts that
 have no display server.
 """
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
