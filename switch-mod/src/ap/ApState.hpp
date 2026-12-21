@@ -318,6 +318,16 @@ public:
     // talkatoo_mode-off transition.
     void clearNamedMoons();
 
+    // Moons that are not locations in this slot, one bit per shine_uid (same
+    // layout as named_moons_bits). MoonGetHook reports them as already
+    // collected while talkatoo_mode is on; the save itself is never written.
+    // Socket thread writes, frame thread reads.
+    std::atomic<std::uint64_t> non_ap_moons_bits[kNamedMoonsWordCount]{};
+
+    // Replace the whole set. Out-of-range uids are ignored.
+    void setNonApMoons(const int* shine_uids, std::size_t count);
+    bool isNonApMoon(int shine_uid) const;
+
     // Frame-thread read — snapshots one kingdom's pool into the caller-owned
     // arrays. Returns the count read (0 if the kingdom has no pool or the
     // bit is out of range). The seqlock retries internally up to a small
@@ -484,7 +494,7 @@ public:
     // GameDataFunction:: calls.
     //
     // Same thread on both sides (game frame thread); atomic only for the
-    // visibility guarantee — matches the player_hp_cache pattern above.
+    // visibility guarantee.
     // Stored as void* to avoid leaking the game header here.
     std::atomic<void*> game_data_holder_cache{nullptr};
 
@@ -534,11 +544,6 @@ public:
     // the user can opt into the compact ImGui AP-credit HUD overlay alongside
     // Cappy speech bubbles and the vanilla moon counter.
     std::atomic<bool> hud_overlay_enabled{false};
-
-    // PlayerHitPointData* captured on every DeathHook fire so the frame thread
-    // can call DeathHook::Orig with it later when applying an inbound kill.
-    // Stored as void* to avoid leaking the game header into ApState.hpp.
-    std::atomic<void*> player_hp_cache{nullptr};
 
     // Monotonic timestamp (ms) of the last observed death — organic OR our
     // own synthetic kill. The single source of truth for both "Mario currently

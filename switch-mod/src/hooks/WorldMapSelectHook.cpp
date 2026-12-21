@@ -86,6 +86,22 @@ HkTrampoline<int, const void*, int> calcNextLockedSceneHook =
                                      calcNextLockedSceneHook.orig(p, index));
     });
 
+// How many "next kingdom" slots the map offers: 2 at the post-Sand and
+// post-Metro forks, otherwise 1. While a fork is gated, substitution maps both
+// slots to the prerequisite kingdom, so report a single slot instead of
+// listing it twice. The map's only caller reads the count first and then
+// queries slot ids 0..count-1.
+HkTrampoline<int, const void*> calcNextLockedNumSceneHook =
+    hk::hook::trampoline([](const void* scene) -> int {
+        const int count = calcNextLockedNumSceneHook.orig(scene);
+        if (count != 2) return count;
+        const int first = substituteSlotWorldId(
+            "menu.NextLockedNum", 0, calcNextLockedSceneHook.orig(scene, 0));
+        const int second = substituteSlotWorldId(
+            "menu.NextLockedNum", 1, calcNextLockedSceneHook.orig(scene, 1));
+        return first == second ? 1 : count;
+    });
+
 HkTrampoline<bool, GameDataHolderWriter, const char*> tryChangeDemoWarpHook =
     hk::hook::trampoline([](GameDataHolderWriter writer, const char* stage) -> bool {
         const char* final_stage = stage;
@@ -137,6 +153,8 @@ void installWorldMapSelectHook() {
     SMOAP_LOG_INFO("installing M7 Path A Layer 1 (calcNextLocked, Scene* overload)");
     calcNextLockedSceneHook.installAtSym<
         "_ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al5SceneEi">();
+    calcNextLockedNumSceneHook.installAtSym<
+        "_ZN16GameDataFunction33calcNextLockedWorldNumForWorldMapEPKN2al5SceneE">();
 
     SMOAP_LOG_INFO("installing M7 Path A Layer 2 (DemoWorldWarp backstop + visited)");
     tryChangeDemoWarpHook.installAtSym<

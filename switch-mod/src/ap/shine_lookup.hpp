@@ -109,24 +109,6 @@ inline std::size_t runtimeShineRowCount() {
     return detail::g_runtime_shine_count;
 }
 
-// Iterate active shine rows (runtime table when populated, else compile-time
-// kShineTable). Callback signature: void(const char* kingdom, const char* shine_id,
-// int shine_uid, bool progression).
-template <typename Fn>
-inline void forEachShineRow(Fn&& fn) {
-    detail::ShineTableGuard g;
-    if (detail::g_runtime_shine_count > 0) {
-        for (std::size_t i = 0; i < detail::g_runtime_shine_count; ++i) {
-            const auto& r = detail::g_runtime_shine_rows[i];
-            fn(r.kingdom, r.shine_id, r.shine_uid, r.progression);
-        }
-        return;
-    }
-    for (const auto& r : kShineTable) {
-        fn(r.kingdom.data(), r.shine_id.data(), r.shine_uid, r.progression);
-    }
-}
-
 // Kingdoms that have no Talkatoo NPC. Talkatoo% relies on Talkatoo naming a
 // moon before its collection counts; a kingdom without Talkatoo can NEVER
 // name its moons, so every non-progression moon there would be permanently

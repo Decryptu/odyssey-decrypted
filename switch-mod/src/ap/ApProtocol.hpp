@@ -553,6 +553,16 @@ struct ShineTableChunk {
     bool truncated = false;
 };
 
+// Bridge -> Switch: shine_uids of moons that are not locations in this slot.
+// Sent only in talkatoo_mode; each message replaces the previous set. The cap
+// matches the runtime shine table, which the uids are drawn from.
+struct TalkatooPremark {
+    static constexpr std::size_t kMaxUids = 512;
+    int uids[kMaxUids]{};
+    std::size_t uid_count = 0;
+    bool truncated = false;
+};
+
 // (de)serialization --------------------------------------------------------
 // Implementations in ApProtocol.cpp use util/Json.hpp (no STL exceptions).
 //
@@ -596,6 +606,7 @@ struct DecodedMsg {
     ShopLabels shop_labels{};
     CaptureTable capture_table{};
     ShineTableChunk shine_table{};
+    TalkatooPremark talkatoo_premark{};
 };
 bool decode(const char* data, std::size_t len, DecodedMsg& out);
 

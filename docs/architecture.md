@@ -75,7 +75,7 @@ SMO frame thread → ApState::applyOnFrame → MoonApply::grantShine
 ```
 SMO frame → CaptureStartHook (HOOK_DEFINE_REPLACE if locked path)
          → CaptureGate::captureBlocked(name) ?
-         → playSE_NG(); return false  (no possession)
+         → playSE_NG(player); return false  (no possession)
 ```
 
 ## Responsibilities map

@@ -1075,6 +1075,13 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
                 }
             }
         }
+    } else if (eq(m.t, "talkatoo_premark")) {
+        const auto& pm = m.talkatoo_premark;
+        ApState::instance().setNonApMoons(pm.uids, pm.uid_count);
+        if (pm.truncated) {
+            SMOAP_LOG_WARN("[talkatoo] premark list truncated at %zu moons", pm.uid_count);
+        }
+        SMOAP_LOG_INFO("[talkatoo] %zu non-AP moons shown as collected", pm.uid_count);
     } else if (eq(m.t, "capture_table")) {
         smoap::game::setRuntimeCaptureTable(m.capture_table);
         if (m.capture_table.truncated) {

@@ -46,7 +46,7 @@
     }
 
     if (v.talkatoo_mode === true) {
-      warnings.push('Talkatoo Mode pre-marks non-AP moons as collected on save load. Always use a dedicated fresh save file.');
+      warnings.push('Talkatoo Mode shows non-AP moons as already collected and blocks moons Talkatoo has not named. Use a dedicated fresh save file.');
     }
 
     return { errors, warnings };

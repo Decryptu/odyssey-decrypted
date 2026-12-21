@@ -1,10 +1,9 @@
 """Generate switch-mod/src/ap/shine_table.h from the apworld + shine_map.
 
 Produces a per-moon table the Switch uses for two things:
-  1. Phase 2 pre-marking: walk the table on save load and call
-     GameDataFile::setGotShine(unique_id) for every moon NOT in the AP
-     pool. Result: only AP-pool moons spawn — the world physically
-     contains only your locations.
+  1. Phase 2 pre-marking: resolve a moon's stage + object id to its
+     shine_uid, so moons outside the slot's locations can be reported as
+     already collected in Talkatoo% mode (MoonGetHook).
   2. Future Talkatoo speech enrichment: when Phase 3 lands the actor
      hook, the speech bubble can resolve a moon's display name back to
      its shine_uid so the in-game state can drive picks (e.g. filter
@@ -171,10 +170,9 @@ def main(argv: list[str] | None = None) -> int:
         "\n"
         "namespace smoap::game {\n"
         "\n"
-        "// One row per AP moon location. The Phase 2 SaveLoadHook walks this\n"
-        "// table and pre-marks every moon NOT in the per-slot AP-pool as\n"
-        "// collected so the world physically contains only the player's\n"
-        "// locations. The kingdom field matches kKingdoms[] (apworld form,\n"
+        "// One row per AP moon location. MoonGetHook uses it to resolve\n"
+        "// a moon to its uid, e.g. to report moons outside the slot's\n"
+        "// locations as collected in Talkatoo% mode. The kingdom field matches kKingdoms[] (apworld form,\n"
         "// e.g. \"Bowser's\" not \"Bowser\") — translate before kingdomBitFor()\n"
         "// if needed.\n"
         "//\n"

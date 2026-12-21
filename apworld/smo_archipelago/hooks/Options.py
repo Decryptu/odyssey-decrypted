@@ -137,9 +137,8 @@ class TalkatooMode(Toggle):
     """Talkatoo% mode: Talkatoo's speech bubble names 3 of YOUR AP-pool moons from the current
     kingdom, refilling as you collect them. Composable with the other include_* / capturesanity
     toggles — those still define which moons enter the pool; this option only changes how
-    Talkatoo points at them. Non-AP moons are pre-marked as collected on save load so the world
-    physically contains only AP locations (NOTE: destructive to the save; reserve this mode for
-    AP-only playthroughs)."""
+    Talkatoo points at them. Non-AP moons appear as already collected (translucent), so every solid
+    moon is an AP location. The save file itself is not changed."""
     display_name = "Talkatoo Mode"
 
 class SweepKingdomOnExit(Toggle):

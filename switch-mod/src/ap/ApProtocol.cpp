@@ -492,6 +492,27 @@ bool parseTalkatooPool(Reader& r, TalkatooPool& out) {
     return true;
 }
 
+bool parseTalkatooPremark(Reader& r, TalkatooPremark& out) {
+    out.uid_count = 0;
+    out.truncated = false;
+    std::string_view key;
+    while (r.nextField(key)) {
+        if (key != "uids") return false;
+        if (!r.enterArray()) return false;
+        while (r.hasMoreInArray()) {
+            int uid = -1;
+            if (!readIntoInt(r, uid)) return false;
+            if (out.uid_count < TalkatooPremark::kMaxUids) {
+                out.uids[out.uid_count++] = uid;
+            } else {
+                out.truncated = true;
+            }
+        }
+        if (!r.exitArray()) return false;
+    }
+    return true;
+}
+
 bool parseShopLabels(Reader& r, ShopLabels& out) {
     out.entry_count = 0;
     out.truncated = false;
@@ -665,6 +686,7 @@ bool decode(const char* data, std::size_t len, DecodedMsg& out) {
     else if (eqStr(out.t, "shine_scouts"))   ok = parseShineScouts(r, out.shine_scouts);
     else if (eqStr(out.t, "outstanding"))    ok = parseOutstanding(r, out.outstanding);
     else if (eqStr(out.t, "talkatoo_pool"))  ok = parseTalkatooPool(r, out.talkatoo_pool);
+    else if (eqStr(out.t, "talkatoo_premark")) ok = parseTalkatooPremark(r, out.talkatoo_premark);
     else if (eqStr(out.t, "shop_labels"))    ok = parseShopLabels(r, out.shop_labels);
     else if (eqStr(out.t, "capture_table"))  ok = parseCaptureTable(r, out.capture_table);
     else if (eqStr(out.t, "shine_table"))    ok = parseShineTableChunk(r, out.shine_table);

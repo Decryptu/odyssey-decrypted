@@ -610,6 +610,19 @@ class TalkatooPoolMsg:
 
 
 @dataclass
+class TalkatooPremarkMsg:
+    """shine_uids of moons that are not locations in this slot.
+
+    Sent only when Talkatoo% mode is on. The Switch shows these moons as
+    already collected without touching the save. Each message replaces the
+    previous set. This can't be derived from TalkatooPoolMsg: that carries a
+    short window of upcoming moons, not the whole pool.
+    """
+    t: str = "talkatoo_premark"
+    uids: list[int] = field(default_factory=list)
+
+
+@dataclass
 class CaptureTableMsg:
     """Runtime capture bit -> SMO hack_name mapping pushed after HELLO.
 

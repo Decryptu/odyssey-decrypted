@@ -203,6 +203,15 @@ void ApState::flushPendingCaptureGrants() {
 }
 
 void ApState::maybeApplyInboundKill() {
+    if (!inbound_kill_pending.load(std::memory_order_acquire)) return;
+    // Hold the kill until Mario is in live gameplay (same gate as the state
+    // snapshot), so one that lands during a stage load is applied afterwards.
+    // SaveLoadHook drops anything still pending from before a save load.
+    void* gdh = game_data_holder_cache.load(std::memory_order_relaxed);
+    if (!gdh || !scene_cache.load(std::memory_order_relaxed) ||
+        !smoap::ui::CappyMessenger::instance().hasDispatchedSinceReset()) {
+        return;
+    }
     if (!inbound_kill_pending.exchange(false, std::memory_order_acq_rel)) return;
     if (!deathlink_enabled.load(std::memory_order_relaxed)) {
         SMOAP_LOG_INFO("[deathlink in] dropped (deathlink disabled in hello_ack)");
@@ -216,9 +225,9 @@ void ApState::maybeApplyInboundKill() {
                        static_cast<long long>(kInboundKillDebounceMs));
         return;
     }
-    auto* hp = static_cast<PlayerHitPointData*>(player_hp_cache.load(std::memory_order_relaxed));
+    auto* hp = smoap::hooks::currentHitPointData(gdh);
     if (!hp) {
-        SMOAP_LOG_INFO("[deathlink in] dropped (no cached PlayerHitPointData yet)");
+        SMOAP_LOG_WARN("[deathlink in] dropped (PlayerHitPointData unavailable)");
         return;
     }
     SMOAP_LOG_INFO("[deathlink in] applying synthetic kill");
@@ -312,6 +321,7 @@ void ApState::clearTalkatoo() {
     // talkatoo_mode; clearing here means a future re-enable starts from a
     // clean slate (no carry-over named bits from a previous session).
     clearNamedMoons();
+    setNonApMoons(nullptr, 0);
 }
 
 void ApState::markMoonNamed(int shine_uid) {
@@ -350,6 +360,26 @@ void ApState::clearNamedMoons() {
     for (auto& w : named_moons_bits) {
         w.store(0, std::memory_order_relaxed);
     }
+}
+
+void ApState::setNonApMoons(const int* shine_uids, std::size_t count) {
+    std::uint64_t bits[kNamedMoonsWordCount]{};
+    for (std::size_t i = 0; i < count; ++i) {
+        const int uid = shine_uids[i];
+        if (uid < 0 || uid >= static_cast<int>(kNamedMoonsWordCount) * 64) continue;
+        bits[uid / 64] |= static_cast<std::uint64_t>(1) << (uid % 64);
+    }
+    for (std::size_t w = 0; w < kNamedMoonsWordCount; ++w) {
+        non_ap_moons_bits[w].store(bits[w], std::memory_order_relaxed);
+    }
+}
+
+bool ApState::isNonApMoon(int shine_uid) const {
+    if (shine_uid < 0 || shine_uid >= static_cast<int>(kNamedMoonsWordCount) * 64) {
+        return false;
+    }
+    const auto bit = static_cast<std::uint64_t>(1) << (shine_uid % 64);
+    return (non_ap_moons_bits[shine_uid / 64].load(std::memory_order_relaxed) & bit) != 0;
 }
 
 std::size_t ApState::snapshotTalkatooKingdom(

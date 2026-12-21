@@ -150,7 +150,8 @@ is a no-op.
 
 // M4.6: Inbound DeathLink. Forwarded from another DeathLink-tagged slot;
 // the Switch kills Mario via DeathHook::Orig. Single-bit pending queue +
-// 15s debounce. Bridge-side `cfg.deathlink.enabled` controls whether the
+// 15s debounce. A kill that lands during a stage load waits until Mario is
+// back in live gameplay; loading a save drops it. Bridge-side `cfg.deathlink.enabled` controls whether the
 // Switch ACTS on it (toggle communicated via hello_ack.deathlink_enabled).
 {"t":"kill","source":"Bob","cause":"Bob died."}
 
@@ -197,6 +198,12 @@ is a no-op.
   {"kingdom":"Cap","count":2},
   {"kingdom":"Cascade","count":5}
 ],"lake_received_total":12,"snow_received_total":0}
+
+// Talkatoo% mode only: shine_uids of every moon that is not a location in
+// this slot. The Switch reports them as already collected, without writing to
+// the save. Each message replaces the previous set; a `talkatoo_pool` message
+// with enabled=false clears it. Sent after AP Connected and on HELLO replay.
+{"t":"talkatoo_premark","uids":[12,47,1166]}
 ```
 
 ## State machines

@@ -323,6 +323,8 @@ void tickPendingUncapture() {
     st.pending_kill_keeper.store(nullptr, std::memory_order_release);
     st.pending_kill_hack_name[0] = '\0';
     if (!name_ok) return;
+    // PlayerHackKeeper::mParent (the player actor) is the first member.
+    const void* player_actor = *static_cast<const void* const*>(keeper);
     st.synthetic_uncapture_this_frame = true;
     if (use_try_escape) {
         SMOAP_LOG_INFO("M7 deferred tryEscapeHack firing on keeper=%p", keeper);
@@ -331,7 +333,7 @@ void tickPendingUncapture() {
         SMOAP_LOG_INFO("M7 deferred forceKillHack firing on keeper=%p", keeper);
         s_forceKillHack(static_cast<PlayerHackKeeper*>(keeper));
     }
-    smoap::game::playSE_NG();
+    smoap::game::playSE_NG(player_actor);
 }
 
 }  // namespace smoap::hooks

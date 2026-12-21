@@ -70,6 +70,7 @@ class _StubSwitch:
         self.push_deathlink_calls: int = 0
         self.talkatoo_pool_calls: list[tuple[bool, dict[str, list[str]]]] = []
         self.push_talkatoo_calls: int = 0
+        self.premark_calls: list[list[int]] = []
         self.shop_label_calls: list[list[dict]] = []
         self.push_shop_label_calls: int = 0
 
@@ -112,6 +113,12 @@ class _StubSwitch:
 
     async def push_talkatoo_pool(self) -> None:
         self.push_talkatoo_calls += 1
+
+    def set_talkatoo_premark(self, uids: list[int]) -> None:
+        self.premark_calls.append(list(uids))
+
+    async def push_talkatoo_premark(self) -> None:
+        pass
 
     def set_shop_labels(self, entries: list[dict]) -> None:
         self.shop_label_calls.append([dict(e) for e in entries])
@@ -445,6 +452,48 @@ async def test_connected_handler_filters_progression_moons_from_talkatoo_pool():
     assert "Bowser's" not in kingdoms
     # Capture didn't sneak in as a "kingdom" either.
     assert "Capture" not in kingdoms
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode, goal, expected", [
+    (1, 0, [903]),
+    (1, 1, [903]),
+    (0, 0, []),
+])
+async def test_connected_handler_derives_talkatoo_premark(mode, goal, expected):
+    """Only moons outside this slot's locations are pre-marked. Checked moons
+    are still locations; story moons and the goal moon never qualify."""
+    names = {
+        901: "Cascade: Chomp Through the Rocks",      # missing location
+        902: "Cascade: Behind the Waterfall",         # checked location
+        903: "Sand: Atop the Highest Tower",          # not in this slot
+        904: "Cascade: Multi Moon Atop the Falls",    # story moon, not in slot
+        905: "Metro: A Traditional Festival!",        # goal moon, no address
+    }
+    ctx = SMOContext(
+        server_address=None, password=None,
+        state=BridgeState(),
+        datapackage=DataPackage(apworld_data_dir=_APWORLD_DATA),
+        shine_map=ShineMap(),
+        capture_map=CaptureMap(),
+    )
+    ctx.auth = "Mario"
+    sw = _StubSwitch()
+    ctx.switch = sw  # type: ignore[assignment]
+    for uid, name in names.items():
+        assert name in ctx.dp.static_location_names
+        ctx.dp.location_name_to_id[name] = 9_990_000 + uid
+        ctx.dp.location_id_to_name[9_990_000 + uid] = name
+        kingdom, shine_id = name.split(": ", 1)
+        ctx.shine_map._uid_by_location[(kingdom, shine_id)] = uid
+    ctx.missing_locations = {9_990_901}
+    ctx.checked_locations = {9_990_902}
+
+    await ctx._handle_ap_package("Connected", {
+        "slot_data": {"talkatoo_mode": mode, "goal": goal},
+    })
+
+    assert sw.premark_calls == [expected]
 
 
 @pytest.mark.asyncio

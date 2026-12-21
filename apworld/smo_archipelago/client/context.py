@@ -377,8 +377,8 @@ class SMOContext(CommonContext):
         # Talkatoo% mode flag, populated from slot_data on AP Connected. When
         # True, the Switch's TalkatooSpeechHook substitutes Talkatoo's speech
         # bubble with up to 3 uncollected AP-pool moons from the current
-        # kingdom; SaveLoadHook also pre-marks non-AP moons as collected so
-        # they don't spawn. False (default) leaves Talkatoo and the world
+        # kingdom; MoonGetHook also reports non-AP moons as already
+        # collected. False (default) leaves Talkatoo and the world
         # vanilla.
         self.talkatoo_mode = False
         # `sweep_kingdom_on_exit` slot option, populated from slot_data on
@@ -1128,6 +1128,8 @@ class SMOContext(CommonContext):
                 self._talkatoo_reach = TalkatooReachability.from_slot_data(
                     slot_data.get("talkatoo_requirements"))
                 await self._derive_and_push_talkatoo_pool()
+                self.switch.set_talkatoo_premark(self.build_talkatoo_premark())
+                await self.switch.push_talkatoo_premark()
                 # Shop moon label substitution. Depends on the datapackage
                 # being hot (loc_name_to_id) AND scout cache lookups
                 # working — both are true by the time we reach here.
@@ -1344,6 +1346,34 @@ class SMOContext(CommonContext):
         for k in kingdoms:
             kingdoms[k].sort()
         return kingdoms, progression_filtered
+
+    def build_talkatoo_premark(self) -> list[int]:
+        """shine_uids of moons that are not locations in this slot.
+
+        Story moons and the goal moon are never listed: the game's scenario
+        flow depends on them. The goal has no AP address, so it would look
+        like a non-AP moon otherwise.
+        """
+        slot_locs = (self.missing_locations or set()) | (self.checked_locations or set())
+        if not self.talkatoo_mode or not slot_locs:
+            return []
+        premark: set[int] = set()
+        keep: set[int] = set()
+        for name in self.dp.static_location_names:
+            cl = self.dp.classify_location(name)
+            if cl.kind != ItemKind.MOON:
+                continue
+            uid = self.shine_map.resolve_uid_by_location(cl.kingdom, cl.shine_id)
+            if uid is None:
+                continue
+            loc_id = self.dp.location_name_to_id.get(name)
+            if (loc_id is None or loc_id in slot_locs
+                    or name == self._goal_location_name
+                    or self.dp.is_progression_location(name)):
+                keep.add(uid)
+            else:
+                premark.add(uid)
+        return sorted(premark - keep)
 
     async def _derive_and_push_talkatoo_pool(self) -> None:
         """Derive the per-kingdom AP-pool to ship to the Switch.

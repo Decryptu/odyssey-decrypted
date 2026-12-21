@@ -41,6 +41,7 @@ from .protocol import (
     ShineTableMsg,
     ShopLabelsMsg,
     TalkatooPoolMsg,
+    TalkatooPremarkMsg,
     kingdom_ap_to_switch,
 )
 from .save_binding import (
@@ -433,6 +434,9 @@ class SwitchServer:
         # this, the Switch's ApState::talkatoo_pools[bit] would retain
         # stale entries that Talkatoo would keep re-suggesting.
         self._talkatoo_ever_shipped: set[str] = set()
+        # Moons outside this slot's locations, shown as already collected in
+        # Talkatoo% mode. None = never set; see set_talkatoo_premark.
+        self._talkatoo_premark: list[int] | None = None
         # Shop label table. Built by SMOContext after AP Connected (via
         # set_shop_labels) by looking up each "<Kingdom>: Shopping in X"
         # location's scouted item through compose_moon_label_for_location.
@@ -717,6 +721,18 @@ class SwitchServer:
                 moons=list(moons),
             ))
         self._talkatoo_ever_shipped = current_kingdoms
+
+    def set_talkatoo_premark(self, uids: list[int]) -> None:
+        """Stash the non-AP shine_uids so HELLO replays can re-ship them.
+        Follow up with push_talkatoo_premark()."""
+        self._talkatoo_premark = list(uids)
+
+    async def push_talkatoo_premark(self) -> None:
+        """Send the non-AP moon set. No-op before AP Connected, and when
+        Talkatoo% is off (the pool's disable message clears the set)."""
+        if self._talkatoo_premark is None or not self._talkatoo_enabled:
+            return
+        await self._send(TalkatooPremarkMsg(uids=self._talkatoo_premark))
 
     def set_shop_labels(self, entries: list[dict]) -> None:
         """Stash the per-shop label entries for shipping to the Switch.
@@ -1215,6 +1231,7 @@ class SwitchServer:
         # (Switch HELLO before AP Connected — the context handler
         # re-pushes after slot_data lands).
         await self.push_talkatoo_pool()
+        await self.push_talkatoo_premark()
 
         # Shop moon labels: replace Crazy Cap's purple-coin moon slot
         # display text with the AP-aware label for the corresponding

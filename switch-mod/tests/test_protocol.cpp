@@ -795,6 +795,18 @@ TEST(decode_talkatoo_pool_disable) {
     EXPECT_EQ_I(m.talkatoo_pool.moon_count, 0u);
 }
 
+TEST(decode_talkatoo_premark) {
+    DecodedMsg m;
+    EXPECT(decodeFrom(R"({"t":"talkatoo_premark","uids":[12,0,1166]})", m));
+    EXPECT_EQ_S(m.t, "talkatoo_premark");
+    EXPECT_EQ_I(m.talkatoo_premark.uid_count, 3u);
+    EXPECT_EQ_I(m.talkatoo_premark.uids[0], 12);
+    EXPECT_EQ_I(m.talkatoo_premark.uids[2], 1166);
+    EXPECT(!m.talkatoo_premark.truncated);
+    EXPECT(decodeFrom(R"({"t":"talkatoo_premark","uids":[]})", m));
+    EXPECT_EQ_I(m.talkatoo_premark.uid_count, 0u);
+}
+
 TEST(decode_talkatoo_pool_truncates_overflow) {
     // Synthesize a kingdom carrying kTalkatooMaxMoonsPerKingdom + 3 moons.
     // Parser must accept up to the cap and flag truncated; remaining slots

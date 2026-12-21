@@ -86,8 +86,9 @@ bool captureBlocked(const char* cap_name);
 // (Implementation pulls from sead string tables in the game.)
 std::string nameForHackData(/* const PlayerHackData* data */);
 
-// Plays the standard "no" SE used by the game when something is denied.
-void playSE_NG();
+// Plays the game's "can't do that" buzzer from the player actor. Frame thread
+// only. No-op when player_actor is null or al::startSe failed to resolve.
+void playSE_NG(const void* player_actor);
 
 // M4.5 reconciliation: enumerate every capture (hack) the player has currently
 // unlocked AND has used at least once. Worker-thread call from

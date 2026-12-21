@@ -118,11 +118,28 @@ HkTrampoline<void, GameDataFile*, const ShineInfo*> moonGetHook =
         }
     });
 
+// Talkatoo% Phase 2: moons outside the AP pool count as already collected, so
+// they spawn as the translucent "got" version. Answering the query instead of
+// setting the flag keeps the save, the vanilla moon totals (re-derived from the
+// flags on load) and the state snapshot untouched. Shine actors ask when they
+// are initialized, so a changed set shows up on the next stage load.
+HkTrampoline<bool, const GameDataFile*, const ShineInfo*> isGotShineHook =
+    hk::hook::trampoline([](const GameDataFile* self, const ShineInfo* info) -> bool {
+        if (isGotShineHook.orig(self, info)) return true;
+        const auto& st = smoap::ap::ApState::instance();
+        if (!info || !st.talkatoo_mode.load(std::memory_order_acquire)) return false;
+        return st.isNonApMoon(smoap::game::shineUidByStageObj(
+            smoap::game::shine_info_layout::stageName(info),
+            smoap::game::shine_info_layout::objectId(info)));
+    });
+
 }  // namespace
 
 void installMoonGetHook() {
     SMOAP_LOG_INFO("installing MoonGetHook -> GameDataFile::setGotShine");
     moonGetHook.installAtSym<"_ZN12GameDataFile11setGotShineEPK9ShineInfo">();
+    SMOAP_LOG_INFO("installing isGotShineHook -> GameDataFile::isGotShine(ShineInfo*)");
+    isGotShineHook.installAtSym<"_ZNK12GameDataFile10isGotShineEPK9ShineInfo">();
 }
 
 }  // namespace smoap::hooks

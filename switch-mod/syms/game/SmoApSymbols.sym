@@ -14,6 +14,8 @@ _ZN2al5Scene18initDrawSystemInfoERKNS_13SceneInitInfoE = 0x74ca50
 
 // GameDataFile hooks & helpers
 _ZN12GameDataFile14initializeDataEv = 0x4c2ef0
+_ZNK12GameDataFile21getPlayerHitPointDataEv = 0x4c8530
+_ZNK12GameDataFile10isGotShineEPK9ShineInfo = 0x4c9700
 _ZNK12GameDataFile10isGotShineEi = 0x4c9850
 _ZN12GameDataFile11setGotShineEPK9ShineInfo = 0x4c9880
 _ZN12GameDataFile18tryUnlockShineNameEii = 0x4cd900
@@ -30,6 +32,8 @@ _ZNK16PlayerHackKeeper18getCurrentHackNameEv = 0x3ec7d0
 _ZN2rs17sendMsgCancelHackEPN2al9HitSensorES2_ = 0x5229e0
 _ZN2al16startHitReactionEPKNS_9LiveActorEPKc = 0x6577d0
 _ZN18PlayerHitPointData4killEv = 0x4e4ac0
+// al::startSe(const IUseAudioKeeper*, const sead::SafeString&)
+_ZN2al7startSeEPKNS_15IUseAudioKeeperERKN4sead14SafeStringBaseIcEE = 0x759750
 
 // GameDataFunction hooks & helpers
 _ZN16GameDataFunction35tryChangeNextStageWithDemoWorldWarpE20GameDataHolderWriterPKc = 0x4d2d30
@@ -43,6 +47,7 @@ _ZN16GameDataFunction21addPayShineCurrentAllE20GameDataHolderWriter = 0x4d4460
 _ZN16GameDataFunction14getPayShineNumE22GameDataHolderAccessori = 0x4d4480
 _ZN16GameDataFunction11unlockWorldE20GameDataHolderWriteri = 0x4d6170
 _ZN16GameDataFunction32calcNextLockedWorldIdForWorldMapEPKN2al5SceneEi = 0x4d6330
+_ZN16GameDataFunction33calcNextLockedWorldNumForWorldMapEPKN2al5SceneE = 0x4d6380
 _ZN16GameDataFunction17addHackDictionaryE20GameDataHolderWriterPKc = 0x4d7190
 _ZN16GameDataFunction23isExistInHackDictionaryE22GameDataHolderAccessorPKc = 0x4d71a0
 _ZN16GameDataFunction19tryFindShineMessageEPKN2al9LiveActorEPKNS0_17IUseMessageSystemEii = 0x4d7420

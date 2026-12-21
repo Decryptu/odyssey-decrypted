@@ -2,32 +2,39 @@
 //
 // Three responsibilities:
 //   1. Outbound: emit a debounced death event for the bridge.
-//   2. Inbound apply support: cache `self` so synthKillMario can re-invoke
-//      kill() later via the trampoline's orig (skipping our callback).
+//   2. Inbound apply support: synthKillMario re-invokes kill() via the
+//      trampoline's orig (skipping our callback).
 //   3. Loopback guard: synthetic kills set ApState::synthetic_death_this_frame
 //      before calling orig.
 
 #include "hk/hook/Trampoline.h"
 #include "hk/types.h"
 
+#include <cstddef>
+#include <cstdint>
+
 #include "DeathHook.hpp"
 
 #include "../ap/ApFrameBridge.hpp"
 #include "../ap/ApState.hpp"
 #include "../util/Log.hpp"
+#include "../util/SymLookup.hpp"
 
+class GameDataFile;
 class PlayerHitPointData;
 
 namespace smoap::hooks {
 
 namespace {
 
+constexpr std::size_t kGameDataHolder_mGameDataFileOffset = 0x20;
+
+using GetPlayerHitPointDataFn = PlayerHitPointData* (*)(const GameDataFile*);
+GetPlayerHitPointDataFn s_getPlayerHitPointData = nullptr;
+
 HkTrampoline<void, PlayerHitPointData*> deathHook =
     hk::hook::trampoline([](PlayerHitPointData* self) -> void {
         auto& st = smoap::ap::ApState::instance();
-        // Cache for the inbound apply path. Updated every fire so we always
-        // hold a live pointer (PlayerHitPointData is rebuilt per stage).
-        st.player_hp_cache.store(self, std::memory_order_relaxed);
         deathHook.orig(self);
         // Stamp AFTER orig so the timestamp reflects "Mario is now dead".
         st.last_observed_death_ms.store(smoap::ap::ApState::nowMs(),
@@ -41,6 +48,23 @@ HkTrampoline<void, PlayerHitPointData*> deathHook =
 void installDeathHook() {
     SMOAP_LOG_INFO("installing DeathHook -> PlayerHitPointData::kill");
     deathHook.installAtSym<"_ZN18PlayerHitPointData4killEv">();
+
+    const ptr addr = smoap::util::lookupSymbol(
+        "_ZNK12GameDataFile21getPlayerHitPointDataEv");
+    if (addr == 0) {
+        SMOAP_LOG_ERROR("getPlayerHitPointData lookup FAILED — inbound "
+                        "DeathLink disabled");
+    } else {
+        s_getPlayerHitPointData = reinterpret_cast<GetPlayerHitPointDataFn>(addr);
+    }
+}
+
+PlayerHitPointData* currentHitPointData(void* game_data_holder) {
+    if (!game_data_holder || !s_getPlayerHitPointData) return nullptr;
+    const auto* file = *reinterpret_cast<const GameDataFile* const*>(
+        static_cast<const std::uint8_t*>(game_data_holder) +
+        kGameDataHolder_mGameDataFileOffset);
+    return file ? s_getPlayerHitPointData(file) : nullptr;
 }
 
 void synthKillMario(PlayerHitPointData* hp) {

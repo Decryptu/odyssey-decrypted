@@ -1842,6 +1842,34 @@ async def test_talkatoo_pool_clears_dropped_kingdoms():
 
 
 @pytest.mark.asyncio
+async def test_talkatoo_premark_only_sent_when_enabled():
+    """The non-AP moon set is sent only in Talkatoo% mode, and an empty set
+    is still sent so it replaces one from a previous slot."""
+    sw = SwitchServer("127.0.0.1", 0, BridgeState(),
+                      on_check=lambda _msg: None,
+                      on_goal=lambda: None)
+    sent: list = []
+
+    async def fake_send(msg):
+        sent.append(msg)
+
+    sw._send = fake_send  # type: ignore[assignment]
+
+    await sw.push_talkatoo_premark()       # never configured
+    sw.set_talkatoo_pool(False, {})
+    sw.set_talkatoo_premark([5, 9])
+    await sw.push_talkatoo_premark()       # mode off
+    assert sent == []
+
+    sw.set_talkatoo_pool(True, {})
+    await sw.push_talkatoo_premark()
+    sw.set_talkatoo_premark([])
+    await sw.push_talkatoo_premark()
+    assert [(m.t, m.uids) for m in sent] == [
+        ("talkatoo_premark", [5, 9]), ("talkatoo_premark", [])]
+
+
+@pytest.mark.asyncio
 async def test_talkatoo_pool_no_redundant_clears():
     """When the same kingdoms appear in two consecutive pushes, the
     bridge must NOT send spurious clear messages — just the per-kingdom

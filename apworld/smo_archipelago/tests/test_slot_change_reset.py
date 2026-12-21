@@ -195,6 +195,12 @@ class _StubSwitch:
     async def push_talkatoo_pool(self) -> None:
         pass
 
+    def set_talkatoo_premark(self, uids) -> None:
+        pass
+
+    async def push_talkatoo_premark(self) -> None:
+        pass
+
     async def send_ap_state(self, conn: str) -> None:
         self.ap_states.append(conn)
 

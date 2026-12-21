@@ -56,7 +56,11 @@ story moons:
    Seaside's 4 seals, Bowser's 4-step chain, etc.) are always
    collectible without Talkatoo naming them — they're how you advance
    each kingdom's story.
-5. **"BK Moon #1 / #2 / #3"** in Talkatoo's bubble is a placeholder.
+5. **Translucent moons aren't in your pool.** Moons that aren't AP
+   locations in your seed look already collected. Your save isn't changed.
+   If you connect while standing in a stage, they update the next time a
+   stage loads.
+6. **"BK Moon #1 / #2 / #3"** in Talkatoo's bubble is a placeholder.
    It means the system has nothing else valid to suggest in that slot
    right now — either you've cleared most of the kingdom's AP-pool, or
    the bridge isn't fully connected yet. There's no in-game moon by
@@ -383,7 +387,8 @@ Tested by: `test_progression_set_matches_audit` (data),
 ### 8. mode-off is fully inert
 
 When `talkatoo_mode_on` is false on the Switch, the substitute hook
-returns vanilla and the block path doesn't fire. Non-Talkatoo% players
+returns vanilla, the block path doesn't fire, and non-AP moons are not
+reported as collected. Non-Talkatoo% players
 see no behavioral changes.
 
 Enforced by: early `return vanilla` in `TryFindShineMessageHook::Callback`.

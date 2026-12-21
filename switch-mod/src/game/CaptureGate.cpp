@@ -27,6 +27,24 @@ namespace {
 using AddHackDictionaryFn      = void (*)(GameDataHolderWriter, const char*);
 using IsExistInHackDictionaryFn = bool (*)(GameDataHolderAccessor, const char*);
 
+// sead::SafeString as al::startSe reads it: vtable, then the string pointer.
+// The only virtual it calls is assureTermination, a no-op for literals.
+struct SafeStringView {
+    const void* vtable;
+    const char* str;
+};
+using SafeStringVirtualFn = void (*)(const void*);
+void safeStringNoop(const void*) {}
+constexpr SafeStringVirtualFn kSafeStringVtable[] = {
+    safeStringNoop, safeStringNoop, safeStringNoop, safeStringNoop,
+};
+
+// al::LiveActor inherits IUseNerve, IUseEffectKeeper, IUseAudioKeeper, ...
+constexpr std::size_t kLiveActorAudioKeeperOffset = 0x10;
+
+using StartSeFn = void (*)(const void* audio_user, const SafeStringView* name);
+StartSeFn s_startSe = nullptr;
+
 AddHackDictionaryFn       s_addHackDictionary       = nullptr;
 IsExistInHackDictionaryFn s_isExistInHackDictionary = nullptr;
 
@@ -149,8 +167,13 @@ std::string nameForHackData(/* const PlayerHackData* data */) {
     return {};
 }
 
-void playSE_NG() {
-    SMOAP_LOG_INFO("playSE_NG (stub)");
+void playSE_NG(const void* player_actor) {
+    if (!player_actor || !s_startSe) return;
+    // Entry in the player's own sound table ("Mario" user).
+    static const SafeStringView kName{kSafeStringVtable, "UIInvalid"};
+    s_startSe(static_cast<const std::uint8_t*>(player_actor) +
+                  kLiveActorAudioKeeperOffset,
+              &kName);
 }
 
 void enumerateOwnedCaptures(CaptureEnumerationCallback cb, void* ctx) {
@@ -352,6 +375,13 @@ void installCaptureGrantSymbols() {
         s_isExistInHackDictionary = reinterpret_cast<IsExistInHackDictionaryFn>(addr);
         SMOAP_LOG_INFO("isExistInHackDictionary resolved @ 0x%lx",
                        static_cast<unsigned long>(addr));
+    }
+    addr = smoap::util::lookupSymbol(
+        "_ZN2al7startSeEPKNS_15IUseAudioKeeperERKN4sead14SafeStringBaseIcEE");
+    if (addr == 0) {
+        SMOAP_LOG_WARN("al::startSe lookup FAILED — no locked-capture sound");
+    } else {
+        s_startSe = reinterpret_cast<StartSeFn>(addr);
     }
 }
 
