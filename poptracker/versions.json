@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "package_version": "0.3.0",
+      "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.3.0/smo-poptracker-v0.3.0.zip",
+      "sha256": "1aa76db02342e31351266c88b5be7beb41eba971ee53232a96bbb7b14f8e04d4",
+      "changelog": [
+        "The player hub has a Moon Map with live room tracking. No pack changes."
+      ]
+    },
+    {
       "package_version": "0.2.1",
       "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.2.1/smo-poptracker-v0.2.1.zip",
       "sha256": "6db6d0818962f2790ac7040d2e0d7f4edecc4629051f72ef5a3244842dab271f",
