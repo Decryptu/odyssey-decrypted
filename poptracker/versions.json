@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "package_version": "0.2.1",
+      "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.2.1/smo-poptracker-v0.2.1.zip",
+      "sha256": "6db6d0818962f2790ac7040d2e0d7f4edecc4629051f72ef5a3244842dab271f",
+      "changelog": [
+        "Updated the Archipelago test dependency to stable 0.6.8 and verified seed generation and client connectivity."
+      ]
+    },
+    {
       "package_version": "0.2.0",
       "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.2.0/smo-poptracker-v0.2.0.zip",
       "sha256": "a7ad56549c3fcbff748a430884b19ad18c30ace45371607b2dcc0b39b2abff33",
