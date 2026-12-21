@@ -1,189 +1,48 @@
 # Release process
 
-For maintainers cutting a new SMO Archipelago release.
+## Prepare the release
 
-## TL;DR
+Use a patch bump for fixes and dependency updates, a minor bump for new features, and a major bump for wire-protocol breaks. Keep the versions in these files in sync with the tag.
+
+- `world_version` in `apworld/smo_archipelago/archipelago.json`
+- `__version__` in `apworld/smo_archipelago/client/__init__.py`
+- `SMO_AP_MOD_VERSION` in `switch-mod/CMakeLists.txt`
+- `site/yaml-schema.json`, regenerated with `python tools/build_yaml_schema.py`
+
+Run the tests relevant to the changes and verify the release commit on `main`. Follow the publication checks in [DEVELOPMENT.md](../DEVELOPMENT.md), including checking the exact tag and release text and keeping the repository hooks enabled.
+
+## Build and publish
+
+Push an annotated `vMAJOR.MINOR.PATCH` tag on the verified `main` commit. A tag containing a hyphen, such as `v1.0.0-rc1`, is marked as a pre-release.
 
 ```bash
-git tag -a v0.2.0 -m "v0.2.0"
-git push origin v0.2.0
+git tag -a vX.Y.Z -m vX.Y.Z
+git push origin vX.Y.Z
 ```
 
-`.github/workflows/release.yml` does the rest: builds the bundled
-`odyssey_decrypted.apworld`, computes a SHA-256, creates a GitHub Release with both
-files attached, auto-generates the release notes from commit messages.
+The Release workflow cross-compiles the mod for Super Mario Odyssey v1.4.0 and v1.4.1, packages the files, runs the bundle checks, and publishes the release with setup instructions. Wait for the workflow to finish and check that all three downloads and their SHA-256 files are attached.
 
-## What gets shipped
-
-The release artifact is a single file, `odyssey_decrypted.apworld`, plus a sidecar
-`odyssey_decrypted.apworld.sha256` for download verification. The .apworld is a normal
-zip with three logical regions:
-
-| Inside the zip | Source | What for |
-|---|---|---|
-| `odyssey_decrypted/...` | `apworld/smo_archipelago/` (default install) | The apworld itself — items, locations, regions, hooks, SMOClient |
-| `odyssey_decrypted/_setup/switch_mod/...` | `switch-mod/` + LibHakkun (`sys/`) + OdysseyHeaders (`lib/OdysseyHeaders/`) submodules | C++ source tree the wizard compiles on the user's machine |
-| `odyssey_decrypted/_setup/scripts/...` | `scripts/extract_shine_map.py` + `sync_capture_table.py` + `sync_shine_table.py` + `build_switchmod.py` + `patch_hakkun.py` + `setup_sail_winpath.py` | Extractor + Switch-build wrappers the wizard invokes |
-
-Size budget is about 25 MB compressed (most of it OdysseyHeaders + LibHakkun sources).
-
-## What never gets shipped (IP discipline)
-
-The release CI explicitly audits for these and fails the build if any leak
-in:
-
-- `shine_map.json` / `capture_map.json` (extracted Nintendo USen strings)
-- `*_review.json` diagnostics that include those strings
-- Any compiled NSO binary
-
-The blocklist lives in `scripts/install_apworld.py::CLIENT_DATA_IP_BLOCKLIST`
-and the CI gate is the `IP-discipline audit` step in
-`.github/workflows/release.yml`. Keep both in sync if you add more
-extractor outputs.
-
-## Tag conventions
-
-| Tag pattern | Result |
+| Download | Contents |
 |---|---|
-| `v1.0.0` | Full release. Marked stable in the GitHub Releases UI. |
-| `v1.0.0-rc1`, `v0.2.0-alpha2`, etc. (any tag containing `-`) | Pre-release. Shown lower in the Releases UI; doesn't update "Latest". |
-| Anything not matching `v*.*.*` | CI doesn't trigger. |
+| `odyssey_decrypted.apworld` | Archipelago world, PC client, setup scripts, mod sources, and the prebuilt Switch mod |
+| `odyssey-decrypted-switch-mod-vX.Y.Z.zip` | Prebuilt mod with the Atmosphère directory structure |
+| `smo-poptracker-vX.Y.Z.zip` | PopTracker pack generated from the apworld data |
 
-## Dry-running before tagging
+To build and inspect the same artifacts before tagging, run the Release workflow with `workflow_dispatch` on the intended ref. Download `odyssey-decrypted-release` from the run. The publish job only runs on tag pushes.
 
-The release workflow has `workflow_dispatch` enabled, so you can fire it
-manually from the GitHub Actions UI without pushing a tag. The
-`build-apworld` job runs end-to-end; the `publish-release` job skips
-itself when there's no tag. Download the produced `smo-apworld` artifact
-from the run page to inspect it.
+Keep game files, extracted strings, and keys out of the release. CI builds with generated stub tables and audits the apworld for leaked maps and prohibited files. Users generate the runtime maps from their own game files during setup.
 
-To dry-run locally:
+## Update the PopTracker release index
 
-```pwsh
-# Make sure submodules are populated
-git submodule update --init --recursive
+After the release is published, download `smo-poptracker.sha256` and verify it against the published pack in a temporary directory. From the project root, add the index entry using that checksum and a reviewed, player-facing changelog.
 
-# Sync capture_table.h (release CI does this; needed for --bundle-mod)
-python scripts/sync_capture_table.py
-
-# Build the full release zip
-python scripts/install_apworld.py --bundle-mod --bundle-scripts
-
-# Output ends up at vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld
-# Inspect with:
-python -c "import zipfile; zipfile.ZipFile('vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld').printdir()"
+```bash
+python scripts/update_poptracker_versions.py \
+  --version X.Y.Z \
+  --download-url https://github.com/Decryptu/odyssey-decrypted/releases/download/vX.Y.Z/smo-poptracker-vX.Y.Z.zip \
+  --sha256-file /path/to/smo-poptracker.sha256 \
+  --asset-name smo-poptracker-vX.Y.Z.zip \
+  --changelog 'Describe the release changes.'
 ```
 
-## Pre-tag release-gate audit
-
-The `clean-windows-audit` CI job that used to gate `publish-release` was
-disabled — cold-cache LLVM tar.xz downloads to `windows-2022` runners
-consistently exceeded the job timeout, and `actions/cache` never
-populated. The replacement is a local pre-push hook that runs an
-end-to-end live-network wizard install test on the maintainer's machine,
-exercising every step a fresh end user would hit.
-
-**What the gate actually does**
-([apworld/smo_archipelago/tests/test_wizard_e2e_live.py](apworld/smo_archipelago/tests/test_wizard_e2e_live.py)):
-
-1. Sandboxes `%APPDATA%\SMOArchipelago\` + `%LOCALAPPDATA%\SMOArchipelago\` +
-   `pip --user` into a tempdir at `C:\smoape2e-XXXX\` — your real
-   filesystem state is untouched.
-2. Builds the apworld zip (`install_apworld --bundle-mod --bundle-scripts`).
-3. Runs `wizard_cli.run_install` against **real upstream URLs**: LLVM 19
-   (~800 MB), WinLibs g++ (~260 MB), hactool 1.4.0, sail's Python deps.
-4. Asserts every prereq detector flips green after install (regression
-   guard for the hactool-wipe bug class: install reported success but
-   detector still said "missing").
-5. Writes stub maps (we can't bundle an SMO NSP) + runs the wizard's
-   real cold switch-mod build (~10 min).
-6. Walks the resulting tree against the apworld zip's manifest +
-   `release_audit.ALLOWED_GLOBS`; rejects anything outside the documented
-   sandbox roots.
-
-**One-time setup** (after each fresh clone):
-
-```pwsh
-powershell -ExecutionPolicy Bypass -File scripts\install_hooks.ps1
-```
-
-Sets `core.hooksPath = .githooks` so the tracked `pre-push` hook fires.
-
-**What happens on tag push:** `git push origin v0.X.Y-alpha` triggers
-`.githooks/pre-push`, which runs `scripts\local_release_audit.ps1` →
-which invokes the e2e test via `pytest -m smoap_live_install`. The push
-is blocked if any step fails. Wall time:
-
-| State | Time |
-|---|---|
-| Cold cache (first run on a machine, or after dependency bump) | ~15-20 min |
-| Warm cache (subsequent runs) | ~2 min |
-
-**Run standalone any time:**
-
-```pwsh
-powershell -ExecutionPolicy Bypass -File scripts\local_release_audit.ps1
-# or directly:
-$env:SMOAP_LIVE_INSTALL = "1"; python -m pytest `
-  apworld\smo_archipelago\tests\test_wizard_e2e_live.py -v
-```
-
-**Bypass (use sparingly — only if you've already audited manually):**
-
-```pwsh
-git push --no-verify origin v0.X.Y-alpha
-```
-
-**Requirements the gate does not auto-install:** `cmake`, `ninja`, and
-`python` must already be on PATH (these are winget-installable and
-system-wide — outside the sandbox model). If missing, the test skips
-with a clear message.
-
-## Pre-release checklist
-
-Before pushing a release tag, verify:
-
-- `python -m pytest apworld/smo_archipelago/tests/` is green
-- `SMOAP_LIVE_AP=1 SMOAP_GEN_TEST_FAST=1 python -m pytest apworld/smo_archipelago/tests/test_apworld_generation.py` is green
-- `scripts\local_release_audit.ps1` exits clean (the pre-push hook runs
-  this automatically; this line is for when you want to validate before
-  even tagging)
-- `docs/first-time-setup.md` reflects any prereq changes
-- `CLAUDE.md` and the active plan file have been updated if architecture
-  shifted
-
-## Versioning
-
-Semantic versioning where:
-
-- **MAJOR** bumps on wire-protocol breaks (Switch mod ↔ SMOClient) — these
-  force users to re-run setup, so flag prominently in release notes
-- **MINOR** bumps on user-visible features (new logic options, new
-  apworld items, new wizard pages, new commands)
-- **PATCH** bumps on bug fixes, dependency updates, doc-only changes
-
-The current version is implicit in the most-recent tag; bump from there.
-There is no `__version__` constant we maintain outside the tag (we should
-add one in a future cleanup; see TODO note in
-`apworld/smo_archipelago/client/__init__.py`).
-
-## Manual release (if CI is broken)
-
-```pwsh
-# Build the artifact locally as above
-python scripts/install_apworld.py --bundle-mod --bundle-scripts
-
-# Generate checksum
-$hash = (Get-FileHash vendor\Archipelago\custom_worlds\odyssey_decrypted.apworld -Algorithm SHA256).Hash.ToLower()
-"$hash  odyssey_decrypted.apworld" | Out-File -Encoding ascii odyssey_decrypted.apworld.sha256
-
-# Tag + push
-git tag -a v0.2.0 -m "v0.2.0"
-git push origin v0.2.0
-
-# Create the release manually with gh
-gh release create v0.2.0 `
-    vendor/Archipelago/custom_worlds/odyssey_decrypted.apworld odyssey_decrypted.apworld.sha256 `
-    --title "v0.2.0" `
-    --generate-notes
-```
+Review and commit `poptracker/versions.json` under your own Git identity, then push it to `main`. PopTracker uses this file to detect available updates. Remove the temporary release files after verification.
