@@ -466,7 +466,7 @@ async def test_connected_handler_derives_talkatoo_premark(mode, goal, expected):
     names = {
         901: "Cascade: Chomp Through the Rocks",      # missing location
         902: "Cascade: Behind the Waterfall",         # checked location
-        903: "Sand: Atop the Highest Tower",          # not in this slot
+        903: "Sand: Overlooking the Desert Town",  # not in this slot
         904: "Cascade: Multi Moon Atop the Falls",    # story moon, not in slot
         905: "Metro: A Traditional Festival!",        # goal moon, no address
     }
@@ -480,6 +480,9 @@ async def test_connected_handler_derives_talkatoo_premark(mode, goal, expected):
     ctx.auth = "Mario"
     sw = _StubSwitch()
     ctx.switch = sw  # type: ignore[assignment]
+    # Keep the ids below: Connected would replace them with the installed
+    # apworld's real ones.
+    ctx._populate_datapackage_from_self = lambda: None
     for uid, name in names.items():
         assert name in ctx.dp.static_location_names
         ctx.dp.location_name_to_id[name] = 9_990_000 + uid
