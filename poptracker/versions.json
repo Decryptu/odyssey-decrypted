@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "package_version": "0.4.2",
+      "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.4.2/smo-poptracker-v0.4.2.zip",
+      "sha256": "9ad9c684d9c101311424fd5cf611ce3157e17c3e68baeeb932546fbbd1906551",
+      "changelog": [
+        "Matches the v0.4.2 release. No tracker changes."
+      ]
+    },
+    {
       "package_version": "0.4.1",
       "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.4.1/smo-poptracker-v0.4.1.zip",
       "sha256": "db6380ae458fc37230c8deb3a529c1cf6668056d8499699a2b8a7781496f1e9d",
