@@ -7,7 +7,7 @@
 @smo:140
 
 // Core sequence / scene / system hooks
-_ZNK16HakoniwaSequence8drawMainEv = 0x4b1cb0
+_ZNK16HakoniwaSequence8drawMainEv = 0x4b5030
 _ZN10GameSystem4initEv = 0x4e1720
 _ZN2al5Scene7endInitERKNS_13ActorInitInfoE = 0x74cc20
 _ZN2al5Scene18initDrawSystemInfoERKNS_13SceneInitInfoE = 0x74ca50
