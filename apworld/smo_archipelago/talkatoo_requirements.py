@@ -62,7 +62,7 @@ import logging
 import re
 from typing import TYPE_CHECKING, Any
 
-from .talkatoo_order import _split_kingdom_prefix
+from .talkatoo_order import NON_MOON_PREFIXES, _split_kingdom_prefix
 
 if TYPE_CHECKING:  # pragma: no cover
     from BaseClasses import MultiWorld
@@ -175,7 +175,7 @@ def build_talkatoo_requirements(
         if loc.item is not None and loc.item.name == "__Victory__":
             continue
         split = _split_kingdom_prefix(name)
-        if split is None or split[0] == "Capture":
+        if split is None or split[0] in NON_MOON_PREFIXES:
             continue
         spec = loc_spec_by_name.get(name)
         if spec is None:

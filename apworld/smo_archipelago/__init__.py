@@ -159,7 +159,14 @@ class SMOWorld(World):
     GOAL_TO_VICTORY = {
         0: "Arrive in the Mushroom Kingdom",  # Goal.option_mushroom_kingdom
         1: "Metro: A Traditional Festival!",  # Goal.option_festival
+        2: "Dark Side: Arrival at Rabbit Ridge!",  # Goal.option_dark_side
+        3: "Darker Side: Long Journey's End",  # Goal.option_darker_side
+        4: "Moon Hunt",  # Goal.option_moon_hunt
     }
+
+    # Filler items and how often each is picked. The one-coin "Coin" item stays
+    # defined for plando and item links but is no longer rolled.
+    FILLER_WEIGHTS = {"50 Coins": 60, "100 Coins": 25, "Life-Up Heart": 15}
 
     # Regions emptied entirely under the festival goal. Entrances/exits stay
     # wired so the region graph stays connected; only the locations are
@@ -197,12 +204,14 @@ class SMOWorld(World):
             # (used by include_metro_peace_moons) and a MetroPeace() call in
             # `requires`. Some locations carry only one or the other (e.g.
             # Sewer Treasure has the requires call but not the category),
-            # so check both.
+            # so check both. Metro's Crazy Cap checks go too: its regional
+            # coins aren't all collectable before the festival.
             for region_name in ("Metro Kingdom", "Night Metro"):
                 region = self.multiworld.get_region(region_name, self.player)
                 region.locations = [
                     loc for loc in region.locations
                     if not _needs_metro_peace(self.location_name_to_location.get(loc.name, {}))
+                    and "Shop" not in self.location_name_to_location.get(loc.name, {}).get("category", [])
                 ]
             for region_name in self.FESTIVAL_REGIONS_TO_EMPTY:
                 region = self.multiworld.get_region(region_name, self.player)
@@ -440,6 +449,10 @@ class SMOWorld(World):
     # Non-standard AP world methods
     ###
 
+    def get_filler_item_name(self) -> str:
+        names = tuple(self.FILLER_WEIGHTS)
+        return self.random.choices(names, weights=tuple(self.FILLER_WEIGHTS.values()))[0]
+
     def add_filler_items(self, item_pool, traps):
         Utils.deprecate("Use adjust_filler_items instead.")
         return self.adjust_filler_items(item_pool, traps)
@@ -460,7 +473,7 @@ class SMOWorld(World):
                 item_pool.append(extra_item)
 
             for _ in range(0, filler_count):
-                extra_item = self.create_item(filler_item_name)
+                extra_item = self.create_item(self.get_filler_item_name())
                 item_pool.append(extra_item)
         elif extras < 0:
             logging.warning(f"{self.game} has more items than locations. {abs(extras)} non-progression items will be removed at random.")

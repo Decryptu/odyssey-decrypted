@@ -59,6 +59,20 @@ Mushroom Kingdom**. There's no completion Power Moon to collect; the
 moment Mario touches down outside Peach's Castle your slot is marked
 complete.
 
+The `goal` option offers four other endings:
+
+| Goal | You win when you |
+| --- | --- |
+| `festival` | finish the New Donk City festival (a shorter game) |
+| `dark_side` | beat the boss rush on the Dark Side and get "Arrival at Rabbit Ridge!" |
+| `darker_side` | finish the long course on the Darker Side |
+| `moon_hunt` | have **received** `moon_hunt_moons` moons, wherever you are |
+
+For `dark_side` and `darker_side`, the moon opens after the total set by
+`dark_side_moons` / `darker_side_moons`. As in the normal game, that total
+counts moons you have **put into the Odyssey**, so revisit kingdoms and hand
+over the moons waiting there. Reaching the credits does not end these runs.
+
 ### How do I know it is working?
 
 The earliest in-game signal is **Cappy himself**. Shortly after you
@@ -103,6 +117,34 @@ While a fork is gated, **both slots on the cutscene world-select will
 show the prereq kingdom** (e.g. both "Lake") — pick either and you fly
 to Lake. Once you have the required moons, the fork shows its real
 options.
+
+This is the default. The `kingdom_order` option changes it:
+
+- **`open_forks`**: pick either branch first at both forks. Once you are in
+  one branch, the other one opens too. You still need both to move on.
+- **`kingdom_passes`**: the forks are open, and Lake, Wooded, Metro, Snow,
+  Seaside, Luncheon, Bowser's and Moon each need their Kingdom Pass item.
+  Fly to one without its pass and the Odyssey takes you back to Cascade,
+  where Cappy tells you which pass is missing.
+
+### Filler, traps and shared coins
+
+- Filler items give 50 or 100 coins, or a Life-Up Heart. With `filler_traps`,
+  part of the filler becomes traps: one damage (never your last health), no
+  cap throws for 15 seconds, or a trip back to the last checkpoint.
+- The default settings leave almost no filler. Turn on `shop_checks` or lower
+  some moon counts to make room for it.
+- `ring_link` shares every coin you gain or lose with other RingLink players.
+- `energy_link` connects you to the team's energy pool. In the client,
+  `/deposit 100` stores coins, `/withdraw 100` takes them out and `/energy`
+  shows what is there.
+
+### Crazy Cap checks
+
+With `shop_checks`, 80 Crazy Cap purchases are checks: every regional-coin
+hat, outfit, souvenir and sticker, plus the yellow-coin outfits sold during
+the main game. You also keep what you buy. A check counts for purchases made
+while the client was closed.
 
 ### Moons appear in the kingdom they're for
 

@@ -45,6 +45,24 @@
       }
     }
 
+    const goalMoons = {
+      dark_side: ['dark_side_moons'],
+      darker_side: ['dark_side_moons', 'darker_side_moons'],
+      moon_hunt: ['moon_hunt_moons']
+    };
+    const used = goalMoons[v.goal] || [];
+    const ignored = schema.options.filter(o => o.group === 'goal_moons' && !used.includes(o.key) && v[o.key] !== o.default);
+    if (ignored.length > 0) {
+      warnings.push(`The selected goal ignores: ${ignored.map(o => o.display_name).join(', ')}.`);
+    }
+    if (v.goal === 'darker_side' && v.darker_side_moons < v.dark_side_moons) {
+      warnings.push('Darker Side Moons is below Dark Side Moons, so it is raised to match.');
+    }
+
+    if (v.filler_traps > 0 && v.shop_checks === false) {
+      warnings.push('Traps replace filler items, and most settings leave almost no filler. Turn on Shop Checks to make room for traps.');
+    }
+
     if (v.talkatoo_mode === true) {
       warnings.push('Talkatoo Mode shows non-AP moons as already collected and blocks moons Talkatoo has not named. Use a dedicated fresh save file.');
     }

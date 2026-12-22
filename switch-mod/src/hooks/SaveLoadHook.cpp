@@ -62,6 +62,8 @@ HkTrampoline<void, GameDataFile*> saveLoadHook =
         st.goal_sent = false;
         st.death_pending_send.store(false, std::memory_order_release);
         st.inbound_kill_pending.store(false, std::memory_order_release);
+        st.coin_baseline_stale.store(true, std::memory_order_release);
+        st.snapshot_sent.store(false, std::memory_order_release);
         smoap::ui::CappyMessenger::instance().clearDispatchLatch();
         std::size_t drained = 0;
         while (st.pending_capture_grant.peekRef() != nullptr) {

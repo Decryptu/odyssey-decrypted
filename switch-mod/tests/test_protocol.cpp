@@ -86,6 +86,7 @@ TEST(itemkind_to_wire) {
     EXPECT_EQ_S(toWire(ItemKind::Moon),    "moon");
     EXPECT_EQ_S(toWire(ItemKind::Capture), "capture");
     EXPECT_EQ_S(toWire(ItemKind::Other),   "other");
+    EXPECT_EQ_S(toWire(ItemKind::Shop),    "shop");
 }
 
 TEST(itemkind_from_wire) {
@@ -94,7 +95,7 @@ TEST(itemkind_from_wire) {
     EXPECT(fromWire("other")   == ItemKind::Other);
     EXPECT(fromWire("garbage") == ItemKind::Other);
     EXPECT(fromWire("")        == ItemKind::Other);
-    EXPECT(fromWire("shop")    == ItemKind::Other);   // retired kind
+    EXPECT(fromWire("shop")    == ItemKind::Shop);
     EXPECT(fromWire("kingdom") == ItemKind::Other);   // retired kind
 }
 
@@ -826,6 +827,45 @@ TEST(decode_talkatoo_pool_truncates_overflow) {
     EXPECT(decodeFrom(body, m));
     EXPECT_EQ_I(m.talkatoo_pool.moon_count, kTalkatooMaxMoonsPerKingdom);
     EXPECT(m.talkatoo_pool.truncated);
+}
+
+TEST(decode_seed_rules) {
+    DecodedMsg m;
+    EXPECT(decodeFrom(R"({"t":"seed_rules","kingdom_order":2,"passes":["Lake","Bowser"],)"
+                      R"("dark_side_moons":120,"darker_side_moons":0,"shop_checks":true,)"
+                      R"("coin_link":false})", m));
+    EXPECT_EQ_I(m.seed_rules.kingdom_order, 2);
+    EXPECT_EQ_I(m.seed_rules.pass_count, 2u);
+    EXPECT_EQ_S(m.seed_rules.passes[1], "Bowser");
+    EXPECT_EQ_I(m.seed_rules.dark_side_moons, 120);
+    EXPECT(m.seed_rules.shop_checks);
+    EXPECT(!m.seed_rules.coin_link);
+    // A new message replaces the old one completely.
+    EXPECT(decodeFrom(R"({"t":"seed_rules"})", m));
+    EXPECT_EQ_I(m.seed_rules.pass_count, 0u);
+    EXPECT(!m.seed_rules.shop_checks);
+}
+
+TEST(decode_effect_and_encode_replies) {
+    DecodedMsg m;
+    EXPECT(decodeFrom(R"({"t":"effect","seq":1700000001,"kind":"checkpoint","amount":-5})", m));
+    EXPECT_EQ_I(m.effect.seq, 1700000001);
+    EXPECT_EQ_S(m.effect.kind, "checkpoint");
+    EXPECT_EQ_I(m.effect.amount, -5);
+    EXPECT(wire([&](auto& b){ encodeEffectDone(b, {7, -120}); }) ==
+           "{\"t\":\"effect_done\",\"seq\":7,\"amount\":-120}\n");
+    EXPECT(wire([&](auto& b){ encodeCoinDelta(b, -10); }) ==
+           "{\"t\":\"coin_delta\",\"delta\":-10}\n");
+}
+
+TEST(encode_shop_check) {
+    Check c{};
+    c.kind = ItemKind::Shop;
+    copyCheckField(c.stage_name, "cap");
+    copyCheckField(c.object_id, "MarioPoncho");
+    EXPECT(wire([&](auto& b){ encodeCheck(b, c); }) ==
+           "{\"t\":\"check\",\"kind\":\"shop\",\"stage_name\":\"cap\","
+           "\"object_id\":\"MarioPoncho\"}\n");
 }
 
 TEST(roundtrip_check_via_reader) {

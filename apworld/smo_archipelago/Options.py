@@ -2,12 +2,7 @@ from Options import FreeText, NumericOption, Toggle, DefaultOnToggle, Choice, Te
 from dataclasses import make_dataclass
 from .hooks.Options import before_options_defined, after_options_defined
 from .Data import category_table, game_table
-from .Items import item_table
 
-
-class FillerTrapPercent(Range):
-    """How many fillers will be replaced with traps. 0 means no additional traps, 100 means all fillers are traps."""
-    range_end = 100
 
 odyssey_decrypted_options = before_options_defined({})
 
@@ -15,9 +10,6 @@ odyssey_decrypted_options = before_options_defined({})
 # (Goal). It used to be built dynamically from `victory_names` here, but the
 # resulting class attribute names (e.g. `option_Metro: A Traditional Festival!`)
 # weren't valid Python identifiers once a second victory location existed.
-
-if any(item.get('trap') for item in item_table):
-    odyssey_decrypted_options["filler_traps"] = FillerTrapPercent
 
 if game_table.get("death_link"):
     odyssey_decrypted_options["death_link"] = DeathLink

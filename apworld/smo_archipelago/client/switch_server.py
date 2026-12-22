@@ -330,12 +330,19 @@ class SwitchServer:
         get_capture_table: Callable[[], tuple[list[dict], list[dict]]] | None = None,
         get_shine_table_rows: Callable[[], list[dict]] | None = None,
         save_bindings: SaveBindingStore | None = None,
+        on_ready: Callable[[], Awaitable[None]] | None = None,
+        on_effect_done: Callable[[int, int], Awaitable[None]] | None = None,
+        on_coin_delta: Callable[[int], Awaitable[None]] | None = None,
     ):
         self._host = host
         self._port = port
         self._state = state
         self._on_check = on_check
         self._on_goal = on_goal
+        self._on_ready = on_ready
+        self._on_effect_done = on_effect_done
+        self._on_coin_delta = on_coin_delta
+        self._seed_rules: "protocol.SeedRulesMsg | None" = None
         self._on_death = on_death
         self._on_kingdom_exit = on_kingdom_exit
         self._deathlink_enabled = deathlink_enabled
@@ -640,6 +647,14 @@ class SwitchServer:
 
     async def send_warp(self, warp: "protocol.WarpMsg") -> None:
         await self._send(warp)
+
+    async def send_effect(self, msg: "protocol.EffectMsg") -> None:
+        await self._send(msg)
+
+    async def push_seed_rules(self, msg: "protocol.SeedRulesMsg") -> None:
+        """Send the slot's in-game rules, and keep them for HELLO replays."""
+        self._seed_rules = msg
+        await self._send(msg)
 
     async def send_moon_label(self, label: MoonLabelMsg) -> None:
         await self._send(label)
@@ -1189,6 +1204,9 @@ class SwitchServer:
         # replays or Talkatoo% pools land.
         await self.push_runtime_tables(conn)
 
+        if self._seed_rules is not None:
+            await self._send_to_conn(conn, self._seed_rules)
+
         # M6 phase D — push authoritative per-kingdom balance BEFORE the
         # item replay, but only if compute_outstanding has a reading.
         if (
@@ -1253,6 +1271,8 @@ class SwitchServer:
                     {"shine_uid": uid, "palette": p} for uid, p in chunk
                 ]))
         await self._send_to_conn(conn, ApStateMsg(conn=self._state.ap_conn))
+        if self._on_ready is not None:
+            await self._on_ready()
 
     async def _dispatch_from(self, conn: _SwitchConn, msg: dict) -> None:
         """Route a message from a specific Switch.
@@ -1369,6 +1389,12 @@ class SwitchServer:
                 log.info("kingdom_exit buffered (kingdom=%s) — AP not ready", kingdom)
                 return
             await self._on_kingdom_exit(kingdom, dest_stage)
+        elif t == "effect_done":
+            if self._on_effect_done is not None:
+                await self._on_effect_done(int(msg.get("seq") or 0), int(msg.get("amount") or 0))
+        elif t == "coin_delta":
+            if self._on_coin_delta is not None and self._save_guard_state == "ok":
+                await self._on_coin_delta(int(msg.get("delta") or 0))
         elif t == "state_begin":
             self._state.begin_snapshot(save_slot=msg.get("save_slot"))
             log.info("snapshot begin: mod_ver=%s save_slot=%s",
@@ -1463,7 +1489,7 @@ class SwitchServer:
         was_new = loc_id is not None and loc_id not in already_checked
         if loc_id is not None and self._compose_label is not None:
             text: str | None = None
-            if (kind == "moon" and seq) or kind == "capture":
+            if (kind == "moon" and seq) or kind in ("capture", "shop"):
                 try:
                     text = self._compose_label(loc_id)
                 except Exception:
@@ -1474,7 +1500,7 @@ class SwitchServer:
                     text = None
             if text and kind == "moon":
                 await self.send_moon_label(MoonLabelMsg(text=text, seq=seq))
-            elif text and kind == "capture" and was_new and not from_snapshot:
+            elif text and kind in ("capture", "shop") and was_new and not from_snapshot:
                 await self.send_cappy(CappyMsg(text=text))
         self._state.add_checked_location(
             CheckEvent(item=protocol.ItemRef(

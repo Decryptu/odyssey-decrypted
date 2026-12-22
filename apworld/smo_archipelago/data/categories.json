@@ -147,5 +147,17 @@
     },
     "Parabones Skip": {
         "hidden": true
+    },
+    "Kingdom Pass": {},
+    "Filler": {
+        "hidden": true
+    },
+    "Trap": {
+        "hidden": true
+    },
+    "Shop": {
+        "yaml_option": [
+            "shop_checks"
+        ]
     }
 }

@@ -16,6 +16,7 @@ from Utils import async_start
 from .commands import parse_command
 from .config import ColorsConfig
 from .datapackage import DataPackage
+from .effects import EffectManager
 from .display import format_moon_label, format_shop_moon_label
 from .maps import CaptureMap, ShineMap
 from .reachability import TalkatooReachability, owned_counts_from_item_names
@@ -27,10 +28,13 @@ from .protocol import (
     KillMsg,
     OutstandingEntry,
     OutstandingMsg,
+    SeedRulesMsg,
     WarpMsg,
     classification_from_flags,
+    kingdom_ap_to_switch,
 )
 from .scout_cache import ScoutCache, request_scout
+from .shop_checks import SHOP_ITEM_TO_LOCATION
 from .shop_labels import SHOP_LOCATION_TO_FILEKEY, has_any_populated_keys
 from .state import BridgeState, CheckEvent, ItemEvent
 
@@ -53,7 +57,12 @@ GAME_NAME = "Odyssey Decrypted"
 # credits hook stays the sole producer.
 _GOAL_LOC_BY_OPTION: dict[int, str] = {
     1: "Metro: A Traditional Festival!",  # Goal.option_festival
+    2: "Dark Side: Arrival at Rabbit Ridge!",  # Goal.option_dark_side
+    3: "Darker Side: Long Journey's End",  # Goal.option_darker_side
 }
+_GOAL_MOON_HUNT = 4  # Goal.option_moon_hunt: won by received moons, not a location
+
+_PASS_SUFFIX = " Kingdom Pass"
 
 
 # Kingdoms whose outstanding-to-Switch counts get clamped to 0 under the
@@ -201,6 +210,44 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         async_start(ctx.switch.send_warp(WarpMsg(dest=dest)),
                     name="cmd warp")
         self.output(f"sent /warp -> {dest} (Mario will fly there)")
+        return True
+
+    def _parse_coins(self, amount: str) -> int | None:
+        """Check EnergyLink is usable and parse a coin amount for it."""
+        ctx: SMOContext = self.ctx  # type: ignore[assignment]
+        if not ctx.effects.energy_link:
+            self.output("(EnergyLink is off for this slot)")
+        elif ctx.switch is None or not ctx.switch.is_connected():
+            self.output("(no Switch connected)")
+        elif not amount.isdigit() or int(amount) == 0:
+            self.output("(give a number of coins, for example: 100)")
+        else:
+            return int(amount)
+        return None
+
+    def _cmd_energy(self) -> bool:
+        """Show how many coins the team's EnergyLink pool is worth."""
+        ctx: SMOContext = self.ctx  # type: ignore[assignment]
+        if not ctx.effects.energy_link:
+            self.output("(EnergyLink is off for this slot)")
+            return False
+        self.output(f"EnergyLink pool: worth {ctx.effects.stored_coins()} coins")
+        return True
+
+    def _cmd_deposit(self, amount: str = "") -> bool:
+        """Turn some of Mario's coins into EnergyLink energy: /deposit 100"""
+        coins = self._parse_coins(amount)
+        if coins is None:
+            return False
+        async_start(self.ctx.effects.deposit(coins), name="cmd deposit")
+        return True
+
+    def _cmd_withdraw(self, amount: str = "") -> bool:
+        """Turn EnergyLink energy into coins: /withdraw 100"""
+        coins = self._parse_coins(amount)
+        if coins is None:
+            return False
+        async_start(self.ctx.effects.withdraw(coins), name="cmd withdraw")
         return True
 
     def _cmd_confirm_snapshot(self) -> bool:
@@ -449,6 +496,14 @@ class SMOContext(CommonContext):
         # via location check doesn't fire — the bridge tees a
         # report_goal() off report_check() instead.
         self._goal_location_name: str | None = None
+        # The `goal` option value, and the received-moon total that wins a
+        # moon hunt. None before Connected and for seeds without the option.
+        self._goal_option: int | None = None
+        self._moon_hunt_moons: int = 0
+        # slot_data of the current connection, for rebuilding SeedRulesMsg
+        # when a Kingdom Pass arrives.
+        self._slot_data: dict[str, Any] = {}
+        self.effects = EffectManager(self)
         # Last AP seed we completed a Connected handshake for. Used alongside
         # `state.slot` to detect seed changes even when the new seed reuses
         # the same slot name.
@@ -687,6 +742,8 @@ class SMOContext(CommonContext):
             len(totals), {k: v for k, v in sorted(out.items()) if v},
         )
         await self._push_outstanding_to_switch()
+        # A save just loaded or was just confirmed, so effects can flow.
+        await self.effects.pump()
 
     async def _process_received_items(self, args: dict) -> None:
         """Handle a ReceivedItems packet. Two jobs:
@@ -713,6 +770,7 @@ class SMOContext(CommonContext):
 
         initial_mirror_len = len(self.state.received_items)
         moon_received_this_batch = False
+        pass_received_this_batch = False
         reach_relevant_this_batch = False
 
         for i, ni in enumerate(items):
@@ -730,6 +788,8 @@ class SMOContext(CommonContext):
             )
             if ref.kind == ItemKind.MOON.value and ref.kingdom:
                 moon_received_this_batch = True
+            if (ref.name or "").endswith(_PASS_SUFFIX):
+                pass_received_this_batch = reach_relevant_this_batch = True
             # A1: captures gate moon own-requires; kingdom moons gate
             # region entry. Either kind newly received can unblock a
             # Talkatoo window, so flag a re-derive below.
@@ -747,7 +807,15 @@ class SMOContext(CommonContext):
                     classification=classification,
                 ))
 
+        if pass_received_this_batch:
+            await self._push_seed_rules()
+        await self.effects.pump()
+
         if moon_received_this_batch:
+            if self._goal_option == _GOAL_MOON_HUNT and (
+                sum(self.state.moons_received_by_kingdom.values()) >= self._moon_hunt_moons
+            ):
+                await self.report_goal()
             # lifetime_received bumped; re-derive outstanding and push.
             # No-op when no PaySnapshotMsg has arrived yet (Switch on
             # title screen).
@@ -762,6 +830,26 @@ class SMOContext(CommonContext):
                 and self.talkatoo_order and self.switch is not None
                 and self._talkatoo_reach.has_data):
             await self._derive_and_push_talkatoo_pool()
+
+    async def _push_seed_rules(self) -> None:
+        """Send the options the mod enforces, with the passes owned so far."""
+        if self.switch is None:
+            return
+        sd = self._slot_data
+        passes = sorted({
+            kingdom_ap_to_switch(evt.item.name[:-len(_PASS_SUFFIX)])
+            for evt in self.state.all_received_items()
+            if (evt.item.name or "").endswith(_PASS_SUFFIX)
+        })
+        moon_goal = self._goal_option in (2, 3)
+        await self.switch.push_seed_rules(SeedRulesMsg(
+            kingdom_order=int(sd.get("kingdom_order", 0)),
+            passes=passes,
+            dark_side_moons=int(sd.get("dark_side_moons", 0)) if moon_goal else 0,
+            darker_side_moons=int(sd.get("darker_side_moons", 0)) if self._goal_option == 3 else 0,
+            shop_checks=bool(sd.get("shop_checks", 0)),
+            coin_link=self.effects.ring_link,
+        ))
 
     def _parse_received_item(self, ni):
         """Decode a NetworkItem (dict or namedtuple) into
@@ -1031,6 +1119,7 @@ class SMOContext(CommonContext):
                     self._last_connected_seed, self.state.slot, cur_seed, new_slot,
                 )
                 self.state.clear_received()
+                self.effects.reset()
                 self._switch_reported_loc_ids.clear()
                 self._goal_reported = False
                 if self.switch is not None and hasattr(
@@ -1061,8 +1150,10 @@ class SMOContext(CommonContext):
                 # fire — handle it bridge-side instead. Mushroom mode has
                 # no in-game moon to collect; the Switch's credits hook
                 # fires the goal via its own wire message.
-                self._goal_location_name = _GOAL_LOC_BY_OPTION.get(
-                    slot_data.get("goal"))
+                self._slot_data = slot_data
+                self._goal_option = slot_data.get("goal")
+                self._moon_hunt_moons = int(slot_data.get("moon_hunt_moons", 0))
+                self._goal_location_name = _GOAL_LOC_BY_OPTION.get(self._goal_option)
                 capturesanity = bool(slot_data.get("capturesanity", 0))
                 self.capturesanity_enabled = capturesanity
                 self.switch.set_capturesanity_enabled(capturesanity)
@@ -1134,6 +1225,8 @@ class SMOContext(CommonContext):
                 # being hot (loc_name_to_id) AND scout cache lookups
                 # working — both are true by the time we reach here.
                 await self._derive_and_push_shop_labels()
+                await self.effects.on_connected(slot_data)
+                await self._push_seed_rules()
                 await self.switch.send_ap_state("ready")
                 # Datapackage is now hot. If the Switch's state-snapshot
                 # landed during the AP handshake window, its entries were
@@ -1183,6 +1276,8 @@ class SMOContext(CommonContext):
                     await self._derive_and_push_talkatoo_pool()
         elif cmd == "ReceivedItems":
             await self._process_received_items(args)
+        elif cmd in ("Retrieved", "Bounced", "SetReply"):
+            await self.effects.on_package(cmd, args)
         elif cmd == "DataPackage":
             data = args.get("data", {}).get("games", {})
             for game_name, package in data.items():
@@ -1605,7 +1700,15 @@ class SMOContext(CommonContext):
         elif kind == "capture" and hack_name:
             cap = self.capture_map.resolve(hack_name) or hack_name
 
-        loc_name = self._reconstruct_location_name(kind, kingdom, shine_id, cap)
+        if kind == ItemKind.SHOP.value:
+            # Default and post-game items are not locations. Neither is
+            # anything when shop_checks is off.
+            shop_name = SHOP_ITEM_TO_LOCATION.get((stage_name or "", object_id or ""))
+            if shop_name is None or not self._slot_data.get("shop_checks"):
+                return None
+            loc_name = shop_name
+        else:
+            loc_name = self._reconstruct_location_name(kind, kingdom, shine_id, cap)
         loc_id = self.dp.location_name_to_id.get(loc_name)
         if loc_id is None:
             log.warning("no AP id for location %r (kind=%s)", loc_name, kind)
@@ -1890,6 +1993,17 @@ class SMOContext(CommonContext):
             hack_name=hack_name,
             classification=ref.classification,
         )
+
+    def credits_are_goal(self) -> bool:
+        """False for goals that lie beyond the ending, or away from it."""
+        return self._goal_option in (None, 0, 1)
+
+    async def report_credits(self) -> None:
+        """The Switch reached the ending credits."""
+        if self.credits_are_goal():
+            await self.report_goal()
+        else:
+            log.info("credits reached; not this slot's goal")
 
     async def report_goal(self) -> None:
         """Mark this slot as goaled with the AP server.

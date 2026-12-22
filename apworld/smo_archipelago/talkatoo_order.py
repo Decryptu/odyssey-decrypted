@@ -106,6 +106,9 @@ WINDOW = 3
 # list. Kingdom labels are AP-form (the `Kingdom: ` location-name prefix).
 NO_TALKATOO_KINGDOMS = frozenset({"Ruined"})
 
+# Location-name prefixes that are not kingdoms.
+NON_MOON_PREFIXES = frozenset({"Capture", "Shop"})
+
 
 class TalkatooOrderError(Exception):
     """Raised when the validator can't find a sphere-safe order for a
@@ -155,8 +158,8 @@ def collect_pool_per_kingdom(
         if split is None:
             continue
         kingdom, _shine = split
-        # "Capture: <enemy>" parses as kingdom="Capture" — drop.
-        if kingdom == "Capture":
+        # "Capture: <enemy>" and "Shop: <item>" parse as kingdoms — drop.
+        if kingdom in NON_MOON_PREFIXES:
             continue
         by_kingdom.setdefault(kingdom, []).append(name)
     return by_kingdom

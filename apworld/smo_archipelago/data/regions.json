@@ -14,17 +14,16 @@
         "requires": "{KingdomMoons(Cascade,5)}",
         "connects_to": [
             "Cap Kingdom",
-            "Lake Kingdom"
-        ]
-    },
-    "Lake Kingdom": {
-        "requires": "{KingdomMoons(Sand,16)}",
-        "connects_to": [
+            "Lake Kingdom",
             "Wooded Kingdom"
         ]
     },
+    "Lake Kingdom": {
+        "requires": "{KingdomMoons(Sand,16)} and {KingdomPass(Lake)}",
+        "connects_to": []
+    },
     "Wooded Kingdom": {
-        "requires": "{KingdomMoons(Lake,8)}",
+        "requires": "{KingdomMoons(Sand,16)} and ({OpenForks()} or {KingdomMoons(Lake,8)}) and {KingdomPass(Wooded)}",
         "connects_to": [
             "Lost Kingdom"
         ]
@@ -34,13 +33,13 @@
         "connects_to": []
     },
     "Lost Kingdom": {
-        "requires": "{KingdomMoons(Wooded,16)}",
+        "requires": "{KingdomMoons(Wooded,16)} and {KingdomMoons(Lake,8)} and {KingdomPass(Lake)}",
         "connects_to": [
             "Night Metro"
         ]
     },
     "Night Metro": {
-        "requires": "{KingdomMoons(Lost,10)}",
+        "requires": "{KingdomMoons(Lost,10)} and {KingdomPass(Metro)}",
         "connects_to": [
             "Cloud Kingdom",
             "Metro Kingdom"
@@ -49,23 +48,22 @@
     "Metro Kingdom": {
         "requires": "{PostNightMetro()}",
         "connects_to": [
-            "Snow Kingdom"
-        ]
-    },
-    "Snow Kingdom": {
-        "requires": "{KingdomMoons(Metro,20)}",
-        "connects_to": [
+            "Snow Kingdom",
             "Seaside Kingdom"
         ]
     },
+    "Snow Kingdom": {
+        "requires": "{KingdomMoons(Metro,20)} and {KingdomPass(Snow)}",
+        "connects_to": []
+    },
     "Seaside Kingdom": {
-        "requires": "{KingdomMoons(Snow,10)}",
+        "requires": "{KingdomMoons(Metro,20)} and ({OpenForks()} or {KingdomMoons(Snow,10)}) and {KingdomPass(Seaside)}",
         "connects_to": [
             "Very Early Luncheon"
         ]
     },
     "Very Early Luncheon": {
-        "requires": "",
+        "requires": "{KingdomMoons(Snow,10)} and {KingdomPass(Snow)} and {KingdomPass(Luncheon)}",
         "connects_to": [
             "Luncheon Kingdom"
         ]
@@ -83,7 +81,7 @@
         ]
     },
     "Bowser's Kingdom": {
-        "requires": "{KingdomMoons(Ruined,3)}",
+        "requires": "{KingdomMoons(Ruined,3)} and {KingdomPass(Bowser's)}",
         "connects_to": [
             "Moon Kingdom",
             "Pokino"
@@ -94,7 +92,19 @@
         "connects_to": []
     },
     "Moon Kingdom": {
-        "requires": "{KingdomMoons(Bowser's,8)} and {BowserPeace()}",
+        "requires": "{KingdomMoons(Bowser's,8)} and {BowserPeace()} and {KingdomPass(Moon)}",
+        "connects_to": [
+            "Dark Side"
+        ]
+    },
+    "Dark Side": {
+        "requires": "({DifficultMode()} or ({OptOne(Banzai Bill)} and {OptOne(Parabones)})) and {GoalMoons(dark_side)}",
+        "connects_to": [
+            "Darker Side"
+        ]
+    },
+    "Darker Side": {
+        "requires": "{GoalMoons(darker_side)} and {AllCaptures()}",
         "connects_to": []
     }
 }

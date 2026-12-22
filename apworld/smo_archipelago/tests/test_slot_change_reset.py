@@ -201,6 +201,9 @@ class _StubSwitch:
     async def push_talkatoo_premark(self) -> None:
         pass
 
+    async def push_seed_rules(self, msg) -> None:
+        pass
+
     async def send_ap_state(self, conn: str) -> None:
         self.ap_states.append(conn)
 

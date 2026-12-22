@@ -41,6 +41,9 @@ SMO Client commands (type with leading /):
                                     escape a one-way kingdom (e.g. stuck in
                                     Bowser's without Pokio). Default: cascade.
                                     Pure teleport — never unlocks anything.
+  /energy                           show the team's EnergyLink pool, in coins
+  /deposit <coins>                  turn Mario's coins into EnergyLink energy
+  /withdraw <coins>                 turn EnergyLink energy into coins
   /inject_deathlink [src] [cause]
                                     synthesize an inbound KillMsg straight
                                     to the Switch, bypassing AP (debug)

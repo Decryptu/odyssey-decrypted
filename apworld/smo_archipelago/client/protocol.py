@@ -22,6 +22,7 @@ MAX_LINE_BYTES = 8 * 1024
 class ItemKind(str, Enum):
     MOON = "moon"
     CAPTURE = "capture"
+    SHOP = "shop"  # checks only: stage_name = item list, object_id = item name
     OTHER = "other"
 
 
@@ -150,6 +151,23 @@ class KingdomExitMsg:
     t: str = "kingdom_exit"
     kingdom: str | None = None
     dest_stage: str | None = None
+
+
+@dataclass
+class EffectDoneMsg:
+    """The effect with this `seq` was applied. For coins, `amount` is the change
+    that really happened after clamping to 0..9999."""
+    t: str = "effect_done"
+    seq: int = 0
+    amount: int = 0
+
+
+@dataclass
+class CoinDeltaMsg:
+    """Mario's coin counter changed by `delta` in normal play. Coins the bridge
+    gave or took are not included. Sent only when SeedRulesMsg.coin_link is on."""
+    t: str = "coin_delta"
+    delta: int = 0
 
 
 @dataclass
@@ -441,6 +459,39 @@ class WarpMsg:
     """
     t: str = "warp"
     dest: str = "cascade"
+
+
+@dataclass
+class SeedRulesMsg:
+    """Bridge -> Switch: the slot options the mod enforces in the game.
+
+    Each message replaces the previous one. Sent after HELLO, on AP Connected,
+    and whenever a Kingdom Pass arrives.
+
+    `passes` lists the owned passes in on-Switch kingdom form. A zero moon
+    threshold keeps the game's own value.
+    """
+    t: str = "seed_rules"
+    kingdom_order: int = 0  # KingdomOrder option value
+    passes: list[str] = field(default_factory=list)
+    dark_side_moons: int = 0
+    darker_side_moons: int = 0
+    shop_checks: bool = False
+    coin_link: bool = False
+
+
+@dataclass
+class EffectMsg:
+    """Bridge -> Switch: apply one filler or trap effect during live gameplay.
+
+    kind: coins (amount may be negative), life_up, damage (amount = hearts),
+    cappy (amount = seconds) or checkpoint. The Switch answers EffectDoneMsg.
+    A repeat of the last applied `seq` is acknowledged again but not re-applied.
+    """
+    t: str = "effect"
+    seq: int = 0
+    kind: str = ""
+    amount: int = 0
 
 
 @dataclass

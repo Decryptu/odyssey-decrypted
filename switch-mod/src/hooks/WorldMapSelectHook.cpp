@@ -14,6 +14,7 @@
 #include "../ap/ApState.hpp"
 #include "../game/KingdomOrderGate.hpp"
 #include "../game/KingdomUnlock.hpp"
+#include "../game/SeedEffects.hpp"
 #include "../util/Log.hpp"
 
 namespace smoap::hooks {
@@ -29,7 +30,9 @@ int substituteSlotWorldId(const char* origin, int index, int orig_world_id) {
     const char* kingdom = smoap::game::kingdomShortFromWorldId(orig_world_id);
     if (!kingdom) return orig_world_id;
     auto decision = smoap::game::evaluateOrderGateForKingdom(kingdom);
-    if (!decision.blocked) return orig_world_id;
+    // A missing pass keeps its real map slot, so the player sees which kingdom
+    // is next. The flight itself is turned back below.
+    if (!decision.blocked || decision.missing_pass) return orig_world_id;
     const int prereq_id = smoap::game::worldIdFromKingdomShort(
         decision.required_kingdom_short);
     if (prereq_id < 0) {
@@ -114,6 +117,7 @@ HkTrampoline<bool, GameDataHolderWriter, const char*> tryChangeDemoWarpHook =
                                "stage='%s' -> '%s'",
                                stage, decision.required_stage);
                 final_stage = decision.required_stage;
+                if (decision.missing_pass) smoap::game::notifyMissingPass(kingdom);
             }
         }
         markVisitedFromStage("tryChange.Demo", final_stage);

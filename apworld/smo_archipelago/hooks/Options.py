@@ -127,11 +127,88 @@ class Goal(Choice):
         kingdom past Metro, every Metro moon except the seven on the festival
         story path (Mechawiggler, the four band members, Powering Up the
         Station, and A Traditional Festival! itself), and the 15 captures that
-        only exist in post-Metro kingdoms."""
+        only exist in post-Metro kingdoms.
+    dark_side: finish the main game, then beat the boss rush on the Dark Side of
+        the Moon and collect "Arrival at Rabbit Ridge!". The Dark Side opens
+        after dark_side_moons moons.
+    darker_side: finish the long final course on the Darker Side of the Moon,
+        which opens after darker_side_moons moons.
+    moon_hunt: win as soon as you have received moon_hunt_moons moons, wherever
+        you are in the game."""
     display_name = "Goal"
     option_mushroom_kingdom = 0
     option_festival = 1
+    option_dark_side = 2
+    option_darker_side = 3
+    option_moon_hunt = 4
     default = 0
+
+class DarkSideMoons(Range):
+    """Moons needed to open the Dark Side, for the dark_side and darker_side goals.
+    A Multi-Moon counts as 3. The generator lowers this if the settings leave too few
+    moons in the pool."""
+    display_name = "Dark Side Moons"
+    range_start = 50
+    range_end = 400
+    default = 250
+
+class DarkerSideMoons(Range):
+    """Moons needed to open the Darker Side, for the darker_side goal. A Multi-Moon
+    counts as 3. Never less than dark_side_moons. The generator lowers this if the
+    settings leave too few moons in the pool."""
+    display_name = "Darker Side Moons"
+    range_start = 50
+    range_end = 400
+    default = 350
+
+class MoonHuntMoons(Range):
+    """Moons you must receive to win, for the moon_hunt goal. A Multi-Moon counts as 3.
+    The generator lowers this if the settings leave too few moons in the pool."""
+    display_name = "Moon Hunt Moons"
+    range_start = 10
+    range_end = 400
+    default = 150
+
+class KingdomOrder(Choice):
+    """How the Odyssey's route opens up.
+
+    linear: one fixed route. Lake comes before Wooded, and Snow before Seaside (default).
+    open_forks: choose either branch first at the Sand fork (Lake or Wooded) and at the
+        Metro fork (Snow or Seaside). You still need both branches to move on.
+    kingdom_passes: open forks, and Lake, Wooded, Metro, Snow, Seaside, Luncheon,
+        Bowser's and Moon each also need their Kingdom Pass item before you can fly
+        there."""
+    display_name = "Kingdom Order"
+    option_linear = 0
+    option_open_forks = 1
+    option_kingdom_passes = 2
+    default = 0
+
+class ShopChecks(Toggle):
+    """Buying outfits, hats, souvenirs and stickers from Crazy Cap sends checks. Adds 80
+    locations: every regional-coin item, plus the yellow-coin outfits you can buy during the
+    main game. Outfits that need a post-game moon total are not included. You keep what you
+    buy. The festival goal leaves out the Metro Kingdom store."""
+    display_name = "Shop Checks"
+
+class FillerTraps(Range):
+    """Percentage of filler items replaced with traps. Damage Trap takes one health (never the
+    last one), Cappy Trap disables cap throws for 15 seconds, and Checkpoint Trap sends you
+    back to your last checkpoint. The default settings leave almost no filler: turn on
+    shop_checks or lower some kingdom moon counts to make room."""
+    display_name = "Filler Traps"
+    range_start = 0
+    range_end = 100
+    default = 0
+
+class RingLink(Toggle):
+    """Share coins with other RingLink players: when one gains or loses coins, everyone does."""
+    display_name = "RingLink"
+
+class EnergyLink(Toggle):
+    """Use the team's shared EnergyLink pool. In the client, /deposit N turns N of your coins
+    into energy and /withdraw N turns energy back into coins."""
+    display_name = "EnergyLink"
 
 class TalkatooMode(Toggle):
     """Talkatoo% mode: Talkatoo's speech bubble names 3 of YOUR AP-pool moons from the current
@@ -291,10 +368,18 @@ class BowsersMoonCount(Range):
 # This is called before any options are defined, in case you want to define your own with a clean slate
 def before_options_defined(options: dict) -> dict:
     options["goal"] = Goal
+    options["dark_side_moons"] = DarkSideMoons
+    options["darker_side_moons"] = DarkerSideMoons
+    options["moon_hunt_moons"] = MoonHuntMoons
+    options["kingdom_order"] = KingdomOrder
     options["capturesanity"] = Capturesanity
     options["talkatoo_mode"] = TalkatooMode
     options["difficult_mode"] = DifficultMode
     options["sweep_kingdom_on_exit"] = SweepKingdomOnExit
+    options["shop_checks"] = ShopChecks
+    options["filler_traps"] = FillerTraps
+    options["ring_link"] = RingLink
+    options["energy_link"] = EnergyLink
     # Per-kingdom Peace toggles
     options["include_cap_peace_moons"] = IncludeCapPeaceMoons
     options["include_cascade_peace_moons"] = IncludeCascadePeaceMoons

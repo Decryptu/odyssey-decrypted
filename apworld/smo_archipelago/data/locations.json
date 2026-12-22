@@ -4239,5 +4239,699 @@
         ],
         "region": "Moon Kingdom",
         "requires": "({OptOne(Parabones)} and {OptOne(Banzai Bill)}) AND |Chargin' Chuck|"
+    },
+    {
+        "name": "Dark Side: Arrival at Rabbit Ridge!",
+        "category": [
+            "Dark Side Kingdom"
+        ],
+        "region": "Dark Side",
+        "requires": [],
+        "victory": true
+    },
+    {
+        "name": "Darker Side: Long Journey's End",
+        "category": [
+            "Darker Side Kingdom"
+        ],
+        "region": "Darker Side",
+        "requires": [],
+        "victory": true
+    },
+    {
+        "name": "Moon Hunt",
+        "region": "Cascade Kingdom",
+        "requires": "{GoalMoons(moon_hunt)}",
+        "victory": true
+    },
+    {
+        "name": "Shop: Black Top Hat",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cap Kingdom",
+        "requires": "{RegionalCap()}"
+    },
+    {
+        "name": "Shop: Black Tuxedo",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cap Kingdom",
+        "requires": "{RegionalCap()}"
+    },
+    {
+        "name": "Shop: Caveman Headwear",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cascade Kingdom",
+        "requires": "{RegionalCascade()}"
+    },
+    {
+        "name": "Shop: Caveman Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cascade Kingdom",
+        "requires": "{RegionalCascade()}"
+    },
+    {
+        "name": "Shop: Sombrero",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Poncho",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Cowboy Hat",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Cowboy Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Swim Goggles",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{RegionalLake()}"
+    },
+    {
+        "name": "Shop: Swimwear",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{RegionalLake()}"
+    },
+    {
+        "name": "Shop: Explorer Hat",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Explorer Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Scientist Visor",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Scientist Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Aviator Cap",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lost Kingdom",
+        "requires": "{RegionalLost()}"
+    },
+    {
+        "name": "Shop: Aviator Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lost Kingdom",
+        "requires": "{RegionalLost()}"
+    },
+    {
+        "name": "Shop: Builder Helmet",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: Builder Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: Golf Cap",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: Golf Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: Snow Hood",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Snow Kingdom",
+        "requires": "{RegionalSnow()}"
+    },
+    {
+        "name": "Shop: Snow Suit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Snow Kingdom",
+        "requires": "{RegionalSnow()}"
+    },
+    {
+        "name": "Shop: Resort Hat",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Resort Outfit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Sailor Hat",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Sailor Suit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Chef Hat",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Chef Suit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Painter's Cap",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Painter's Outfit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Samurai Helmet",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
+    },
+    {
+        "name": "Shop: Samurai Armor",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
+    },
+    {
+        "name": "Shop: Happi Headband",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
+    },
+    {
+        "name": "Shop: Happi Outfit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
+    },
+    {
+        "name": "Shop: Employee Cap",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": []
+    },
+    {
+        "name": "Shop: Employee Uniform",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": []
+    },
+    {
+        "name": "Shop: Boxer Shorts",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": []
+    },
+    {
+        "name": "Shop: Fashionable Cap",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{LakePeace()}"
+    },
+    {
+        "name": "Shop: Fashionable Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{LakePeace()}"
+    },
+    {
+        "name": "Shop: Mechanic Cap",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{WoodedPeace()}"
+    },
+    {
+        "name": "Shop: Mechanic Outfit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{WoodedPeace()}"
+    },
+    {
+        "name": "Shop: Black Fedora",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{MetroPeace()}"
+    },
+    {
+        "name": "Shop: Black Suit",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{MetroPeace()}"
+    },
+    {
+        "name": "Shop: Pirate Hat",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{SeasidePeace()}"
+    },
+    {
+        "name": "Shop: Pirate Outfit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{SeasidePeace()}"
+    },
+    {
+        "name": "Shop: Clown Hat",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{LuncheonPeace()}"
+    },
+    {
+        "name": "Shop: Clown Suit",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{LuncheonPeace()}"
+    },
+    {
+        "name": "Shop: Plush Frog",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cap Kingdom",
+        "requires": "{RegionalCap()}"
+    },
+    {
+        "name": "Shop: Bonneton Tower Model",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cap Kingdom",
+        "requires": "{RegionalCap()}"
+    },
+    {
+        "name": "Shop: T-Rex Model",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cascade Kingdom",
+        "requires": "{RegionalCascade()}"
+    },
+    {
+        "name": "Shop: Triceratops Trophy",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cascade Kingdom",
+        "requires": "{RegionalCascade()}"
+    },
+    {
+        "name": "Shop: Inverted Pyramid Model",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Jaxi Statue",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Underwater Dome",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{RegionalLake()}"
+    },
+    {
+        "name": "Shop: Rubber Dorrie",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{RegionalLake()}"
+    },
+    {
+        "name": "Shop: Flowers from Steam Gardens",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Steam Gardener Watering Can",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Potted Palm Tree",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lost Kingdom",
+        "requires": "{RegionalLost()}"
+    },
+    {
+        "name": "Shop: Butterfly Mobile",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lost Kingdom",
+        "requires": "{RegionalLost()}"
+    },
+    {
+        "name": "Shop: Pauline Statue",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: New Donk City Hall Model",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: Shiverian Rug",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Snow Kingdom",
+        "requires": "{RegionalSnow()}"
+    },
+    {
+        "name": "Shop: Shiverian Nesting Dolls",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Snow Kingdom",
+        "requires": "{RegionalSnow()}"
+    },
+    {
+        "name": "Shop: Sand Jar",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Glass Tower Model",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Souvenir Forks",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Vegetable Plate",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Paper Lantern",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
+    },
+    {
+        "name": "Shop: Jizo Statue",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
+    },
+    {
+        "name": "Shop: Cap Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cap Kingdom",
+        "requires": "{RegionalCap()}"
+    },
+    {
+        "name": "Shop: Cascade Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Cascade Kingdom",
+        "requires": "{RegionalCascade()}"
+    },
+    {
+        "name": "Shop: Sand Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Sand Kingdom",
+        "requires": "{RegionalSand()}"
+    },
+    {
+        "name": "Shop: Lake Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lake Kingdom",
+        "requires": "{RegionalLake()}"
+    },
+    {
+        "name": "Shop: Wooded Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Wooded Kingdom",
+        "requires": "{RegionalWooded()}"
+    },
+    {
+        "name": "Shop: Lost Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Lost Kingdom",
+        "requires": "{RegionalLost()}"
+    },
+    {
+        "name": "Shop: Metro Kingdom Sticker",
+        "category": [
+            "Shop"
+        ],
+        "region": "Metro Kingdom",
+        "requires": "{RegionalMetro()}"
+    },
+    {
+        "name": "Shop: Snow Kingdom Sticker",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Snow Kingdom",
+        "requires": "{RegionalSnow()}"
+    },
+    {
+        "name": "Shop: Seaside Kingdom Sticker",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Seaside Kingdom",
+        "requires": "{RegionalSeaside()}"
+    },
+    {
+        "name": "Shop: Luncheon Kingdom Sticker",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Luncheon Kingdom",
+        "requires": "{RegionalLuncheon()}"
+    },
+    {
+        "name": "Shop: Bowser's Kingdom Sticker",
+        "category": [
+            "Shop",
+            "post-metro"
+        ],
+        "region": "Bowser's Kingdom",
+        "requires": "{RegionalBowser()}"
     }
 ]

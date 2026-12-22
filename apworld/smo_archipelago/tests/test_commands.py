@@ -120,6 +120,9 @@ class _StubSwitch:
     async def push_talkatoo_premark(self) -> None:
         pass
 
+    async def push_seed_rules(self, msg) -> None:
+        pass
+
     def set_shop_labels(self, entries: list[dict]) -> None:
         self.shop_label_calls.append([dict(e) for e in entries])
 

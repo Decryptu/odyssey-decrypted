@@ -721,6 +721,7 @@ void ApClient::sendSnapshot() {
         }
     }
 
+    ApState::instance().snapshot_sent.store(true, std::memory_order_release);
     SMOAP_LOG_INFO("[conn] snapshot sent");
 }
 
@@ -764,6 +765,23 @@ void ApClient::pumpOnce() {
             if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
         }
         st.outbound_status.popDiscard();
+    }
+
+    EffectDone done;
+    while (st.outbound_effect_done.peek(done)) {
+        encodeEffectDone(line, done);
+        if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
+        st.outbound_effect_done.popDiscard();
+    }
+    // At most one coin_delta per interval, so a coin ring is one message.
+    static std::int64_t s_next_coin_ms = 0;
+    if (const auto now = ApState::nowMs(); now >= s_next_coin_ms) {
+        s_next_coin_ms = now + 500;
+        const int delta = st.outbound_coin_delta.exchange(0, std::memory_order_relaxed);
+        if (delta != 0) {
+            encodeCoinDelta(line, delta);
+            if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
+        }
     }
 
     // Drain outbound_logs.
@@ -1082,6 +1100,31 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
             SMOAP_LOG_WARN("[talkatoo] premark list truncated at %zu moons", pm.uid_count);
         }
         SMOAP_LOG_INFO("[talkatoo] %zu non-AP moons shown as collected", pm.uid_count);
+    } else if (eq(m.t, "seed_rules")) {
+        auto& st = ApState::instance();
+        const auto& sr = m.seed_rules;
+        std::uint32_t passes = 0;
+        for (std::size_t i = 0; i < sr.pass_count; ++i) {
+            const std::uint8_t bit = smoap::game::kingdomBitFor(sr.passes[i]);
+            if (bit < 17) {
+                passes |= 1u << bit;
+            } else {
+                SMOAP_LOG_WARN("[seed-rules] unknown pass kingdom='%s'", sr.passes[i]);
+            }
+        }
+        st.kingdom_passes.store(passes, std::memory_order_relaxed);
+        st.kingdom_order.store(sr.kingdom_order, std::memory_order_relaxed);
+        st.dark_side_moons.store(sr.dark_side_moons, std::memory_order_relaxed);
+        st.darker_side_moons.store(sr.darker_side_moons, std::memory_order_relaxed);
+        st.shop_checks.store(sr.shop_checks, std::memory_order_relaxed);
+        st.coin_link.store(sr.coin_link, std::memory_order_relaxed);
+        SMOAP_LOG_INFO("[seed-rules] order=%d passes=0x%x dark=%d darker=%d shop=%d coins=%d",
+                       sr.kingdom_order, passes, sr.dark_side_moons,
+                       sr.darker_side_moons, sr.shop_checks, sr.coin_link);
+    } else if (eq(m.t, "effect")) {
+        if (!ApState::instance().inbound_effects.push(m.effect)) {
+            SMOAP_LOG_WARN("[effect] queue full, dropping seq=%d", m.effect.seq);
+        }
     } else if (eq(m.t, "capture_table")) {
         smoap::game::setRuntimeCaptureTable(m.capture_table);
         if (m.capture_table.truncated) {

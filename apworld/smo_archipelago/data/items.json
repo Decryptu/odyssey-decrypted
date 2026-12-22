@@ -552,5 +552,122 @@
         ],
         "count": 1,
         "progression": true
+    },
+    {
+        "name": "Lake Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Wooded Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Metro Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Snow Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass",
+            "post-metro"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Seaside Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass",
+            "post-metro"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Luncheon Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass",
+            "post-metro"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Bowser's Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass",
+            "post-metro"
+        ],
+        "progression": true
+    },
+    {
+        "name": "Moon Kingdom Pass",
+        "count": 1,
+        "category": [
+            "Kingdom Pass",
+            "post-metro"
+        ],
+        "progression": true
+    },
+    {
+        "name": "50 Coins",
+        "count": 0,
+        "category": [
+            "Filler"
+        ],
+        "filler": true
+    },
+    {
+        "name": "100 Coins",
+        "count": 0,
+        "category": [
+            "Filler"
+        ],
+        "filler": true
+    },
+    {
+        "name": "Life-Up Heart",
+        "count": 0,
+        "category": [
+            "Filler"
+        ],
+        "filler": true
+    },
+    {
+        "name": "Damage Trap",
+        "count": 0,
+        "category": [
+            "Trap"
+        ],
+        "trap": true
+    },
+    {
+        "name": "Cappy Trap",
+        "count": 0,
+        "category": [
+            "Trap"
+        ],
+        "trap": true
+    },
+    {
+        "name": "Checkpoint Trap",
+        "count": 0,
+        "category": [
+            "Trap"
+        ],
+        "trap": true
     }
 ]

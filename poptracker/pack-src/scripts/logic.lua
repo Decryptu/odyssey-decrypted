@@ -30,6 +30,11 @@ OPTIONS = OPTIONS or {
   goal                          = 0,      -- first victory variant
   talkatoo_mode                 = false,
   difficult_mode                = false,  -- Toggle off
+  shop_checks                   = false,
+  kingdom_order                 = 0,      -- 0 linear, 1 open_forks, 2 kingdom_passes
+  dark_side_moons               = 250,
+  darker_side_moons             = 350,
+  moon_hunt_moons               = 150,
 }
 
 -- ---------- core lookups
@@ -67,6 +72,10 @@ function is_goal(idx)
   return tonumber(OPTIONS.goal) == n
 end
 
+function not_festival()
+  return not is_goal(1)
+end
+
 function capturesanity_off()
   return OPTIONS.capturesanity ~= true
 end
@@ -88,6 +97,39 @@ function has_kingdom_moons(kingdom, n)
   local pm_c = (pm and pm.AcquiredCount) or 0
   local mm_c = (mm and mm.AcquiredCount) or 0
   return (pm_c + 3 * mm_c) >= need
+end
+
+-- ---------- kingdom order and moon-count goals
+
+-- "Bowser's" -> "bowser_s", like the generator's code_for.
+local function kingdom_code(kingdom)
+  local k = string.gsub(string.lower(kingdom), "[^a-z0-9]+", "_")
+  return k
+end
+
+function open_forks()
+  return tonumber(OPTIONS.kingdom_order) ~= 0
+end
+
+function kingdom_pass(kingdom)
+  if tonumber(OPTIONS.kingdom_order) ~= 2 then return true end
+  return has_one(kingdom_code(kingdom) .. "_kingdom_pass")
+end
+
+local MOON_KINGDOMS = {
+  "cap", "cascade", "sand", "lake", "wooded", "cloud", "lost", "metro", "snow",
+  "seaside", "luncheon", "ruined", "bowser_s", "moon",
+}
+
+-- Moons from every kingdom, for the Dark Side, Darker Side and Moon Hunt goals.
+function goal_moons(kind)
+  local total = 0
+  for _, k in ipairs(MOON_KINGDOMS) do
+    local pm = Tracker:FindObjectForCode(k .. "_kingdom_power_moon")
+    local mm = Tracker:FindObjectForCode(k .. "_kingdom_multi_moon")
+    total = total + ((pm and pm.AcquiredCount) or 0) + 3 * ((mm and mm.AcquiredCount) or 0)
+  end
+  return total >= (tonumber(OPTIONS[kind .. "_moons"]) or 0)
 end
 
 -- talkatoo_reach(kingdom) — Rules.py TalkatooReach. In the apworld this gates
@@ -183,7 +225,7 @@ end
 
 function regional_lost()
   if capturesanity_off() then return true end
-  return has_one("wall_jump")  -- "Wall Jump" is a category not an item; degrades to false in current data
+  return has_one("tropical_wiggler")
 end
 
 function regional_metro()

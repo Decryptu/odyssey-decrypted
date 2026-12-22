@@ -6,7 +6,17 @@
     {
       "id": "core",
       "title": "Core & Gameplay Modes",
-      "description": "Victory goal, capturesanity, Talkatoo mode, kingdom sweep, difficulty, and death link."
+      "description": "Victory goal, kingdom order, capturesanity, shop checks, Talkatoo mode, kingdom sweep, and difficulty."
+    },
+    {
+      "id": "goal_moons",
+      "title": "Goal Moon Totals",
+      "description": "Moons needed for the Dark Side, Darker Side and Moon Hunt goals. Other goals ignore these."
+    },
+    {
+      "id": "links",
+      "title": "Traps & Links",
+      "description": "Traps in place of filler, and sharing deaths, coins or energy with other players."
     },
     {
       "id": "peace",
@@ -49,6 +59,25 @@
       }
     },
     {
+      "id": "moon_hunt",
+      "name": "Moon Hunt",
+      "summary": "Win by receiving 150 moons, with the kingdom forks open in any order.",
+      "values": {
+        "goal": "moon_hunt",
+        "kingdom_order": "open_forks"
+      }
+    },
+    {
+      "id": "explorer",
+      "name": "Kingdom Passes",
+      "summary": "Find a pass before each new kingdom, with Crazy Cap checks and a few traps.",
+      "values": {
+        "kingdom_order": "kingdom_passes",
+        "shop_checks": true,
+        "filler_traps": 25
+      }
+    },
+    {
       "id": "casual",
       "name": "Casual (Skip Tedious)",
       "summary": "Skips minigames, hint art, tourist chain, long courses, precision captures, and Deep Woods.",
@@ -85,13 +114,59 @@
       "key": "goal",
       "display_name": "Goal",
       "group": "core",
-      "description": "Choose your victory condition. mushroom_kingdom: full game. Collect moons, clear Bowser, and arrive in the Mushroom Kingdom (default). festival: shorter game ending at the New Donk City Festival. Drops every kingdom past Metro, every Metro moon except the seven on the festival story path (Mechawiggler, the four band members, Powering Up the Station, and A Traditional Festival! itself), and the 15 captures that only exist in post-Metro kingdoms.",
+      "description": "Choose your victory condition. mushroom_kingdom: full game. Collect moons, clear Bowser, and arrive in the Mushroom Kingdom (default). festival: shorter game ending at the New Donk City Festival. Drops every kingdom past Metro, every Metro moon except the seven on the festival story path (Mechawiggler, the four band members, Powering Up the Station, and A Traditional Festival! itself), and the 15 captures that only exist in post-Metro kingdoms. dark_side: finish the main game, then beat the boss rush on the Dark Side of the Moon and collect \"Arrival at Rabbit Ridge!\". The Dark Side opens after dark_side_moons moons. darker_side: finish the long final course on the Darker Side of the Moon, which opens after darker_side_moons moons. moon_hunt: win as soon as you have received moon_hunt_moons moons, wherever you are in the game.",
       "type": "choice",
       "choices": [
         "mushroom_kingdom",
-        "festival"
+        "festival",
+        "dark_side",
+        "darker_side",
+        "moon_hunt"
       ],
       "default": "mushroom_kingdom"
+    },
+    {
+      "key": "dark_side_moons",
+      "display_name": "Dark Side Moons",
+      "group": "goal_moons",
+      "description": "Moons needed to open the Dark Side, for the dark_side and darker_side goals. A Multi-Moon counts as 3. The generator lowers this if the settings leave too few moons in the pool.",
+      "type": "range",
+      "min": 50,
+      "max": 400,
+      "default": 250
+    },
+    {
+      "key": "darker_side_moons",
+      "display_name": "Darker Side Moons",
+      "group": "goal_moons",
+      "description": "Moons needed to open the Darker Side, for the darker_side goal. A Multi-Moon counts as 3. Never less than dark_side_moons. The generator lowers this if the settings leave too few moons in the pool.",
+      "type": "range",
+      "min": 50,
+      "max": 400,
+      "default": 350
+    },
+    {
+      "key": "moon_hunt_moons",
+      "display_name": "Moon Hunt Moons",
+      "group": "goal_moons",
+      "description": "Moons you must receive to win, for the moon_hunt goal. A Multi-Moon counts as 3. The generator lowers this if the settings leave too few moons in the pool.",
+      "type": "range",
+      "min": 10,
+      "max": 400,
+      "default": 150
+    },
+    {
+      "key": "kingdom_order",
+      "display_name": "Kingdom Order",
+      "group": "core",
+      "description": "How the Odyssey's route opens up. linear: one fixed route. Lake comes before Wooded, and Snow before Seaside (default). open_forks: choose either branch first at the Sand fork (Lake or Wooded) and at the Metro fork (Snow or Seaside). You still need both branches to move on. kingdom_passes: open forks, and Lake, Wooded, Metro, Snow, Seaside, Luncheon, Bowser's and Moon each also need their Kingdom Pass item before you can fly there.",
+      "type": "choice",
+      "choices": [
+        "linear",
+        "open_forks",
+        "kingdom_passes"
+      ],
+      "default": "linear"
     },
     {
       "key": "capturesanity",
@@ -122,6 +197,40 @@
       "display_name": "Sweep Kingdom on Exit",
       "group": "core",
       "description": "Sweep Kingdom on Exit: when Mario boards the Odyssey and flies out of a kingdom, every remaining AP location in that kingdom is sent automatically \u2014 even the moons you never touched. Leaving a kingdom already requires enough of its moons to power the Odyssey, so the sweep fires exactly when you'd normally move on. Only Power Moon locations are swept; Capture checks (capturesanity) still need the actual capture. Returning to a kingdom later and collecting a swept moon in-game is harmless \u2014 the check is already sent.",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "shop_checks",
+      "display_name": "Shop Checks",
+      "group": "core",
+      "description": "Buying outfits, hats, souvenirs and stickers from Crazy Cap sends checks. Adds 80 locations: every regional-coin item, plus the yellow-coin outfits you can buy during the main game. Outfits that need a post-game moon total are not included. You keep what you buy. The festival goal leaves out the Metro Kingdom store.",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "filler_traps",
+      "display_name": "Filler Traps",
+      "group": "links",
+      "description": "Percentage of filler items replaced with traps. Damage Trap takes one health (never the last one), Cappy Trap disables cap throws for 15 seconds, and Checkpoint Trap sends you back to your last checkpoint. The default settings leave almost no filler: turn on shop_checks or lower some kingdom moon counts to make room.",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "key": "ring_link",
+      "display_name": "RingLink",
+      "group": "links",
+      "description": "Share coins with other RingLink players: when one gains or loses coins, everyone does.",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "energy_link",
+      "display_name": "EnergyLink",
+      "group": "links",
+      "description": "Use the team's shared EnergyLink pool. In the client, /deposit N turns N of your coins into energy and /withdraw N turns energy back into coins.",
       "type": "toggle",
       "default": false
     },
@@ -382,7 +491,7 @@
     {
       "key": "death_link",
       "display_name": "Death Link",
-      "group": "core",
+      "group": "links",
       "type": "toggle",
       "default": false,
       "description": "When you die, everyone else with Death Link enabled dies too (and vice versa)."

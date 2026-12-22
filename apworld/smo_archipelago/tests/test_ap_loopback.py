@@ -131,6 +131,9 @@ class _StubSwitch:
     async def push_talkatoo_premark(self) -> None:
         pass
 
+    async def push_seed_rules(self, msg) -> None:
+        pass
+
 
 def _free_port() -> int:
     """Pick a free TCP port for the local MultiServer to bind."""

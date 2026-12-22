@@ -94,6 +94,8 @@ FESTIVAL_ITEMS_TO_DROP: frozenset[str] = frozenset({
     "Lava Bubble", "Volbonan", "Hammer Bro", "Meat", "Fire Piranha Plant",
     "Pokio", "Jizo", "Bowser Statue", "Parabones", "Banzai Bill",
     "Chargin' Chuck",
+    "Snow Kingdom Pass", "Seaside Kingdom Pass", "Luncheon Kingdom Pass",
+    "Bowser's Kingdom Pass", "Moon Kingdom Pass",
 })
 
 FESTIVAL_REGIONS_TO_EMPTY: tuple[str, ...] = (
@@ -106,7 +108,18 @@ FESTIVAL_REGIONS_TO_EMPTY: tuple[str, ...] = (
 GOAL_TO_VICTORY: dict[str, str] = {
     "mushroom_kingdom": "Arrive in the Mushroom Kingdom",
     "festival": "Metro: A Traditional Festival!",
+    "dark_side": "Dark Side: Arrival at Rabbit Ridge!",
+    "darker_side": "Darker Side: Long Journey's End",
+    "moon_hunt": "Moon Hunt",
 }
+
+# Goal -> moon-total options it is gated on.
+MOON_GOAL_OPTIONS: dict[str, tuple[str, ...]] = {
+    "dark_side": ("dark_side_moons",),
+    "darker_side": ("dark_side_moons", "darker_side_moons"),
+    "moon_hunt": ("moon_hunt_moons",),
+}
+MOON_GOAL_MAX_DENSITY = 0.9
 
 KINGDOM_CHAIN_ORDER: tuple[str, ...] = (
     "Cascade Kingdom",
@@ -124,6 +137,8 @@ KINGDOM_CHAIN_ORDER: tuple[str, ...] = (
     "Ruined Kingdom",
     "Bowser's Kingdom",
     "Moon Kingdom",
+    "Dark Side",
+    "Darker Side",
 )
 
 PEACE_TOGGLES: tuple[str, ...] = (
@@ -157,6 +172,11 @@ def default_options() -> dict[str, Any]:
         "capturesanity": False,
         "talkatoo_mode": False,
         "difficult_mode": False,
+        "dark_side_moons": 250,
+        "darker_side_moons": 350,
+        "moon_hunt_moons": 150,
+        "kingdom_order": "linear",
+        "shop_checks": False,
     }
     for k in PEACE_TOGGLES + CLUSTER_TOGGLES:
         opts[k] = True
@@ -192,6 +212,12 @@ def build_presets() -> dict[str, dict[str, Any]]:
         "min_moons": merged(**min_moons_overrides),
         "talkatoo": merged(capturesanity=True, talkatoo_mode=True),
         "difficult": merged(capturesanity=True, difficult_mode=True),
+        "dark_side": merged(goal="dark_side"),
+        "darker_side": merged(goal="darker_side"),
+        "moon_hunt": merged(goal="moon_hunt"),
+        "open_forks": merged(kingdom_order="open_forks"),
+        "passes": merged(kingdom_order="kingdom_passes", capturesanity=True),
+        "shops": merged(shop_checks=True, capturesanity=True),
     }
 
 
@@ -232,6 +258,8 @@ def _needs_metro_peace(loc: Mapping[str, Any]) -> bool:
 
 
 def _is_category_enabled(cat_name: str, categories: Mapping[str, dict[str, Any]], options: Mapping[str, Any]) -> bool:
+    if cat_name == "Kingdom Pass":
+        return options.get("kingdom_order") == "kingdom_passes"
     if cat_name == "Snow/Seaside Peace":
         return bool(options.get("include_snow_peace_moons", True) or options.get("include_seaside_peace_moons", True))
     cat = categories.get(cat_name)
@@ -263,7 +291,7 @@ def _is_location_enabled(loc: Mapping[str, Any], categories: Mapping[str, dict[s
 # lightweight tuples evaluated against `owned: dict[str, int]`.
 
 _FUNC_RE = re.compile(r"\{(\w+)\(([^)]*)\)\}")
-_TOKEN_RE = re.compile(r"\(|\)|\bAND\b|\bOR\b|!|\|[^|]+\||KINGDOM_MOONS\[[^\]]+\]|[01]", re.IGNORECASE)
+_TOKEN_RE = re.compile(r"\(|\)|\bAND\b|\bOR\b|!|\|[^|]+\||KINGDOM_MOONS\[[^\]]+\]|TOTAL_MOONS\[\d+\]|[01]", re.IGNORECASE)
 
 _ALWAYS_TRUE_FUNCS = frozenset({
     "SwimOrCheepCheep", "SwimOrCapJump", "CheepCheepOrGroundPound",
@@ -271,6 +299,32 @@ _ALWAYS_TRUE_FUNCS = frozenset({
     "TyfooOrScaleATallWall", "PostEarlyLuncheon", "ClimbToTheMeat",
     "JumpHigh", "ScaleAWall", "ScaleAWallNoTripleJump", "NiceFrame",
 })
+
+
+# Captures needed for all of a kingdom's regional coins, from hooks/Rules.py.
+_REGIONAL_CAPTURES: dict[str, tuple[str, ...]] = {
+    "RegionalCap": ("Paragoomba",),
+    "RegionalCascade": (),
+    "RegionalSand": ("Bullet Bill", "Knucklotec's Fist", "Mini Rocket", "Goomba"),
+    "RegionalLake": ("Zipper",),
+    "RegionalWooded": ("Sherm", "Uproot", "Boulder"),
+    "RegionalLost": ("Tropical Wiggler",),
+    "RegionalMetro": ("Manhole", "Mini Rocket"),
+    "RegionalSnow": ("Ty-foo", "Goomba"),
+    "RegionalSeaside": ("Gushen",),
+    "RegionalLuncheon": ("Hammer Bro", "Volbonan", "Meat", "Lava Bubble"),
+    "RegionalBowser": ("Pokio",),
+}
+
+
+def _moon_worth(name: str) -> int:
+    if name.endswith(" Kingdom Multi-Moon"):
+        return 3
+    return 1 if name.endswith(" Kingdom Power Moon") else 0
+
+
+def _total_moons(owned: Mapping[str, int]) -> int:
+    return sum(count * _moon_worth(name) for name, count in owned.items())
 
 
 class RuleCompiler:
@@ -282,7 +336,9 @@ class RuleCompiler:
         regions: Mapping[str, dict[str, Any]],
         options: Mapping[str, Any],
         pool_counts: Mapping[str, int],
+        captures: tuple[str, ...] = (),
     ):
+        self.captures = captures
         self.regions = regions
         self.options = options
         self.pool_counts = pool_counts
@@ -366,6 +422,19 @@ class RuleCompiler:
             if pm + 3 * mm < need:
                 return "0"
             return f"KINGDOM_MOONS[{kingdom}:{need}]"
+        if fn == "OpenForks":
+            return "0" if self.options.get("kingdom_order") == "linear" else "1"
+        if fn == "KingdomPass":
+            if self.options.get("kingdom_order") != "kingdom_passes":
+                return "1"
+            return f"|{args[0]} Kingdom Pass|"
+        if fn == "GoalMoons":
+            return f"TOTAL_MOONS[{int(self.options[args[0] + '_moons'])}]"
+        if fn == "AllCaptures" or fn in _REGIONAL_CAPTURES:
+            needed = self.captures if fn == "AllCaptures" else _REGIONAL_CAPTURES[fn]
+            if not self.capturesanity or not needed:
+                return "1"
+            return "(" + " AND ".join(f"|{c}|" for c in needed) + ")"
         if fn == "OptOne":
             return self._opt_one(arg_str)
         if fn == "OptAll":
@@ -445,6 +514,8 @@ class RuleCompiler:
                 inner = tok[len("KINGDOM_MOONS["):-1]
                 k, n_s = inner.rsplit(":", 1)
                 output.append(("KM", f"{k} Kingdom Power Moon", f"{k} Kingdom Multi-Moon", int(n_s)))
+            elif tok.startswith("TOTAL_MOONS["):
+                output.append(("TM", int(tok[len("TOTAL_MOONS["):-1])))
             elif tok.startswith("|") and tok.endswith("|"):
                 inner = tok[1:-1].strip()
                 if inner.startswith("@"):
@@ -482,6 +553,8 @@ class RuleCompiler:
                     stack.append(owned.get(node[1], 0) >= node[2])
                 elif kind == "KM":
                     stack.append(owned.get(node[1], 0) + 3 * owned.get(node[2], 0) >= node[3])
+                elif kind == "TM":
+                    stack.append(_total_moons(owned) >= node[1])
                 elif kind == "CONST":
                     stack.append(node[1])
                 else:
@@ -559,6 +632,8 @@ def build_compiled_world(raw: RawApworldData, options: Mapping[str, Any]) -> Com
                 continue
             if loc["region"] in ("Metro Kingdom", "Night Metro") and _needs_metro_peace(loc):
                 continue
+            if "Shop" in (loc.get("category") or []) and loc["region"] == "Metro Kingdom":
+                continue
         if not _is_location_enabled(loc, raw.categories, opts):
             continue
         active_locs_raw.append(loc)
@@ -617,6 +692,25 @@ def build_compiled_world(raw: RawApworldData, options: Mapping[str, Any]) -> Com
         for idx in pm_prog_idx[pms_kept:]:
             pool[idx] = (pool[idx][0], False)
 
+    # Moon-count goals: promote moons until the goal is in logic, or lower it.
+    goal_options = MOON_GOAL_OPTIONS.get(goal, ())
+    if goal_options:
+        if len(goal_options) == 2:
+            opts[goal_options[1]] = max(opts[goal_options[0]], opts[goal_options[1]])
+        need = max(opts[o] for o in goal_options)
+        total = sum(_moon_worth(n) for n, p in pool if p)
+        advancement = sum(p for _, p in pool)
+        limit = int(len(active_locs_raw) * MOON_GOAL_MAX_DENSITY)
+        spare = [i for i, (n, p) in enumerate(pool) if not p and _moon_worth(n)]
+        for i in sorted(spare, key=lambda i: -_moon_worth(pool[i][0])):
+            if total >= need or advancement >= limit:
+                break
+            pool[i] = (pool[i][0], True)
+            total += _moon_worth(pool[i][0])
+            advancement += 1
+        for o in goal_options:
+            opts[o] = min(opts[o], total)
+
     # Count total pool items (including demoted useful moons, since KingdomMoons
     # can consume any moon of that kingdom, not just those tagged progression)
     pool_counts = Counter(n for n, _ in pool)
@@ -638,7 +732,11 @@ def build_compiled_world(raw: RawApworldData, options: Mapping[str, Any]) -> Com
     non_progression_items.extend(["Filler"] * filler_pad)
 
     # 3. Compile region and location rules
-    compiler = RuleCompiler(raw.regions, opts, pool_counts)
+    compiler = RuleCompiler(
+        raw.regions, opts, pool_counts,
+        tuple(i["name"] for i in raw.items
+              if "Capture" in (i.get("category") or []) and pool_counts.get(i["name"])),
+    )
     starting_regions = list(compiler.starting_regions)
     region_edges = {r: list(cfg.get("connects_to") or []) for r, cfg in raw.regions.items()}
     region_rules = {r: compiler.compile(cfg.get("requires", "")) for r, cfg in raw.regions.items()}

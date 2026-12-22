@@ -25,6 +25,12 @@ constexpr Rule kRules[] = {
     {"Seaside", "Snow", "SnowWorldHomeStage"},
 };
 
+// Kingdoms with a "<Kingdom> Kingdom Pass" item. Must match the "Kingdom Pass"
+// category in the apworld's items.json. The rest are reachable without one.
+constexpr const char* kPassKingdoms[] = {
+    "Lake", "Wooded", "Metro", "Snow", "Seaside", "Luncheon", "Bowser", "Moon",
+};
+
 // Mario's currently-occupied kingdom bit comes from
 // KingdomUnlock::currentKingdomBit() (shared with the kingdom_exit emitter
 // in WorldMapSelectHook). Returns 0xff when the holder or symbol isn't
@@ -35,6 +41,24 @@ constexpr Rule kRules[] = {
 OrderGateDecision evaluateOrderGateForKingdom(const char* kingdom_short) {
     OrderGateDecision d{};
     if (!kingdom_short || !*kingdom_short) return d;
+
+    auto& state = smoap::ap::ApState::instance();
+    const int order = state.kingdom_order.load(std::memory_order_relaxed);
+    if (order == smoap::ap::kKingdomOrderPasses) {
+        const std::uint8_t bit = kingdomBitFor(kingdom_short);
+        for (const char* gated : kPassKingdoms) {
+            if (std::strcmp(kingdom_short, gated) != 0) continue;
+            const auto passes = state.kingdom_passes.load(std::memory_order_relaxed);
+            if (bit >= 17 || ((passes >> bit) & 1u)) return d;
+            d.blocked                = true;
+            d.missing_pass           = true;
+            d.required_kingdom_short = "Cascade";
+            d.required_stage         = "WaterfallWorldHomeStage";
+            return d;
+        }
+        return d;
+    }
+    if (order != smoap::ap::kKingdomOrderLinear) return d;  // forks are open
 
     for (const auto& r : kRules) {
         if (std::strcmp(kingdom_short, r.picked) != 0) continue;

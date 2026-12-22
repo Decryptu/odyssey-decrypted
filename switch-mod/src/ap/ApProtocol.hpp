@@ -19,6 +19,7 @@ inline constexpr std::size_t kMaxLineBytes = 8 * 1024;
 enum class ItemKind : std::uint8_t {
     Moon = 0,
     Capture = 1,
+    Shop = 2,     // checks only: stage_name = item list, object_id = item name
     Other = 4,
 };
 
@@ -572,6 +573,37 @@ struct TalkatooPremark {
 // which NULL-derefs in our subsdk9 link once heap state drifts (see project
 // memory `libstdcpp_allocator_broken_in_subsdk9`).
 
+// Bridge -> Switch: slot options the mod enforces. Replaces the previous one.
+inline constexpr int kKingdomOrderLinear = 0;
+inline constexpr int kKingdomOrderPasses = 2;
+
+struct SeedRules {
+    static constexpr std::size_t kMaxPasses = 17;
+    int kingdom_order = kKingdomOrderLinear;
+    char passes[kMaxPasses][kCheckFieldCap] = {};
+    std::size_t pass_count = 0;
+    int dark_side_moons = 0;    // 0 keeps the game's own total
+    int darker_side_moons = 0;
+    bool shop_checks = false;
+    bool coin_link = false;
+};
+
+// Bridge -> Switch: one filler or trap effect. See docs/wire-protocol.md.
+struct Effect {
+    int seq = 0;
+    char kind[16] = {};
+    int amount = 0;
+};
+
+// Switch -> Bridge: the effect was applied. For coins, `amount` is the change
+// left after clamping.
+struct EffectDone {
+    int seq = 0;
+    int amount = 0;
+};
+
+void encodeEffectDone(smoap::util::json::LineBuffer&, const EffectDone&);
+void encodeCoinDelta(smoap::util::json::LineBuffer&, int delta);
 void encodeHello(smoap::util::json::LineBuffer&, const Hello&);
 void encodeCheck(smoap::util::json::LineBuffer&, const Check&);
 void encodeStatus(smoap::util::json::LineBuffer&, const Status&);
@@ -607,6 +639,8 @@ struct DecodedMsg {
     CaptureTable capture_table{};
     ShineTableChunk shine_table{};
     TalkatooPremark talkatoo_premark{};
+    SeedRules seed_rules{};
+    Effect effect{};
 };
 bool decode(const char* data, std::size_t len, DecodedMsg& out);
 

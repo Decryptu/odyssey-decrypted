@@ -259,7 +259,10 @@ async def main(args: argparse.Namespace) -> None:
             shine_uid=msg.get("shine_uid"),
             hack_name=msg.get("hack_name"),
         ),
-        on_goal=ctx.report_goal,
+        on_goal=ctx.report_credits,
+        on_ready=ctx.effects.on_switch_ready,
+        on_effect_done=ctx.effects.on_effect_done,
+        on_coin_delta=ctx.effects.on_coin_delta,
         on_death=ctx.report_death,
         # `sweep_kingdom_on_exit` slot option: Odyssey departures arrive as
         # `kingdom_exit` wire messages; ctx sends the departed kingdom's
@@ -308,7 +311,7 @@ async def main(args: argparse.Namespace) -> None:
         # `goal_reached` meta to decide whether a goal-reaching snapshot is
         # a fresh goal (hold) or a redundant reconfirmation of one we
         # already shipped this session (auto-confirm).
-        is_goal_finished=lambda: ctx._goal_reported,
+        is_goal_finished=lambda: ctx._goal_reported or not ctx.credits_are_goal(),
         # Version policing: compared against the Switch mod's HELLO mod_ver.
         # Mismatch refuses the connection with a clear hello_ack(ok=false)
         # + an [version mismatch] log line surfaced in the Kivy UI naming

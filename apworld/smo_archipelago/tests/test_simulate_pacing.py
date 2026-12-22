@@ -35,6 +35,11 @@ def test_load_apworld_data(raw_data):
     "min_moons",
     "talkatoo",
     "difficult",
+    "dark_side",
+    "moon_hunt",
+    "open_forks",
+    "passes",
+    "shops",
 ])
 def test_presets_fill_and_beat(raw_data, preset_name):
     report = sim.run_monte_carlo(

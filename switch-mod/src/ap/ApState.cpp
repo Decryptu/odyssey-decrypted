@@ -160,6 +160,7 @@ void ApState::applyOnFrame() {
                     }
                 }
                 break;
+            case ItemKind::Shop:
             case ItemKind::Other:
                 SMOAP_LOG_DEBUG("[m6-other] item kind=%u name='%s' from=%s",
                                 static_cast<unsigned>(item.kind),

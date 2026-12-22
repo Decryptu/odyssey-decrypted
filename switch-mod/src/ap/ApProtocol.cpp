@@ -43,6 +43,7 @@ const char* toWire(ItemKind k) {
     switch (k) {
         case ItemKind::Moon:    return "moon";
         case ItemKind::Capture: return "capture";
+        case ItemKind::Shop:    return "shop";
         case ItemKind::Other:   return "other";
     }
     return "other";
@@ -52,6 +53,7 @@ ItemKind fromWire(const char* s) {
     if (!s) return ItemKind::Other;
     if (std::strcmp(s, "moon")    == 0) return ItemKind::Moon;
     if (std::strcmp(s, "capture") == 0) return ItemKind::Capture;
+    if (std::strcmp(s, "shop")    == 0) return ItemKind::Shop;
     return ItemKind::Other;
 }
 
@@ -129,6 +131,27 @@ void encodeDeath(LineBuffer& line, const Death& d) {
     e.beginObject()
         .key("t").value("death")
         .key("ts_ms").value(d.ts_ms)
+     .endObject();
+    line.append('\n');
+}
+
+void encodeEffectDone(LineBuffer& line, const EffectDone& d) {
+    line.clear();
+    Encoder e{line};
+    e.beginObject()
+        .key("t").value("effect_done")
+        .key("seq").value(d.seq)
+        .key("amount").value(d.amount)
+     .endObject();
+    line.append('\n');
+}
+
+void encodeCoinDelta(LineBuffer& line, int delta) {
+    line.clear();
+    Encoder e{line};
+    e.beginObject()
+        .key("t").value("coin_delta")
+        .key("delta").value(delta)
      .endObject();
     line.append('\n');
 }
@@ -513,6 +536,42 @@ bool parseTalkatooPremark(Reader& r, TalkatooPremark& out) {
     return true;
 }
 
+bool parseSeedRules(Reader& r, SeedRules& out) {
+    out = SeedRules{};
+    std::string_view key;
+    while (r.nextField(key)) {
+        if      (key == "kingdom_order")     { if (!readIntoInt(r, out.kingdom_order)) return false; }
+        else if (key == "dark_side_moons")   { if (!readIntoInt(r, out.dark_side_moons)) return false; }
+        else if (key == "darker_side_moons") { if (!readIntoInt(r, out.darker_side_moons)) return false; }
+        else if (key == "shop_checks")       { if (!r.nextBool(out.shop_checks)) return false; }
+        else if (key == "coin_link")         { if (!r.nextBool(out.coin_link)) return false; }
+        else if (key == "passes") {
+            if (!r.enterArray()) return false;
+            while (r.hasMoreInArray()) {
+                std::string_view v;
+                if (!r.nextString(v)) return false;
+                if (out.pass_count < SeedRules::kMaxPasses) {
+                    copyFixedFieldN(out.passes[out.pass_count++], v.data(), v.size());
+                }
+            }
+            if (!r.exitArray()) return false;
+        } else { return false; }
+    }
+    return true;
+}
+
+bool parseEffect(Reader& r, Effect& out) {
+    out = Effect{};
+    std::string_view key;
+    while (r.nextField(key)) {
+        if      (key == "seq")    { if (!readIntoInt(r, out.seq)) return false; }
+        else if (key == "kind")   { if (!readIntoField(r, out.kind)) return false; }
+        else if (key == "amount") { if (!readIntoInt(r, out.amount)) return false; }
+        else                      { return false; }
+    }
+    return true;
+}
+
 bool parseShopLabels(Reader& r, ShopLabels& out) {
     out.entry_count = 0;
     out.truncated = false;
@@ -687,6 +746,8 @@ bool decode(const char* data, std::size_t len, DecodedMsg& out) {
     else if (eqStr(out.t, "outstanding"))    ok = parseOutstanding(r, out.outstanding);
     else if (eqStr(out.t, "talkatoo_pool"))  ok = parseTalkatooPool(r, out.talkatoo_pool);
     else if (eqStr(out.t, "talkatoo_premark")) ok = parseTalkatooPremark(r, out.talkatoo_premark);
+    else if (eqStr(out.t, "seed_rules"))     ok = parseSeedRules(r, out.seed_rules);
+    else if (eqStr(out.t, "effect"))         ok = parseEffect(r, out.effect);
     else if (eqStr(out.t, "shop_labels"))    ok = parseShopLabels(r, out.shop_labels);
     else if (eqStr(out.t, "capture_table"))  ok = parseCaptureTable(r, out.capture_table);
     else if (eqStr(out.t, "shine_table"))    ok = parseShineTableChunk(r, out.shine_table);

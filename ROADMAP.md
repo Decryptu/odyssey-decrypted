@@ -9,14 +9,10 @@ A reliable Super Mario Odyssey **v1.4.0 / v1.4.1** Archipelago multiworld experi
 
 | Item | Notes |
 |---|---|
-| Full multiworld playtest on v1.4.0 / v1.4.1 | Run an end-to-end multiworld session on Eden / Ryujinx (v1.4.0 / v1.4.1) verifying moon sync, capturesanity locking, kingdom order gates, sweep-on-exit, Talkatoo mode, death link, and Mushroom Kingdom / Festival goals. |
+| Full multiworld playtest on v1.4.0 / v1.4.1 | Run an end-to-end multiworld session on Eden / Ryujinx (v1.4.0 / v1.4.1) verifying moon sync, capturesanity locking, kingdom order gates, sweep-on-exit, Talkatoo mode, death link, and all five goals. Checked only with test commands in Eden, not in a real playthrough: open forks, Kingdom Passes, filler and traps, Crazy Cap checks. Not yet tried in the game: reaching Dark Side / Darker Side, and RingLink / EnergyLink with other players. |
 
 ## Planned
 
 | Item | Notes |
 |---|---|
 | Real Switch (Atmosphere CFW) v1.4.0 / v1.4.1 validation | Verify SD deployment, LAN UDP discovery, and ImGui HUD overlay stability on real modded Switch hardware. |
-| Additional victory goals | Add Dark Side, Darker Side, and configurable Moon Hunt goal options alongside `mushroom_kingdom` and `festival`. |
-| Non-linear / open kingdom forks or Kingdom Pass items | Allow choosing either branch at the Sand/Metro forks or shuffling kingdom access via AP items as an alternative to the strict linear chain. |
-| Active filler items, optional traps, and RingLink / EnergyLink | Give filler items real in-game effects (coins, Life-Up Hearts), add opt-in traps (damage, temporary Cappy disable, checkpoint warp), and support coin sharing via RingLink / EnergyLink. |
-| Optional Crazy Cap shop / outfit checks | Add a shop-purchase hook and opt-in YAML toggle to restore Crazy Cap outfit/hat/souvenir checks to the randomization pool. |

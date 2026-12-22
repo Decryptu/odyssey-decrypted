@@ -54,6 +54,14 @@ void reportCaptureChecked(const char* hack_name) {
     enqueueCheck(c);
 }
 
+void reportShopPurchase(const char* type, const char* item_name) {
+    Check c{};
+    c.kind = ItemKind::Shop;
+    copyCheckField(c.stage_name, type);
+    copyCheckField(c.object_id, item_name);
+    enqueueCheck(c);
+}
+
 void reportStatus(const char* stage_name, int scenario_no) {
     // Status updates aren't deduped — bridge logs / tracker uses the latest.
     // For now we don't enqueue these into a ring (would require a new one);

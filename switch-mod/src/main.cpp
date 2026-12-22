@@ -63,6 +63,7 @@ void installTalkatooMenuMarkHook();
 // wait on seed-pot moons to a single area re-entry. See
 // hooks/GrowSeedInstantHook.cpp.
 void installGrowSeedInstantHook();
+void installSeedRuleHooks();
 }  // namespace smoap::hooks
 
 namespace smoap::game {
@@ -77,6 +78,8 @@ void tickPendingWarp();
 // Lost Kingdom softlock fix — see game/OdysseyRescue.hpp.
 void installOdysseyRescueSymbols();
 void runOdysseySoftlockSweep();
+void installSeedEffectSymbols();
+void tickSeedEffects();
 }  // namespace smoap::game
 
 // Forward-declare nn::socket::Initialize so the GameSystem::init hook can
@@ -206,6 +209,7 @@ HkTrampoline<void, const HakoniwaSequence*> drawMainHook =
         // PC /warp escape — teleport to a hub kingdom on request. Per-frame
         // (not throttled) so it's responsive; cheap when no warp is pending.
         smoap::game::tickPendingWarp();
+        smoap::game::tickSeedEffects();
 
         // Lost Kingdom softlock sweep — see game/OdysseyRescue.hpp. Throttled
         // to once per 60 frames (~1s @ 60fps). Pattern + cadence mirror
@@ -333,6 +337,10 @@ extern "C" void hkMain() {
 
     SMOAP_LOG_INFO("installing GrowSeedInstantHook (rs::getGrowFlowerTime -> 1 for planted)");
     smoap::hooks::installGrowSeedInstantHook();
+
+    SMOAP_LOG_INFO("installing SeedRuleHooks (goal moon totals, Cappy trap)");
+    smoap::game::installSeedEffectSymbols();
+    smoap::hooks::installSeedRuleHooks();
 
 #ifdef SMOAP_HAS_DEBUG_RENDERER
     // Install the Nvn bootstrap trampoline so ImGuiBackendNvn auto-wires

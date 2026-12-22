@@ -22,6 +22,10 @@ void reportMoonChecked(const char* stage_name, const char* object_id, int shine_
 // CaptureStartHook -> sends raw hack_name (e.g. "Goomba", "Kuribo") to the bridge.
 void reportCaptureChecked(const char* hack_name);
 
+// A bought Crazy Cap item. `type` is the wire name of the game's item list:
+// cap, clothes, gift or sticker.
+void reportShopPurchase(const char* type, const char* item_name);
+
 // ScenarioFlagHook -> sends tracker-UI hint with the new scenario number.
 void reportStatus(const char* stage_name, int scenario_no);
 

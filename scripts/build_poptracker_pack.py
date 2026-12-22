@@ -80,6 +80,9 @@ def allocate_location_ids(locations: list[dict], start: int) -> list[tuple[int, 
 # capturesanity is ON.
 POOL_ITEM_NAMES: set[str] = set()
 
+# Capture items, for {AllCaptures()}. Also filled by build().
+CAPTURE_NAMES: list[str] = []
+
 _SAFE_CODE_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -418,6 +421,8 @@ def _func_to_dnf(name: str, args: list[str]) -> list[list[str]]:
         if not args:
             return [[]]
         return [[f"$item_value|{args[0].strip()}"]]
+    if name == "AllCaptures":
+        return [["$capturesanity_off"], [code_for(c) for c in CAPTURE_NAMES]]
     # Everything else: invoke a Lua function with the same snake_case name.
     # Most of these are bare rule functions in Rules.py with no args.
     fn_code = re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
@@ -541,15 +546,15 @@ def make_solid_png(w: int, h: int, rgba: tuple[int, int, int, int] = (32, 32, 32
 # ---------- festival% goal scope
 
 # Mirrors the apworld's festival pruning in __init__.py — keep in sync.
-# Locations the apworld drops under the festival goal get $is_goal|0 ANDed
+# Locations the apworld drops under the festival goal get $not_festival ANDed
 # onto their access rule so they evaluate as unreachable when slot_data.goal
-# == 1 (festival), and behave normally when goal == 0 (mushroom kingdom).
+# == 1 (festival), and behave normally under every other goal.
 
 FESTIVAL_REGIONS_HIDDEN = frozenset({
     "Post-Metro", "Snow Kingdom", "Post-Snow",
     "Seaside Kingdom", "Post-Seaside", "Very Early Luncheon",
     "Luncheon Kingdom", "Ruined Kingdom", "Pokino",
-    "Bowser's Kingdom", "Moon Kingdom",
+    "Bowser's Kingdom", "Moon Kingdom", "Dark Side", "Darker Side",
 })
 
 
@@ -578,6 +583,9 @@ def _needs_metro_peace(loc: dict) -> bool:
 GOAL_OPTION_TO_VICTORY = {
     0: "Arrive in the Mushroom Kingdom",
     1: "Metro: A Traditional Festival!",
+    2: "Dark Side: Arrival at Rabbit Ridge!",
+    3: "Darker Side: Long Journey's End",
+    4: "Moon Hunt",
 }
 VICTORY_TO_GOAL_OPTION = {v: k for k, v in GOAL_OPTION_TO_VICTORY.items()}
 
@@ -588,6 +596,8 @@ def location_out_of_festival_scope(loc: dict) -> bool:
     if region in FESTIVAL_REGIONS_HIDDEN:
         return True
     if region in ("Metro Kingdom", "Night Metro") and _needs_metro_peace(loc):
+        return True
+    if region == "Metro Kingdom" and "Shop" in loc.get("category", []):
         return True
     return False
 
@@ -602,7 +612,7 @@ def location_blocked_by_talkatoo(loc: dict) -> bool:
     different hook and aren't gated; victory locations fire via CreditsStartHook
     or are flagged progression and bypass the block."""
     name = loc.get("name", "")
-    if name.startswith("Capture:"):
+    if name.startswith(("Capture:", "Shop:")):
         return False
     if loc.get("victory"):
         return False
@@ -633,6 +643,9 @@ KINGDOM_ORDER = [
     "Bowser's Kingdom",
     "Moon Kingdom",
     "Mushroom Kingdom",
+    "Dark Side",
+    "Darker Side",
+    "Crazy Cap",
     "Post-Sand",
     "Post-Lake",
     "Post-Wooded",
@@ -657,12 +670,14 @@ def kingdom_for(location: dict) -> str:
         # Some location names start with "Capture: <hack>" — bucket under "Captures"
         if prefix == "Capture":
             return "Captures"
+        if prefix == "Shop":
+            return "Crazy Cap"
     return location.get("region", "Other")
 
 
-# ---------- map pin layout (4×4 grid of 16 kingdom buckets)
+# ---------- map pin layout (4×5 grid of kingdom buckets)
 
-# (col, row) into a 4x4 grid; col 0..3 left-to-right, row 0..3 top-to-bottom.
+# (col, row) into a 4x5 grid; col 0..3 left-to-right, row 0..4 top-to-bottom.
 # Ordering loosely follows the linear-progression chain so neighbors on the
 # map are also neighbors in the game's intended kingdom order.
 KINGDOM_GRID: dict[str, tuple[int, int]] = {
@@ -682,6 +697,9 @@ KINGDOM_GRID: dict[str, tuple[int, int]] = {
     "Moon Kingdom":     (1, 3),
     "Mushroom Kingdom": (2, 3),
     "Captures":         (3, 3),
+    "Dark Side":        (0, 4),
+    "Darker Side":      (1, 4),
+    "Crazy Cap":        (2, 4),
 }
 
 PIN_X_BASE = 100
@@ -690,7 +708,7 @@ PIN_X_STEP = 180
 PIN_Y_STEP = 120
 PIN_SIZE = 50
 MAP_IMAGE_W = PIN_X_BASE * 2 + PIN_X_STEP * 3  # 740
-MAP_IMAGE_H = PIN_Y_BASE * 2 + PIN_Y_STEP * 3  # 560
+MAP_IMAGE_H = PIN_Y_BASE * 2 + PIN_Y_STEP * 4  # 680
 
 
 def kingdom_map_pin(kingdom: str) -> dict | None:
@@ -738,6 +756,9 @@ def emit_items(items: list[dict], filler_name: str) -> list[dict]:
             entry["increment"] = 1
             entry["decrement"] = 1
             entry["allow_disabled"] = False
+        elif "Filler" in cat or "Trap" in cat:
+            entry.update(type="consumable", initial_quantity=0, max_quantity=9999,
+                         increment=1, decrement=1)
         else:
             entry["type"] = "toggle"
             entry["initial_active"] = False
@@ -787,6 +808,7 @@ def emit_kingdom_credit_items(items: list[dict]) -> list[dict]:
 # loudly at pack-load time when slot_data references an unknown code.
 OPTION_META = {
     "capturesanity":                ("Capturesanity",                          False),
+    "shop_checks":                  ("Shop Checks",                            False),
     "include_cap_peace_moons":      ("Include Cap Kingdom Peace Moons",        True),
     "include_cascade_peace_moons":  ("Include Cascade Kingdom Peace Moons",    True),
     "include_sand_peace_moons":     ("Include Sand Kingdom Peace Moons",       True),
@@ -890,11 +912,11 @@ def emit_locations(
                     gi = 0
             own_dnf = _and_term(own_dnf, f"$is_goal|{gi}")
         # Festival% scope: locations the apworld removes when goal=festival
-        # get $is_goal|0 ANDed in, so they evaluate as unreachable when the
+        # get $not_festival ANDed in, so they evaluate as unreachable when the
         # connected slot has goal=1. Offline (no slot_data) defaults to
         # OPTIONS.goal=0 so these stay visible as normal.
         if location_out_of_festival_scope(loc):
-            own_dnf = _and_term(own_dnf, "$is_goal|0")
+            own_dnf = _and_term(own_dnf, "$not_festival")
         # Talkatoo% gate: non-progression moons become collectible only when
         # Talkatoo names them (3 per kingdom, rotating). The pack doesn't
         # track Talkatoo's current window, so we hide all blockable moons
@@ -949,7 +971,7 @@ def emit_mappings_lua(
     for ap_id, it in item_ids:
         c = code_for(it["name"])
         cat = it.get("category") or []
-        kind = "consumable" if "Moon" in cat else "toggle"
+        kind = "consumable" if {"Moon", "Filler", "Trap"} & set(cat) else "toggle"
         # Filler 'Coin' (last entry, no category) → consumable
         if not cat:
             kind = "consumable"
@@ -985,6 +1007,7 @@ def build(root: Path, version: str, out_dir: Path) -> dict[str, Any]:
     # _item_rule/_func_to_dnf). See POOL_ITEM_NAMES comment for why.
     POOL_ITEM_NAMES.clear()
     POOL_ITEM_NAMES.update(i["name"] for i in items)
+    CAPTURE_NAMES[:] = [i["name"] for i in items if "Capture" in (i.get("category") or [])]
 
     # Mirrors the inlined `game_table` in apworld/smo_archipelago/Data.py.
     # Update both if either changes — the AP id allocation in starting_index()
@@ -1046,7 +1069,7 @@ def build(root: Path, version: str, out_dir: Path) -> dict[str, Any]:
 
     # Write the maps.json + placeholder PNG. PopTracker has no built-in
     # location-list widget — without a map widget showing pins, locations
-    # are invisible. We render a 4x4 grid of kingdom pins on a solid-color
+    # are invisible. We render a 4x5 grid of kingdom pins on a solid-color
     # PNG; clicking a pin opens that kingdom's moon sections.
     maps_dir = out_dir / "maps"
     maps_dir.mkdir(exist_ok=True)
@@ -1278,6 +1301,30 @@ def self_test() -> int:
           VICTORY_TO_GOAL_OPTION["Arrive in the Mushroom Kingdom"] == 0)
     check("goal mapping festival=1",
           VICTORY_TO_GOAL_OPTION["Metro: A Traditional Festival!"] == 1)
+
+    for value, vname in GOAL_OPTION_TO_VICTORY.items():
+        check(f"goal mapping {vname}", VICTORY_TO_GOAL_OPTION[vname] == value)
+    check("festival hides the Metro shop",
+          location_out_of_festival_scope(
+              {"name": "Shop: Black Suit", "region": "Metro Kingdom", "category": ["Shop"]}))
+    check("festival keeps the Sand shop",
+          not location_out_of_festival_scope(
+              {"name": "Shop: Sombrero", "region": "Sand Kingdom", "category": ["Shop"]}))
+    check("shop checks get their own node",
+          kingdom_for({"name": "Shop: Sombrero", "region": "Sand Kingdom"}) == "Crazy Cap")
+    check("talkatoo skips shop checks",
+          not location_blocked_by_talkatoo(
+              {"name": "Shop: Sombrero", "region": "Sand Kingdom"}))
+
+    # Seed options
+    check("dnf kingdom pass",
+          to_dnf(parse_requires("{KingdomPass(Bowser's)}")) == [["$kingdom_pass|Bowser's"]])
+    check("dnf goal moons",
+          to_dnf(parse_requires("{GoalMoons(dark_side)}")) == [["$goal_moons|dark_side"]])
+    CAPTURE_NAMES[:] = ["T-Rex", "Pokio"]
+    check("dnf all captures",
+          to_dnf(parse_requires("{AllCaptures()}")) == [["$capturesanity_off"], ["t_rex", "pokio"]])
+    CAPTURE_NAMES.clear()
 
     # Talkatoo% gate: only non-progression, non-victory, non-capture moons.
     check("talkatoo blocks plain moon",

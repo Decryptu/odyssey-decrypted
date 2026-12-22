@@ -654,6 +654,28 @@ public:
     // void* to keep this header free of game-side dependencies.
     std::atomic<void*> scene_cache{nullptr};
 
+    // Slot options from `seed_rules`. Written by the socket worker.
+    std::atomic<int> kingdom_order{kKingdomOrderLinear};
+    std::atomic<std::uint32_t> kingdom_passes{0};  // one bit per kingdomBit
+    std::atomic<int> dark_side_moons{0};           // 0 = the game's own total
+    std::atomic<int> darker_side_moons{0};
+    std::atomic<bool> shop_checks{false};
+    std::atomic<bool> coin_link{false};
+
+    // Effects wait here for live gameplay. The bridge sends one at a time and
+    // repeats it after a reconnect.
+    SpscRing<Effect, 8> inbound_effects;
+    SpscRing<EffectDone, 8> outbound_effect_done;
+    std::atomic<int> outbound_coin_delta{0};
+    // Set on save load: the next coin count belongs to another save.
+    std::atomic<bool> coin_baseline_stale{false};
+    // True once this save's snapshot went out.
+    std::atomic<bool> snapshot_sent{false};
+
+    // Frame thread only.
+    std::int64_t cappy_trap_until_ms = 0;
+    std::int64_t last_spin_input_ms = 0;  // last time Mario could throw Cappy
+
     // M6 phase B follow-up — pending capture grants awaiting GameDataHolder.
     //
     // When an AP capture ItemMsg drains in applyOnFrame BEFORE DrawMainHook

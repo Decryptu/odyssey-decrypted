@@ -91,3 +91,12 @@ _ZN4sead14SafeStringBaseIcEaSERKS1_ = 0x956a00
 
 // GrowSeedInstantHook
 _ZN2rs17getGrowFlowerTimeEPKN2al9LiveActorEPKNS0_11PlacementIdE = 0x4dd230
+
+// Seed options: coins, checkpoint trap, kingdom forks, goal moon totals
+_ZN12GameDataFile7addCoinEi = 0x4cc1c0
+_ZN16GameDataFunction7subCoinE20GameDataHolderWriteri = 0x4d4f40
+_ZN16GameDataFunction10getCoinNumE22GameDataHolderAccessor = 0x4d4f50
+_ZN16GameDataFunction19missAndRestartStageE20GameDataHolderWriter = 0x4d3050
+_ZNK14GameDataHolder18findUnlockShineNumEPbi = 0x4dbe90
+_ZNK16GameProgressData13isUnlockWorldEi = 0x4e0ee0
+_ZNK11PlayerInput16isTriggerSpinCapEv = 0x3efb60

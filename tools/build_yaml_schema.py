@@ -11,7 +11,9 @@ AP_JSON = ROOT / "apworld" / "smo_archipelago" / "archipelago.json"
 OUT_PATH = ROOT / "site" / "yaml-schema.json"
 
 GROUP_META = [
-    ("core", "Core & Gameplay Modes", "Victory goal, capturesanity, Talkatoo mode, kingdom sweep, difficulty, and death link."),
+    ("core", "Core & Gameplay Modes", "Victory goal, kingdom order, capturesanity, shop checks, Talkatoo mode, kingdom sweep, and difficulty."),
+    ("goal_moons", "Goal Moon Totals", "Moons needed for the Dark Side, Darker Side and Moon Hunt goals. Other goals ignore these."),
+    ("links", "Traps & Links", "Traps in place of filler, and sharing deaths, coins or energy with other players."),
     ("peace", "Kingdom Peace Moons", "Toggle post-story / peace-state moons for each kingdom."),
     ("clusters", "Moon Clusters", "Toggle optional high-effort moon clusters (minigames, hint art, long courses, etc.)."),
     ("counts", "Per-Kingdom Moon Caps", "Cap how many Power/Multi-Moons for each kingdom enter the item pool (excess becomes filler)."),
@@ -39,6 +41,25 @@ PRESETS = [
         "summary": "Full game with all captures shuffled into the multiworld pool.",
         "values": {
             "capturesanity": True,
+        },
+    },
+    {
+        "id": "moon_hunt",
+        "name": "Moon Hunt",
+        "summary": "Win by receiving 150 moons, with the kingdom forks open in any order.",
+        "values": {
+            "goal": "moon_hunt",
+            "kingdom_order": "open_forks",
+        },
+    },
+    {
+        "id": "explorer",
+        "name": "Kingdom Passes",
+        "summary": "Find a pass before each new kingdom, with Crazy Cap checks and a few traps.",
+        "values": {
+            "kingdom_order": "kingdom_passes",
+            "shop_checks": True,
+            "filler_traps": 25,
         },
     },
     {
@@ -80,6 +101,10 @@ def classify_group(key: str) -> str:
         return "peace"
     if key.startswith("include_"):
         return "clusters"
+    if key in ("dark_side_moons", "darker_side_moons", "moon_hunt_moons"):
+        return "goal_moons"
+    if key in ("filler_traps", "ring_link", "energy_link"):
+        return "links"
     if key.endswith("_moon_count"):
         return "counts"
     return "core"
@@ -158,7 +183,7 @@ def parse_options() -> list[dict]:
     result.append({
         "key": "death_link",
         "display_name": "Death Link",
-        "group": "core",
+        "group": "links",
         "type": "toggle",
         "default": False,
         "description": "When you die, everyone else with Death Link enabled dies too (and vice versa).",

@@ -27,7 +27,10 @@ SHARED_PEACE_CATEGORY = "Snow/Seaside Peace"
 # Use this if you want to override the default behavior of is_option_enabled
 # Return True to enable the category, False to disable it, or None to use the default behavior
 def before_is_category_enabled(multiworld: MultiWorld, player: int, category_name: str) -> Optional[bool]:
-    from ..Helpers import is_option_enabled
+    from ..Helpers import get_option_value, is_option_enabled
+
+    if category_name == "Kingdom Pass":
+        return get_option_value(multiworld, player, "kingdom_order") == 2
 
     if category_name == SHARED_PEACE_CATEGORY:
         # "Secret Path to Lake Lamode!" and "Secret Path to the Steam Gardens!"

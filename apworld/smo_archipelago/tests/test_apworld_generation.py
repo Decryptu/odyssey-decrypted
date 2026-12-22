@@ -211,6 +211,29 @@ def _moon_count_with_peace_off() -> dict[str, object]:
     return overrides
 
 
+def _new_feature_cases() -> list[tuple[str, dict[str, object]]]:
+    """Goals, routes, shop checks and traps, alone and stacked."""
+    return [
+        ("dark_side_goal", {"goal": "dark_side"}),
+        ("darker_side_goal", {"goal": "darker_side"}),
+        ("moon_hunt_goal", {"goal": "moon_hunt"}),
+        # More moons than the trimmed pool holds: the generator lowers the goal.
+        ("moon_hunt_unreachable", {**_moon_count_with_peace_off(), "goal": "moon_hunt",
+                                   "moon_hunt_moons": 400}),
+        ("open_forks", {"kingdom_order": "open_forks"}),
+        ("kingdom_passes", {"kingdom_order": "kingdom_passes"}),
+        ("kingdom_passes_festival", {"kingdom_order": "kingdom_passes", "goal": "festival",
+                                     "shop_checks": True}),
+        ("kingdom_passes_talkatoo", {"kingdom_order": "kingdom_passes", "talkatoo_mode": True,
+                                     "shop_checks": True}),
+        ("shop_checks", {"shop_checks": True}),
+        ("all_traps", {"filler_traps": 100, "shop_checks": True}),
+        ("everything", {"goal": "darker_side", "kingdom_order": "kingdom_passes",
+                        "shop_checks": True, "filler_traps": 50, "ring_link": True,
+                        "energy_link": True}),
+    ]
+
+
 def _build_scenarios() -> list[tuple[str, dict[str, bool]]]:
     fast = os.environ.get("SMOAP_GEN_TEST_FAST") == "1"
     if fast:
@@ -222,6 +245,7 @@ def _build_scenarios() -> list[tuple[str, dict[str, bool]]]:
             # greedy permutation builder is caught even on the fast run.
             ("talkatoo_mode", {"talkatoo_mode": True}),
             ("moon_count_all_floor", _moon_count_all_floor()),
+            *_new_feature_cases(),
         ]
     return [
         ("all_on", _all_on()),
@@ -231,6 +255,7 @@ def _build_scenarios() -> list[tuple[str, dict[str, bool]]]:
         ("moon_count_all_floor", _moon_count_all_floor()),
         ("moon_count_cascade_floor", {"cascade_moon_count": MOON_COUNT_FLOORS["cascade_moon_count"]}),
         ("moon_count_with_peace_off", _moon_count_with_peace_off()),
+        *_new_feature_cases(),
         *_individual_off_cases(),
     ]
 

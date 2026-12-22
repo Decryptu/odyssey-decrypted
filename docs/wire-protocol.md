@@ -29,6 +29,12 @@ Single persistent TCP connection. Each message is one line of UTF-8 JSON termina
 // bridge skips Channel A entirely when seq is absent.
 {"t":"check","kind":"moon","kingdom":"Cascade","shine_id":"Our First Power Moon","seq":17}
 {"t":"check","kind":"capture","cap":"Goomba"}
+// A bought Crazy Cap item, only when seed_rules.shop_checks is on. stage_name is
+// the game's item list (cap, clothes, gift, sticker) and object_id the internal
+// item name; client/shop_checks.py maps the pair to a location. Everything the
+// save has bought is reported after its snapshot, so purchases made while the
+// client was closed are caught up.
+{"t":"check","kind":"shop","stage_name":"cap","object_id":"MarioPoncho"}
 
 // Status hint for the tracker (no behavioral effect).
 {"t":"status","kingdom":"Metro","scenario":2,"moons_collected":47}
@@ -48,6 +54,14 @@ Single persistent TCP connection. Each message is one line of UTF-8 JSON termina
 // Goal completed (Bowser defeated / credits triggered). Idempotent — Switch
 // only sends once per save.
 {"t":"goal"}
+
+// The effect with this seq was applied. For coins, amount is the change left
+// after clamping the counter to 0..9999.
+{"t":"effect_done","seq":1731536401,"amount":50}
+
+// Mario's coin counter changed in normal play, at most one message per 0.5 s.
+// Coins from an effect are not included. Only when seed_rules.coin_link is on.
+{"t":"coin_delta","delta":-10}
 
 // Liveness check; bridge replies with pong.
 {"t":"ping","ts_ms":1731536400000}
@@ -204,6 +218,22 @@ is a no-op.
 // the save. Each message replaces the previous set; a `talkatoo_pool` message
 // with enabled=false clears it. Sent after AP Connected and on HELLO replay.
 {"t":"talkatoo_premark","uids":[12,47,1166]}
+
+// Slot options the mod enforces. Each message replaces the previous one. Sent
+// after AP Connected, on HELLO replay, and when a Kingdom Pass arrives.
+//   kingdom_order: 0 linear, 1 open_forks, 2 kingdom_passes
+//   passes: owned passes, in Switch-form kingdom names
+//   dark_side_moons / darker_side_moons: 0 keeps the game's own total
+{"t":"seed_rules","kingdom_order":2,"passes":["Bowser","Lake"],
+ "dark_side_moons":250,"darker_side_moons":0,"shop_checks":true,"coin_link":false}
+
+// Apply one filler or trap effect once Mario is in live gameplay. One is in
+// flight at a time: the bridge waits for effect_done, and resends the same seq
+// after a reconnect. A seq the Switch applied last is only acknowledged again.
+//   coins: amount may be negative    life_up: no amount
+//   damage: amount = health, never the last one
+//   cappy: amount = seconds without cap throws    checkpoint: no amount
+{"t":"effect","seq":1731536401,"kind":"coins","amount":50}
 ```
 
 ## State machines
@@ -226,6 +256,13 @@ Switch side: LISTEN ─→ ACCEPTED ─→ HELLO_OK ─→ READY
 - `check`: dedupe by FNV-1a(message body) on the Switch. Server idempotent regardless.
 - `item`: moon flag writes are no-op if already set; capture / kingdom bits set unconditionally; `other` is UI-only.
 - `goal`: `ApState::goal_sent` flag, set after first send; AP server is idempotent on `StatusUpdate(CLIENT_GOAL)`.
+
+- `effect`: the number of received items already applied is kept in AP data storage under `smo_effects_<team>_<slot>`, so a client restart or a move to another PC doesn't repeat coins or traps.
+
+## Coin sharing with other games
+
+- **RingLink**: `coin_delta` becomes a `Bounce` with the `RingLink` tag. Incoming amounts are summed into one coins effect. Coins that change while the client is closed are not shared.
+- **EnergyLink**: the pool is the standard `EnergyLink<team>` key. One coin is worth 10,000,000 J (`ENERGY_PER_COIN` in `client/effects.py`).
 
 ## Future-compatible fields
 

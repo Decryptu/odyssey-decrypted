@@ -66,4 +66,13 @@ void tickPendingWarp() {
     SMOAP_LOG_INFO("[warp] DemoWorldWarp + latch -> '%s' (PC /warp)", stage);
 }
 
+// Checkpoint trap: the restart the game does after a death, without the death.
+// missAndRestartStage only sets the next stage, like the warp above.
+void restartFromCheckpoint(void* game_data_holder) {
+    auto* holder = reinterpret_cast<GameDataHolder*>(game_data_holder);
+    GameDataFunction::missAndRestartStage(GameDataHolderWriter(holder));
+    holder->setStageChanging();
+    SMOAP_LOG_INFO("[effect] back to the last checkpoint");
+}
+
 }  // namespace smoap::game

@@ -75,7 +75,21 @@ FESTIVAL_ITEMS_TO_DROP = frozenset({
     "Lava Bubble", "Volbonan", "Hammer Bro", "Meat", "Fire Piranha Plant",
     "Pokio", "Jizo", "Bowser Statue", "Parabones", "Banzai Bill",
     "Chargin' Chuck",
+    "Snow Kingdom Pass", "Seaside Kingdom Pass", "Luncheon Kingdom Pass",
+    "Bowser's Kingdom Pass", "Moon Kingdom Pass",
 })
+
+# Goal option value -> the moon-total options that goal is gated on, in the
+# order the game checks them.
+MOON_GOAL_OPTIONS = {
+    2: ("dark_side_moons",),
+    3: ("dark_side_moons", "darker_side_moons"),
+    4: ("moon_hunt_moons",),
+}
+
+# Advancement items may fill at most this share of the slot's open locations
+# when moons are promoted for a moon-count goal. A denser pool makes fill fail.
+MOON_GOAL_MAX_DENSITY = 0.9
 
 ########################################################################################
 ## Order of method calls when the world generates:
@@ -141,6 +155,50 @@ def _demote_surplus_kingdom_moons(item_pool: list) -> None:
             it.classification = ItemClassification.useful
 
 
+def _promote_moons_for_goal(item_pool: list, world: World, multiworld: MultiWorld, player: int) -> None:
+    """Make enough moons progression for a moon-count goal to be in logic.
+
+    Logic only counts progression items, and the demotion above leaves just the
+    moons each kingdom gate needs. Multi-Moons go first because each is worth 3.
+    If the pool can't hold the configured total, the option is lowered to what it
+    can, which also puts the real number in slot data for the client and mod.
+    """
+    names = MOON_GOAL_OPTIONS.get(get_option_value(multiworld, player, "goal"))
+    if not names:
+        return
+    options = [getattr(world.options, name) for name in names]
+    if len(options) == 2:
+        options[1].value = max(options[0].value, options[1].value)
+    need = max(option.value for option in options)
+
+    def worth(item) -> int:
+        return 3 if item.name.endswith("Multi-Moon") else 1
+
+    moon_names = set(world.item_name_groups["Moon"])
+    advancement = sum(item.advancement for item in item_pool)
+    limit = int(len(multiworld.get_unfilled_locations(player)) * MOON_GOAL_MAX_DENSITY)
+    total = sum(worth(item) for item in item_pool if item.advancement and item.name in moon_names)
+    total += sum(worth(item) for item in multiworld.precollected_items[player]
+                 if item.advancement and item.name in moon_names)
+
+    spare = [item for item in item_pool if item.name in moon_names and not item.advancement]
+    world.random.shuffle(spare)
+    spare.sort(key=worth, reverse=True)
+    for item in spare:
+        if total >= need or advancement >= limit:
+            break
+        item.classification = ItemClassification.progression_skip_balancing
+        total += worth(item)
+        advancement += 1
+
+    for option in options:
+        if option.value > total:
+            logging.warning(
+                "%s (%s): %s lowered from %d to %d; the pool has no room for more moons.",
+                world.game, multiworld.get_player_name(player), option.display_name, option.value, total)
+            option.value = total
+
+
 # The item pool before starting items are processed, in case you want to see the raw item pool at that stage
 def before_create_items_starting(item_pool: list, world: World, multiworld: MultiWorld, player: int) -> list:
     # Under the festival goal, post-Metro locations are removed in
@@ -203,6 +261,7 @@ def after_create_items(item_pool: list, world: World, multiworld: MultiWorld, pl
     # the default goal still benefits from the demotion (which is what the
     # `all_off` peace-toggle scenarios rely on).
     _demote_surplus_kingdom_moons(item_pool)
+    _promote_moons_for_goal(item_pool, world, multiworld, player)
     return item_pool
 
 # Called before rules for accessing regions and locations are created.

@@ -1,6 +1,6 @@
 from typing import Optional
 from worlds.AutoWorld import World
-from ..Helpers import clamp, get_items_with_value, is_option_enabled
+from ..Helpers import clamp, get_items_with_value, get_option_value, is_option_enabled
 from BaseClasses import MultiWorld, CollectionState
 
 import re
@@ -202,6 +202,38 @@ def KingdomMoons(world: World, multiworld: MultiWorld, state: CollectionState, p
         return False  # pool too small to satisfy N from this kingdom alone
     return clauses[0] if len(clauses) == 1 else "(" + " OR ".join(clauses) + ")"
 
+def OpenForks(world: World, multiworld: MultiWorld, state: CollectionState, player: int):
+    """Either branch may be played first at the Sand and Metro forks. Also true
+    with kingdom passes, where the passes decide which branch opens first."""
+    return get_option_value(multiworld, player, "kingdom_order") != 0
+
+def KingdomPass(world: World, multiworld: MultiWorld, state: CollectionState, player: int, kingdom: str):
+    """The kingdom's pass item, when kingdom_order is kingdom_passes."""
+    if get_option_value(multiworld, player, "kingdom_order") != 2:
+        return True
+    return f"|{kingdom.strip()} Kingdom Pass|"
+
+def GoalMoons(world: World, multiworld: MultiWorld, state: CollectionState, player: int, kind: str):
+    """Enough moons from any kingdom for a moon-count goal. `kind` is
+    dark_side, darker_side or moon_hunt and names the `<kind>_moons` option.
+    A Multi-Moon counts as 3, as it does in the game."""
+    need = get_option_value(multiworld, player, f"{kind.strip()}_moons")
+    total = 0
+    for name in world.item_name_groups["Moon"]:
+        count = state.count(name, player)
+        if count:
+            total += count * (3 if name.endswith("Multi-Moon") else 1)
+            if total >= need:
+                return True
+    return False
+
+def AllCaptures(world: World, multiworld: MultiWorld, state: CollectionState, player: int):
+    """Every capture item in the pool. Darker Side uses most of them in one run."""
+    if not is_option_enabled(multiworld, player, "capturesanity"):
+        return True
+    counts = world.get_item_counts()
+    return all(state.has(name, player) for name in world.item_name_groups["Capture"] if counts.get(name, 0))
+
 def RegionalCap(world: World, multiworld: MultiWorld, state: CollectionState, player: int):
     """can the player get regional coins in cap"""
     if is_option_enabled(multiworld, player, "capturesanity"):
@@ -233,7 +265,7 @@ def RegionalWooded(world: World, multiworld: MultiWorld, state: CollectionState,
 def RegionalLost(world: World, multiworld: MultiWorld, state: CollectionState, player: int):
     """can the player get regional coins in lost"""
     if is_option_enabled(multiworld, player, "capturesanity"):
-        return "|Wall Jump|"
+        return "|Tropical Wiggler|"
     return True
 
 def RegionalMetro(world: World, multiworld: MultiWorld, state: CollectionState, player: int):

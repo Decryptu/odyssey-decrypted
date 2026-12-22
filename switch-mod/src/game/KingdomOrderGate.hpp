@@ -38,6 +38,10 @@ struct OrderGateDecision {
     // fields are nullptr.
     bool blocked = false;
 
+    // True when blocked because the player lacks the kingdom's pass item. The
+    // redirect then goes back to Cascade rather than to a prerequisite.
+    bool missing_pass = false;
+
     // Apworld kingdom short name ("Lake", "Snow"). nullptr when !blocked.
     const char* required_kingdom_short = nullptr;
 
