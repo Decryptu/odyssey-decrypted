@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "package_version": "0.4.0",
+      "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.4.0/smo-poptracker-v0.4.0.zip",
+      "sha256": "d05fbe6ddfcff1cba272ab04152ecc35601139f4684308927b4e73ebeb758a8d",
+      "changelog": [
+        "Supports the new goals, open kingdom order, Kingdom Passes and Crazy Cap checks. Use it with seeds made on v0.4.0."
+      ]
+    },
+    {
       "package_version": "0.3.0",
       "download_url": "https://github.com/Decryptu/odyssey-decrypted/releases/download/v0.3.0/smo-poptracker-v0.3.0.zip",
       "sha256": "1aa76db02342e31351266c88b5be7beb41eba971ee53232a96bbb7b14f8e04d4",
