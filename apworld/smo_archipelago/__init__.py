@@ -1,5 +1,6 @@
 import logging
 import typing
+from collections import Counter
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -27,7 +28,7 @@ from .Rules import set_rules
 from .Options import odyssey_decrypted_options_data
 from .Helpers import is_option_enabled, is_item_enabled, get_option_value
 
-from BaseClasses import ItemClassification, Tutorial, Item
+from BaseClasses import ItemClassification, MultiWorld, Tutorial, Item
 from Options import PerGameCommonOptions
 from worlds.AutoWorld import World, WebWorld
 
@@ -127,14 +128,17 @@ class SMOWorld(World):
     item_name_to_item = item_name_to_item
     item_name_groups = item_name_groups
 
-    item_counts = {}
-    start_inventory = {}
-
     location_id_to_name = location_id_to_name
     location_name_to_id = location_name_to_id
     location_name_to_location = location_name_to_location
     location_name_groups = location_name_groups
     victory_names = victory_names
+
+    def __init__(self, multiworld: MultiWorld, player: int):
+        super().__init__(multiworld, player)
+        # Per world, so a second generation in the same process starts fresh.
+        self.item_counts: dict[int, dict[str, int]] = {}
+        self.start_inventory: dict[str, int] = {}
 
     def interpret_slot_data(self, slot_data: dict[str, any]):
         #this is called by tools like UT
@@ -503,8 +507,8 @@ class SMOWorld(World):
         if player is None:
             player = self.player
         if not self.item_counts.get(player, {}) or reset:
-            real_pool = self.multiworld.get_items()
-            self.item_counts[player] = {i.name: real_pool.count(i) for i in real_pool if i.player == player}
+            self.item_counts[player] = dict(Counter(
+                i.name for i in self.multiworld.get_items() if i.player == player))
         return self.item_counts.get(player)
 
 ###

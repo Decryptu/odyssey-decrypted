@@ -45,7 +45,7 @@ def owned_counts_from_item_names(names: Iterable[str]) -> dict[str, int]:
 
 def _infix_to_postfix(expr: str) -> str:
     """Shunting-yard over a string of ``0`` ``1`` ``&`` ``|`` ``!`` ``(``
-    ``)``. Port of ``Rules.infix_to_postfix`` (same precedence). Any other
+    ``)``, with the precedence of ``Rules._compile_expression``. Any other
     character is ignored — callers strip whitespace and resolve atoms to
     ``0``/``1`` first, so only operators and literals remain."""
     prec = {"&": 2, "|": 2, "!": 3}
@@ -71,9 +71,8 @@ def _infix_to_postfix(expr: str) -> str:
 
 
 def _eval_postfix(expr: str) -> bool:
-    """Evaluate a postfix boolean string. Port of
-    ``Rules.evaluate_postfix``. Empty/degenerate input is treated as
-    True (no constraint)."""
+    """Evaluate a postfix boolean string. Empty/degenerate input
+    is treated as True (no constraint)."""
     stack: list[bool] = []
     for c in expr:
         if c == "0":

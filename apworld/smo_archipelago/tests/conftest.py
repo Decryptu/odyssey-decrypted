@@ -55,6 +55,13 @@ _PREREQ_CACHE_ATTRS = (
 
 
 @pytest.fixture(autouse=True)
+def _isolate_user_data(tmp_path_factory, monkeypatch):
+    """Keep tests off the developer's real maps, setup state and save bindings.
+    Without this, results depend on whether the setup wizard has been run."""
+    monkeypatch.setenv("APPDATA", str(tmp_path_factory.mktemp("appdata")))
+
+
+@pytest.fixture(autouse=True)
 def _isolate_prereqs_caches():
     """Snapshot prereqs module-level resolver caches before each test and
     restore after. Prevents cross-test pollution when a test triggers

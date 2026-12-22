@@ -92,6 +92,7 @@ function zoom(factor, cx, cy) {
   const v = state.view;
   const next = Math.min(Math.max(v.scale * factor, 0.5), 60);
   const f = next / v.scale;
+  showTip(null);
   state.view = { scale: next, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
   draw();
 }
@@ -108,7 +109,13 @@ function visible(m) {
 }
 
 let pins = [];
-async function draw() {
+let frame = 0;
+/** Redraws once per frame, however often the view changes. */
+function draw() {
+  frame ||= requestAnimationFrame(() => { frame = 0; paint(); });
+}
+
+async function paint() {
   const k = kingdom();
   const rect = view.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
@@ -186,31 +193,59 @@ function showTip(p) {
     tip.append(row);
   }
   tip.hidden = false;
-  tip.style.left = `${p.px + 14}px`;
-  tip.style.top = `${p.py + 14}px`;
+  // Right and below the pin, or on the other side near an edge.
+  const place = (at, size, room) => Math.max(4, at + 14 + size > room ? at - 14 - size : at + 14);
+  tip.style.left = `${place(p.px, tip.offsetWidth, view.clientWidth)}px`;
+  tip.style.top = `${place(p.py, tip.offsetHeight, view.clientHeight)}px`;
 }
 
-let drag = null;
-view.addEventListener("pointerdown", ev => {
-  drag = { x: ev.clientX, y: ev.clientY, vx: state.view.x, vy: state.view.y };
-  view.setPointerCapture(ev.pointerId);
-});
-view.addEventListener("pointermove", ev => {
-  if (drag) {
-    state.view.x = drag.vx + ev.clientX - drag.x;
-    state.view.y = drag.vy + ev.clientY - drag.y;
-    draw();
-    return;
-  }
-  const p = hit(ev);
+function setHover(p) {
   if ((p?.m ?? null) !== state.hover) {
     state.hover = p?.m ?? null;
     draw();
   }
   showTip(p);
+}
+
+const pointers = new Map(); // pointer id -> last position
+let moved = 0;
+view.addEventListener("pointerdown", ev => {
+  if (!pointers.size) moved = 0;
+  pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  view.setPointerCapture(ev.pointerId);
 });
-view.addEventListener("pointerup", () => { drag = null; });
-view.addEventListener("pointerleave", () => { state.hover = null; showTip(null); draw(); });
+view.addEventListener("pointermove", ev => {
+  const last = pointers.get(ev.pointerId);
+  if (!last) {
+    setHover(hit(ev));
+    return;
+  }
+  const dx = ev.clientX - last.x;
+  const dy = ev.clientY - last.y;
+  moved += Math.hypot(dx, dy);
+  if (moved > 4) setHover(null);
+  // Each finger moves the view by its share, so two fingers pan and pinch.
+  state.view.x += dx / pointers.size;
+  state.view.y += dy / pointers.size;
+  const other = [...pointers].find(([id]) => id !== ev.pointerId)?.[1];
+  if (other) {
+    const rect = view.getBoundingClientRect();
+    const before = Math.hypot(last.x - other.x, last.y - other.y);
+    const after = Math.hypot(ev.clientX - other.x, ev.clientY - other.y);
+    zoom(after / Math.max(before, 1), (ev.clientX + other.x) / 2 - rect.left, (ev.clientY + other.y) / 2 - rect.top);
+  }
+  last.x = ev.clientX;
+  last.y = ev.clientY;
+  draw();
+});
+view.addEventListener("pointerup", ev => {
+  // A tap shows what a mouse shows on hover.
+  if (pointers.delete(ev.pointerId) && moved <= 4) setHover(hit(ev));
+});
+view.addEventListener("pointercancel", ev => pointers.delete(ev.pointerId));
+view.addEventListener("pointerleave", ev => {
+  if (ev.pointerType === "mouse") setHover(null);
+});
 view.addEventListener("wheel", ev => {
   ev.preventDefault();
   const rect = view.getBoundingClientRect();
@@ -226,11 +261,12 @@ view.addEventListener("keydown", ev => {
   else if (ev.key === "ArrowDown") state.view.y -= step;
   else return;
   ev.preventDefault();
+  setHover(null);
   draw();
 });
 $("zoom-in").onclick = () => zoom(1.4);
 $("zoom-out").onclick = () => zoom(1 / 1.4);
-$("zoom-reset").onclick = () => { fit(); draw(); };
+$("zoom-reset").onclick = () => { setHover(null); fit(); draw(); };
 new ResizeObserver(() => { if (state.data) draw(); }).observe(view);
 
 // ---------- lists ----------
@@ -292,7 +328,7 @@ function renderLists() {
 
 function selectKingdom(i) {
   state.kingdom = i;
-  state.hover = null;
+  setHover(null);
   fit();
   renderLists();
   draw();
@@ -318,13 +354,18 @@ function setStatus(kind, message) {
   const el = $("room-status");
   el.textContent = message;
   el.dataset.kind = kind;
+}
+
+function onRoomStatus(kind, message) {
+  setStatus(kind, message);
   const live = kind === "connected" || kind === "connecting" || kind === "retrying";
   $("room-connect").hidden = live;
   $("room-disconnect").hidden = !live;
+  if (!live) state.live = false;
 }
 
 const tracker = new RoomTracker({
-  onStatus: setStatus,
+  onStatus: onRoomStatus,
   onChange: s => {
     state.live = true;
     state.checked = s.checked;
@@ -355,7 +396,7 @@ $("room-disconnect").onclick = () => tracker.disconnect();
 let spoiler = [];
 $("spoiler-file").addEventListener("change", async ev => {
   const file = ev.target.files?.[0];
-  if (!file) return;
+  if (!file || !state.data) return;
   const known = new Set([...state.data.kingdoms.flatMap(k => k.moons.map(m => m.name)), ...state.data.unplaced]);
   try {
     spoiler = parseSpoiler(await file.text(), known);
@@ -368,7 +409,8 @@ $("spoiler-file").addEventListener("change", async ev => {
   for (const p of spoiler) select.append(new Option(p.name || "Player", p.name));
   $("spoiler-player-row").hidden = spoiler.length < 2;
   useSpoiler(0);
-  setStatus("idle", `Spoiler loaded: hover a moon to see what it holds.${state.live ? "" : " Connect to a room to follow what is found."}`);
+  // Live tracking already shows the items, and its status matters more.
+  if (!state.live) setStatus("idle", "Spoiler loaded: hover a moon to see what it holds. Connect to a room to follow what is found.");
 });
 $("spoiler-player").addEventListener("change", ev => useSpoiler(ev.target.selectedIndex));
 function useSpoiler(i) {
@@ -383,12 +425,24 @@ for (const radio of document.querySelectorAll('input[name="show"]')) {
 $("map-search").addEventListener("input", ev => { state.query = ev.target.value.trim().toLowerCase(); refresh(); });
 
 // Recent pins fade back after a minute.
-setInterval(() => { if (state.recent.size) draw(); }, 5000);
+setInterval(() => {
+  if (!state.recent.size) return;
+  const now = Date.now();
+  for (const [name, at] of state.recent) if (now - at >= 60000) state.recent.delete(name);
+  draw();
+}, 5000);
 
 // ---------- start ----------
 
-const res = await fetch("./data/map.json");
-state.data = await res.json();
+try {
+  const res = await fetch("./data/map.json");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  state.data = await res.json();
+} catch (err) {
+  $("kingdom-title").textContent = "The map could not be loaded";
+  setStatus("error", `Reload the page to try again (${err.message}).`);
+  throw err;
+}
 const saved = load();
 $("room-address").value = saved.address ?? "";
 $("room-slot").value = saved.slot ?? "";

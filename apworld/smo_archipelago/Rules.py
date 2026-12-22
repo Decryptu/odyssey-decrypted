@@ -1,9 +1,9 @@
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Callable
 from worlds.generic.Rules import set_rule
 from .Regions import regionMap
 from .hooks import Rules
 from BaseClasses import MultiWorld, CollectionState
-from .Helpers import clamp, is_item_enabled, get_items_with_value, is_option_enabled
+from .Helpers import clamp, is_option_enabled
 from worlds.AutoWorld import World
 
 import re
@@ -12,162 +12,194 @@ import math
 if TYPE_CHECKING:
     from . import SMOWorld
 
-def infix_to_postfix(expr, location):
-    prec = {"&": 2, "|": 2, "!": 3}
+_FUNCTION_CALL = re.compile(r'\{(\w+)\(([^)]*)\)\}')
+_ITEM_ATOM = re.compile(r'\|[^|]+\|')
 
-    stack = []
-    postfix = ""
+Rule = Callable[[CollectionState], bool]
+
+
+class _StateNeeded(Exception):
+    """A rule function looked at the state while its rule was being compiled."""
+
+
+class _NoState:
+    """Stands in for the state at compile time, to spot functions that need it."""
+
+    def __getattr__(self, name: str):
+        raise _StateNeeded(name)
+
+
+def _always(state: CollectionState) -> bool:
+    return True
+
+
+def _never(state: CollectionState) -> bool:
+    return False
+
+
+def _both(a: Rule, b: Rule) -> Rule:
+    if a is _never or b is _never:
+        return _never
+    if a is _always:
+        return b
+    if b is _always:
+        return a
+    return lambda state: a(state) and b(state)
+
+
+def _either(a: Rule, b: Rule) -> Rule:
+    if a is _always or b is _always:
+        return _always
+    if a is _never:
+        return b
+    if b is _never:
+        return a
+    return lambda state: a(state) or b(state)
+
+
+def _negate(a: Rule) -> Rule:
+    if a is _always:
+        return _never
+    if a is _never:
+        return _always
+    return lambda state: not a(state)
+
+
+def _required_count(text: str, in_pool: int) -> int:
+    """An item count: a number, `all`, `half` or `N%` of what the pool holds."""
+    if text.lower() == 'all':
+        return in_pool
+    if text.lower() == 'half':
+        return int(in_pool / 2)
+    if text.endswith('%') and len(text) > 1:
+        return math.ceil(in_pool * clamp(float(text[:-1]) / 100, 0, 1))
+    return int(text)
+
+
+def _compile_item(world: "SMOWorld", player: int, atom: str, area) -> Rule:
+    """Compile one `|Item:count|` or `|@Category:count|`."""
+    name, *rest = atom.lstrip('|@$').rstrip('|').split(":")
+    if rest:
+        name = name.strip()
+    count_text = rest[0].strip() if rest else "1"
+    pool = world.get_item_counts()
+
+    if '|@' in atom:
+        names = [item["name"] for item in world.item_name_to_item.values() if name in item.get("category", [])]
+        if not names:
+            return _never
+        in_pool = sum(pool.get(n, 0) for n in names)
+    else:
+        names = [name]
+        in_pool = pool.get(name, 0)
 
     try:
-        for c in expr:
-            if c.isnumeric():
-                postfix += c
-            elif c in prec:
-                while stack and stack[-1] != "(" and prec[c] <= prec[stack[-1]]:
-                    postfix += stack.pop()
-                stack.append(c)
-            elif c == "(":
-                stack.append(c)
+        count = _required_count(count_text, in_pool)
+    except ValueError as e:
+        raise ValueError(f"Invalid item count `{name}` in {area}.") from e
+
+    if count <= 0:
+        return _always
+    if len(names) == 1:
+        return lambda state: state.has(name, player, count)
+    return lambda state: sum(state.count(n, player) for n in names) >= count
+
+
+def _compile_expression(world: "SMOWorld", player: int, text: str, area) -> Rule:
+    """Compile a `requires` string whose functions are already resolved.
+
+    AND and OR have the same precedence and group from the left, so
+    `A OR B AND C` means `(A OR B) AND C`.
+    """
+    atoms = _ITEM_ATOM.findall(text)
+    # Hide the items first: their names may contain operator words.
+    text = _ITEM_ATOM.sub("\0", text)
+    text = re.sub(r'\bAND\b', '&', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bOR\b', '|', text, flags=re.IGNORECASE)
+
+    next_atom = iter(atoms)
+    operands: list[Rule] = []
+    operators: list[str] = []
+
+    def apply_operator():
+        op = operators.pop()
+        if op == "!":
+            operands.append(_negate(operands.pop()))
+            return
+        right, left = operands.pop(), operands.pop()
+        operands.append(_both(left, right) if op == "&" else _either(left, right))
+
+    try:
+        for c in text:
+            if c == "\0":
+                operands.append(_compile_item(world, player, next(next_atom), area))
+            elif c in "01":
+                operands.append(_always if c == "1" else _never)
+            elif c in "(!":
+                operators.append(c)
+            elif c in "&|":
+                while operators and operators[-1] != "(":
+                    apply_operator()
+                operators.append(c)
             elif c == ")":
-                while stack and stack[-1] != "(":
-                    postfix += stack.pop()
-                stack.pop()
-        while stack:
-            postfix += stack.pop()
-    except Exception:
-        raise KeyError("Invalid logic format for location/region {}.".format(location))
-    return postfix
+                while operators[-1] != "(":
+                    apply_operator()
+                operators.pop()
+        while operators:
+            apply_operator()
+    except IndexError as e:
+        raise KeyError(f"Invalid logic format for location/region {area}.") from e
+    if len(operands) != 1:
+        raise KeyError(f"Invalid logic format for location/region {area}.")
+    return operands[0]
 
-
-def evaluate_postfix(expr: str, location: str) -> bool:
-    stack = []
-    try:
-        for c in expr:
-            if c == "0":
-                stack.append(False)
-            elif c == "1":
-                stack.append(True)
-            elif c == "&":
-                op2 = stack.pop()
-                op1 = stack.pop()
-                stack.append(op1 and op2)
-            elif c == "|":
-                op2 = stack.pop()
-                op1 = stack.pop()
-                stack.append(op1 or op2)
-            elif c == "!":
-                op = stack.pop()
-                stack.append(not op)
-    except Exception:
-        raise KeyError("Invalid logic format for location/region {}.".format(location))
-
-    if len(stack) != 1:
-        raise KeyError("Invalid logic format for location/region {}.".format(location))
-    return stack.pop()
 
 def set_rules(world: "SMOWorld", multiworld: MultiWorld, player: int):
+    compiled: dict[str, Rule] = {}
+
+    def call_function(state: CollectionState, name: str, args: str, area: dict) -> str:
+        func = globals().get(name) or getattr(Rules, name, None)
+        if not callable(func):
+            raise ValueError(f"Invalid function `{name}` in {area}.")
+        result = func(world, multiworld, state, player, *(args.split(",") if args else []))
+        if isinstance(result, bool):
+            return "1" if result else "0"
+        return str(result)
+
+    def compile_expression(text: str, area: dict) -> Rule:
+        if text not in compiled:
+            compiled[text] = _compile_expression(world, player, text, area) if text else _always
+        return compiled[text]
+
+    def compile_requires(requires: str, area: dict) -> Rule:
+        """Most functions only read options and the item pool, so they are
+        resolved here once. The few that read the state run on every check."""
+        needs_state = []
+        text = requires
+        for name, args in _FUNCTION_CALL.findall(requires):
+            call = "{" + name + "(" + args + ")}"
+            try:
+                text = text.replace(call, call_function(_NoState(), name, args, area))
+            except _StateNeeded:
+                needs_state.append((call, name, args))
+        if not needs_state:
+            return compile_expression(text, area)
+
+        def check(state: CollectionState) -> bool:
+            resolved = text
+            for call, name, args in needs_state:
+                resolved = resolved.replace(call, call_function(state, name, args, area))
+            return compile_expression(resolved, area)(state)
+        return check
+
     # this is only called when the area (think, location or region) has a "requires" field that is a string
     def checkRequireStringForArea(state: CollectionState, area: dict):
-        requires_list = area["requires"]
-        # Generate item_counts here so it can be access each time this is called
-        if player not in world.item_counts:
-            real_pool = multiworld.get_items()
-            world.item_counts[player] = {i.name: real_pool.count(i) for i in real_pool if i.player == player}
-
-        # fallback if items_counts[player] not present (will not be accurate to hooks item count)
-        items_counts = world.get_item_counts()
-
-        if requires_list == "":
-            return True
-
-        for item in re.findall(r'\{(\w+)\(([^)]*)\)\}', requires_list):
-            func_name = item[0]
-            func_args = item[1].split(",")
-            if func_args == ['']:
-                func_args.pop()
-
-            func = globals().get(func_name)
-
-            if func is None:
-                func = getattr(Rules, func_name, None)
-
-            if not callable(func):
-                raise ValueError(f"Invalid function `{func_name}` in {area}.")
-
-            result = func(world, multiworld, state, player, *func_args)
-            if isinstance(result, bool):
-                requires_list = requires_list.replace("{" + func_name + "(" + item[1] + ")}", "1" if result else "0")
-            else:
-                requires_list = requires_list.replace("{" + func_name + "(" + item[1] + ")}", str(result))
-
-
-        # parse user written statement into list of each item
-        for item in re.findall(r'\|[^|]+\|', requires_list):
-            require_type = 'item'
-
-            if '|@' in item:
-                require_type = 'category'
-
-            item_base = item
-            item = item.lstrip('|@$').rstrip('|')
-
-            item_parts = item.split(":")  # type: list[str]
-            item_name = item
-            item_count = "1"
-
-
-            if len(item_parts) > 1:
-                item_name = item_parts[0].strip()
-                item_count = item_parts[1].strip()
-
-            total = 0
-
-            if require_type == 'category':
-                category_items = [item for item in world.item_name_to_item.values() if "category" in item and item_name in item["category"]]
-                category_items_counts = sum([items_counts.get(category_item["name"], 0) for category_item in category_items])
-                if item_count.lower() == 'all':
-                    item_count = category_items_counts
-                elif item_count.lower() == 'half':
-                    item_count = int(category_items_counts / 2)
-                elif item_count.endswith('%') and len(item_count) > 1:
-                    percent = clamp(float(item_count[:-1]) / 100, 0, 1)
-                    item_count = math.ceil(category_items_counts * percent)
-                else:
-                    try:
-                        item_count = int(item_count)
-                    except ValueError as e:
-                        raise ValueError(f"Invalid item count `{item_name}` in {area}.") from e
-
-                for category_item in category_items:
-                    total += state.count(category_item["name"], player)
-
-                    if total >= item_count:
-                        requires_list = requires_list.replace(item_base, "1")
-            elif require_type == 'item':
-                item_current_count = items_counts.get(item_name, 0)
-                if item_count.lower() == 'all':
-                    item_count = item_current_count
-                elif item_count.lower() == 'half':
-                    item_count = int(item_current_count / 2)
-                elif item_count.endswith('%') and len(item_count) > 1:
-                    percent = clamp(float(item_count[:-1]) / 100, 0, 1)
-                    item_count = math.ceil(item_current_count * percent)
-                else:
-                    item_count = int(item_count)
-
-                total = state.count(item_name, player)
-
-                if total >= item_count:
-                    requires_list = requires_list.replace(item_base, "1")
-
-            if total <= item_count:
-                requires_list = requires_list.replace(item_base, "0")
-
-        requires_list = re.sub(r'\s?\bAND\b\s?', '&', requires_list, 0, re.IGNORECASE)
-        requires_list = re.sub(r'\s?\bOR\b\s?', '|', requires_list, 0, re.IGNORECASE)
-
-        requires_string = infix_to_postfix("".join(requires_list), area)
-        return (evaluate_postfix(requires_string, area))
+        # Compiled on first use: the item pool isn't final when set_rules runs.
+        requires = area["requires"]
+        rule = compiled.get(requires)
+        if rule is None:
+            rule = compiled[requires] = compile_requires(requires, area)
+        return rule(state)
 
     # this is only called when the area (think, location or region) has a "requires" field that is a dict
     def checkRequireDictForArea(state: CollectionState, area: dict):

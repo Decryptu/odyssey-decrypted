@@ -4,6 +4,7 @@
   const core = window.OdysseyYamlCore;
   let schema = null;
   let activePreset = 'standard';
+  const openGroups = {}; // What the player opened or closed, by group id.
 
   const state = {
     name: 'Mario',
@@ -26,7 +27,7 @@
     for (const [k, v] of Object.entries(preset.values || {})) {
       if (k in state.values) state.values[k] = v;
     }
-    renderPresets();
+    markActivePreset();
     renderGroups();
     updateSidebar();
   }
@@ -34,24 +35,32 @@
   function renderPresets() {
     const grid = $('preset-grid');
     grid.innerHTML = schema.presets.map(p => `
-      <button type="button" class="preset-btn${p.id === activePreset ? ' active' : ''}" data-preset="${p.id}">
+      <button type="button" class="preset-btn" data-preset="${p.id}">
         <strong>${p.name}</strong>
         <span>${p.summary}</span>
       </button>
     `).join('');
+    markActivePreset();
+  }
+
+  function markActivePreset() {
+    $('preset-grid').querySelectorAll('[data-preset]').forEach(b => {
+      b.classList.toggle('active', b.dataset.preset === activePreset);
+      b.setAttribute('aria-pressed', String(b.dataset.preset === activePreset));
+    });
   }
 
   function renderControl(opt) {
     const val = state.values[opt.key];
     if (opt.type === 'toggle') {
-      return `<label class="inline-check"><input type="checkbox" data-opt="${opt.key}" ${val ? 'checked' : ''}><span>${val ? 'On' : 'Off'}</span></label>`;
+      return `<label class="inline-check"><input type="checkbox" data-opt="${opt.key}" aria-label="${opt.display_name}" ${val ? 'checked' : ''}><span>${val ? 'On' : 'Off'}</span></label>`;
     }
     if (opt.type === 'choice') {
       const opts = opt.choices.map(c => `<option value="${c}"${c === val ? ' selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
-      return `<select data-opt="${opt.key}">${opts}</select>`;
+      return `<select data-opt="${opt.key}" aria-label="${opt.display_name}">${opts}</select>`;
     }
     return `<div class="opt-control">
-      <input type="range" data-opt="${opt.key}" min="${opt.min}" max="${opt.max}" value="${val}">
+      <input type="range" data-opt="${opt.key}" aria-label="${opt.display_name}" min="${opt.min}" max="${opt.max}" value="${val}">
       <span class="range-val" data-range-val="${opt.key}">${val}</span>
     </div>`;
   }
@@ -60,9 +69,6 @@
     const query = ($('option-search').value || '').trim().toLowerCase();
     const changedOnly = $('filter-changed').checked;
     const container = $('groups-container');
-
-    const openState = {};
-    container.querySelectorAll('details[data-group]').forEach(d => { openState[d.dataset.group] = d.open; });
 
     const html = schema.groups.map((group, idx) => {
       const opts = schema.options.filter(o => {
@@ -77,7 +83,8 @@
       if (opts.length === 0) return '';
 
       const changedCount = opts.filter(o => state.values[o.key] !== o.default).length;
-      const isOpen = group.id in openState ? openState[group.id] : (idx === 0 || Boolean(query) || changedOnly);
+      // A filter opens every group that has a match.
+      const isOpen = Boolean(query) || changedOnly || (openGroups[group.id] ?? idx === 0);
 
       const rows = opts.map(o => {
         const changed = state.values[o.key] !== o.default;
@@ -94,7 +101,7 @@
       return `<details class="opt-group" data-group="${group.id}" ${isOpen ? 'open' : ''}>
         <summary>
           <span>${group.title}</span>
-          <span class="group-meta">${opts.length} options${changedCount ? ` · ${changedCount} changed` : ''}</span>
+          <span class="group-meta">${opts.length} option${opts.length === 1 ? '' : 's'}${changedCount ? ` · ${changedCount} changed` : ''}</span>
         </summary>
         <div class="opt-list">${rows}</div>
       </details>`;
@@ -129,6 +136,7 @@
     $('export-filename').textContent = core.sanitizeFilename(state.name);
     $('override-count').textContent = `${overrides} override${overrides === 1 ? '' : 's'}`;
     $('download-yaml').disabled = errors.length > 0;
+    $('copy-yaml').disabled = errors.length > 0;
 
     $('yaml-preview').textContent = core.buildYaml(schema, state, {
       includeDefaults: $('include-defaults').checked,
@@ -159,12 +167,18 @@
     $('include-defaults').addEventListener('change', updateSidebar);
     $('include-comments').addEventListener('change', updateSidebar);
 
-    $('expand-all').addEventListener('click', () => {
-      $('groups-container').querySelectorAll('details').forEach(d => { d.open = true; });
+    // `toggle` doesn't bubble. Only a click counts as the player's choice.
+    $('groups-container').addEventListener('click', e => {
+      const group = e.target.closest('summary')?.parentElement;
+      if (group) openGroups[group.dataset.group] = !group.open;
     });
-    $('collapse-all').addEventListener('click', () => {
-      $('groups-container').querySelectorAll('details').forEach(d => { d.open = false; });
-    });
+
+    const setAllOpen = open => {
+      for (const group of schema.groups) openGroups[group.id] = open;
+      $('groups-container').querySelectorAll('details').forEach(d => { d.open = open; });
+    };
+    $('expand-all').addEventListener('click', () => setAllOpen(true));
+    $('collapse-all').addEventListener('click', () => setAllOpen(false));
 
     $('groups-container').addEventListener('input', e => {
       const el = e.target;
@@ -186,7 +200,7 @@
       }
 
       activePreset = null;
-      renderPresets();
+      markActivePreset();
       const row = el.closest('[data-row]');
       if (row) row.classList.toggle('is-changed', state.values[key] !== opt.default);
       updateSidebar();
@@ -221,28 +235,31 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const text = await file.text();
+      e.target.value = '';
       const imported = core.parseSimpleYaml(text, schema);
+      const status = $('import-status');
+      status.hidden = false;
+      if (!imported.foundGame) {
+        status.textContent = `${file.name} has no ${schema.game} section, so nothing was imported.`;
+        return;
+      }
       resetToDefaults();
       if (imported.name) {
         state.name = imported.name;
         $('player-name').value = imported.name;
       }
-      if (imported.description) {
-        state.description = imported.description;
-        $('player-description').value = imported.description;
-      }
+      state.description = imported.description ?? '';
+      $('player-description').value = state.description;
       for (const [k, v] of Object.entries(imported.values)) state.values[k] = v;
       activePreset = null;
-      renderPresets();
+      markActivePreset();
       renderGroups();
       updateSidebar();
 
-      const status = $('import-status');
       const count = Object.keys(imported.values).length;
       status.textContent = `Imported ${count} option${count === 1 ? '' : 's'} from ${file.name}` +
-        (imported.unknown.length ? ` (${imported.unknown.length} unrecognized key${imported.unknown.length === 1 ? '' : 's'} skipped).` : '.');
-      status.hidden = false;
-      e.target.value = '';
+        (imported.unknown.length ? ` (${imported.unknown.length} unrecognized key${imported.unknown.length === 1 ? '' : 's'} skipped).` : '.') +
+        (imported.skipped.length ? ` Set these yourself, their values can't be imported: ${imported.skipped.join(', ')}.` : '');
     });
   }
 

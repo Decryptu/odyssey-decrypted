@@ -223,3 +223,28 @@ async def test_event_invalid_slot_message_names_slot():
     assert "'TypoName'" in msg
     assert "no slot" in msg.lower()
     assert "YAML" in msg
+
+
+# ----- room password -------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_missing_password_is_asked_for_before_connect(monkeypatch):
+    """Connecting without it is refused and calls server_auth(True) again, so
+    not asking would loop forever."""
+    ctx = _make_ctx()
+    ctx.auth = "Mario"
+    events: list[str] = []
+
+    async def fake_input():
+        events.append("asked")
+        return "secret"
+
+    async def fake_connect(**kwargs):
+        events.append(f"connect:{ctx.password}")
+
+    monkeypatch.setattr(ctx, "console_input", fake_input)
+    monkeypatch.setattr(ctx, "send_connect", fake_connect)
+    await ctx.server_auth(password_requested=True)
+    await ctx.server_auth(password_requested=True)
+    assert events == ["asked", "connect:secret", "connect:secret"]

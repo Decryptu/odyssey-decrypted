@@ -1304,7 +1304,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 if payload.get("match"):
                     on_line(
                         f"[wizard] hash check: {payload.get('filename')} "
-                        f"matches canonical SMO 1.0.0 USen fingerprint"
+                        f"matches the expected fingerprint"
                     )
                 else:
                     on_line(
@@ -1467,11 +1467,11 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                     # status text so the user sees the fix without
                     # scrolling the log.
                     status.text = (
-                        "Maps don't match the canonical SMO 1.0.0 "
-                        "USen fingerprint. Confirm your dump is "
-                        "SMO 1.0.0 (not 1.1.0+ or a different game), "
-                        "then re-dump with NXDumpTool from a clean "
-                        "retail source and re-run Extract."
+                        "The extracted names don't match the expected "
+                        "fingerprint. Confirm the dump is an unmodified "
+                        "Super Mario Odyssey base game and that the update "
+                        "is 1.4.0 or 1.4.1, then dump it again and re-run "
+                        "Extract."
                     )
                     retry_btn.disabled = False
                 elif outcome.returncode == 0:
@@ -1506,7 +1506,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 msg = (
                     f"Extract failed {_state['attempt_count']} times in a "
                     f"row. Full log: {extract_log_path}. Common causes: "
-                    f"wrong SMO version (need 1.0.0), corrupt NSP/XCI "
+                    f"wrong game or update version, corrupt NSP/XCI "
                     f"dump, missing hactool or prod.keys. Fix the "
                     f"underlying issue and re-open the wizard."
                 )

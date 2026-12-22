@@ -74,6 +74,7 @@ _KINGDOM_VISIT_ORDER = (
     "Sand",
     "Lake",
     "Wooded",
+    "Cloud",
     "Lost",
     "Metro",
     "Snow",
@@ -83,8 +84,8 @@ _KINGDOM_VISIT_ORDER = (
     "Bowser's",
     "Moon",
     "Mushroom",
-    "Dark",
-    "Darker",
+    "Dark Side",
+    "Darker Side",
 )
 _KINGDOM_ORDER_INDEX = {k: i for i, k in enumerate(_KINGDOM_VISIT_ORDER)}
 

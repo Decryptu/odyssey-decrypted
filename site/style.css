@@ -476,6 +476,13 @@ main.yaml-main {
   opacity: 0.45;
   cursor: not-allowed;
 }
+label.btn {
+  position: relative;
+}
+label.btn:focus-within {
+  outline: 2px solid var(--smo-ink);
+  outline-offset: 2px;
+}
 .btn.primary {
   background: var(--smo-red);
   border-color: var(--smo-red);

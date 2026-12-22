@@ -47,6 +47,8 @@ pytest.importorskip(
     reason="Archipelago checkout not present; init the vendor/Archipelago submodule.",
 )
 
+from NetUtils import NetworkSlot, SlotType  # noqa: E402
+
 from client.context import SMOContext, SMOClientCommandProcessor  # noqa: E402
 from client.datapackage import DataPackage  # noqa: E402
 from client.maps import CaptureMap, ShineMap  # noqa: E402
@@ -1276,3 +1278,61 @@ async def test_phase5_no_requirements_field_disables_filtering():
     # No requirements -> no filter -> first 3 uncollected, T-Rex moons included.
     assert sw.talkatoo_pool_calls[-1][1] == {
         "Cascade": ["With a T-Rex A", "With a T-Rex B", "An Easy One"]}
+
+
+@pytest.mark.asyncio
+async def test_scouted_item_is_named_in_the_recipients_game():
+    """Item ids repeat across games, so the recipient's game picks the name."""
+    ctx = SMOContext(
+        server_address=None, password=None,
+        state=BridgeState(),
+        datapackage=DataPackage(apworld_data_dir=_APWORLD_DATA),
+        shine_map=ShineMap(),
+        capture_map=CaptureMap(),
+    )
+    ctx.auth, ctx.slot = "Mario", 1
+    ctx.player_names = {1: "Mario", 2: "Ann", 3: "Bob"}
+    ctx.slot_info = {
+        1: NetworkSlot("Mario", "Odyssey Decrypted", SlotType.player),
+        2: NetworkSlot("Ann", "Game A", SlotType.player),
+        3: NetworkSlot("Bob", "Game B", SlotType.player),
+    }
+    ctx.item_names.update_game("Odyssey Decrypted", {"Cap Kingdom Power Moon": 7})
+    ctx.item_names.update_game("Game A", {"Sword": 7, "Shield": 8})
+    ctx.item_names.update_game("Game B", {"Bow": 7, "Goomba": 9})
+    ctx._populate_datapackage_from_self()
+
+    def label(item, recipient):
+        ctx.scout_cache.absorb(location=1, item=item, recipient=recipient)
+        return ctx.compose_moon_label_for_location(1)
+
+    assert "Cap" in label(7, 1)
+    assert "Sword" in label(7, 2)
+    assert "Bow" in label(7, 3)
+    assert "Goomba" in label(9, 3)
+    assert label(8, 3) is None  # No such item in Bob's game.
+    assert ctx.dp.item_id_to_name[7] == "Cap Kingdom Power Moon"
+
+
+@pytest.mark.asyncio
+async def test_received_items_after_a_gap_wait_for_the_resync():
+    ctx = SMOContext(
+        server_address=None, password=None,
+        state=BridgeState(),
+        datapackage=DataPackage(apworld_data_dir=_APWORLD_DATA),
+        shine_map=ShineMap(),
+        capture_map=CaptureMap(),
+    )
+    ctx.dp.item_id_to_name.update({1: "Cap Kingdom Power Moon", 2: "Sand Kingdom Power Moon"})
+    first = {"item": 1, "player": 2, "location": 1}
+    second = {"item": 2, "player": 2, "location": 2}
+    await ctx._process_received_items({"index": 1, "items": [second]})
+    assert ctx.state.received_items == []
+    await ctx._process_received_items({"index": 0, "items": [first, second]})
+    assert [e.item.kingdom for e in ctx.state.received_items] == ["Cap", "Sand"]
+
+    # Only our mirror is behind: no Sync comes, so catch up from the base client.
+    ctx.state.clear_received()
+    ctx.items_received = [first, second]
+    await ctx._process_received_items({"index": 1, "items": [second]})
+    assert [e.item.kingdom for e in ctx.state.received_items] == ["Cap", "Sand"]

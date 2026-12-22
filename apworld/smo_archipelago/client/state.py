@@ -89,6 +89,7 @@ class BridgeState:
         # snapshot — the TCP stream is serial, so no need for epoch keying.
         self._pending_snapshot_active: bool = False
         self._pending_snapshot_entries: list[dict] = []
+        self._pending_snapshot_goal: bool = False
         self._pending_snapshot_save_slot: int | None = None
         self.last_snapshot_save_slot: int | None = None
         # Multi-Switch registry. SwitchServer accepts N parallel connections
@@ -400,6 +401,7 @@ class BridgeState:
         with self._lock:
             self._pending_snapshot_active = True
             self._pending_snapshot_entries = []
+            self._pending_snapshot_goal = False
             self._pending_snapshot_save_slot = save_slot
 
     def add_snapshot_chunk_shines(self, stage_name: str, shines: list[dict]) -> None:
@@ -442,7 +444,7 @@ class BridgeState:
         """Finalize: returns (entries, goal_reached_flag) and resets buffer."""
         with self._lock:
             entries = list(self._pending_snapshot_entries)
-            goal = bool(getattr(self, "_pending_snapshot_goal", False))
+            goal = self._pending_snapshot_goal
             self.last_snapshot_save_slot = self._pending_snapshot_save_slot
             self._pending_snapshot_active = False
             self._pending_snapshot_entries = []

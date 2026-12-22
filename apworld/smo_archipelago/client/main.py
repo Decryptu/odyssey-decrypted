@@ -39,6 +39,7 @@ from .state import BridgeState
 from .switch_server import SwitchServer
 
 log = logging.getLogger("SMO")
+client_log = logging.getLogger("Client")  # Shown in the client window.
 
 
 def _resolve_apworld_data() -> Path:
@@ -114,6 +115,34 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--log-level", default=None, help="DEBUG|INFO|WARNING|ERROR")
     p.add_argument("--version", action="version", version=__version__)
     return p.parse_args(argv)
+
+
+async def _listen_for_switch(
+    server: SwitchServer, discovery: DiscoveryResponder, port: int,
+) -> None:
+    """Open the Switch server, then answer discovery probes.
+
+    While the port is taken, usually by a second client window, keep trying so
+    that closing the other program is enough.
+    """
+    attempts = 0
+    while True:
+        try:
+            await server.start()
+            break
+        except OSError as e:
+            attempts += 1
+            log.warning("cannot listen on port %d (attempt %d): %s", port, attempts, e)
+            # The first failure can be a client that is still closing.
+            if attempts == 2:
+                client_log.error(
+                    "Cannot open port %d, so the game cannot connect: %s. If another "
+                    "Odyssey Decrypted Client is open, close it and this one takes over.",
+                    port, e.strerror or e)
+            await asyncio.sleep(3)
+    if attempts >= 2:
+        client_log.info("Port %d is open now. The game can connect.", port)
+    await discovery.start()
 
 
 async def main(args: argparse.Namespace) -> None:
@@ -338,19 +367,20 @@ async def main(args: argparse.Namespace) -> None:
     # serve_forever task needed (and having one creates a shutdown race:
     # cancelling it triggers Server.__aexit__ -> wait_closed(), which on
     # Python 3.12+ blocks until every active client connection drops).
-    await sw.start()
-
+    #
     # UDP discovery responder. Switches probe 127.0.0.1:17776 (Ryujinx-
     # on-same-host), then broadcast 255.255.255.255:17776 (normal LAN),
     # then any baked-in fallback IP. Replies advertise our TCP port +
     # the LAN IP a peer should connect to. Bind failure (port in use)
     # is non-fatal — Switches with a baked-in IP still TCP-connect.
+    # Started after the Switch server, so it never advertises a dead port.
     discovery = DiscoveryResponder(
         tcp_port=cfg.switch.listen_port,
         get_seed=lambda: state.seed,
         port=DEFAULT_DISCOVERY_PORT,
     )
-    await discovery.start()
+    listen_task = asyncio.create_task(
+        _listen_for_switch(sw, discovery, cfg.switch.listen_port), name="switch-listen")
     # AP connection is opt-in. A Launcher click (which passes no args)
     # leaves AP disconnected — the user clicks Connect / types /connect
     # when ready. The Connect bar is prefilled from server_addr via
@@ -371,6 +401,7 @@ async def main(args: argparse.Namespace) -> None:
         # return) and then closes the listener. Order matters: do this
         # before ctx.shutdown() so any tasks still in flight on the asyncio
         # loop have a chance to wind down cleanly.
+        listen_task.cancel()
         await sw.stop()
         discovery.stop()
         await ctx.shutdown()

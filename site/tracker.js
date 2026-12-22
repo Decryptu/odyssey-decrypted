@@ -69,6 +69,7 @@ export class RoomTracker {
   connect(address, slot, password, securePage) {
     this.disconnect(false);
     this.urls = roomUrls(address, securePage);
+    this.secureOnly = securePage && !isLocalHost(new URL(this.urls[0]).hostname);
     this.slot = slot.trim();
     if (!this.slot) throw new Error("Enter your slot name.");
     this.password = password;
@@ -131,7 +132,8 @@ export class RoomTracker {
       this.stopped = true;
       this.onStatus("error", opened
         ? "The room closed the connection."
-        : "Could not reach the room. Check the address and port, and that the room is still running.");
+        : "Could not reach the room. Check the address and port, and that the room is still running."
+          + (this.secureOnly ? " From this page the room must also accept secure connections, as archipelago.gg does." : ""));
       return;
     }
     const delay = RETRY_DELAYS[Math.min(this.attempt++, RETRY_DELAYS.length - 1)];

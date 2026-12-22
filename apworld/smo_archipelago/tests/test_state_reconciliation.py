@@ -1106,3 +1106,32 @@ async def _drain_messages(reader: asyncio.StreamReader, n: int, timeout: float) 
 
     await asyncio.wait_for(_pump(), timeout=timeout)
     return out
+
+
+@pytest.mark.asyncio
+async def test_live_capture_made_while_ap_is_down_is_sent_later():
+    """Only captures read back from the save are dropped."""
+    forwarded: list[dict] = []
+    ready = [False]
+
+    async def on_check(msg: dict) -> int | None:
+        forwarded.append(msg)
+        return 1
+
+    async def on_goal() -> None:
+        pass
+
+    sw = SwitchServer("127.0.0.1", 0, BridgeState(), on_check, on_goal,
+                      is_ap_ready=lambda: ready[0])
+    sw._pending_live_checks = [{"kind": "capture", "hack_name": "Kuribo"}]
+    ready[0] = True
+    await sw.drain_pending_snapshot()
+    assert [m["hack_name"] for m in forwarded] == ["Kuribo"]
+
+
+def test_goal_flag_of_an_aborted_snapshot_is_forgotten():
+    state = BridgeState()
+    state.begin_snapshot(None)
+    state.add_snapshot_chunk_meta(None, True)
+    state.begin_snapshot(None)  # The Switch reconnected before state_end.
+    assert state.end_snapshot() == ([], False)

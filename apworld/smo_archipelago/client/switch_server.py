@@ -1845,7 +1845,10 @@ class SwitchServer:
         entries: list[dict],
         goal_reached: bool,
         from_reconcile: bool,
+        live: bool = False,
     ) -> None:
+        """Send buffered checks to AP. `live` marks checks the player triggered
+        in game, as opposed to entries read back from the save."""
         pre_checked: set[int] = set()
         if from_reconcile and self._get_already_checked is not None:
             try:
@@ -1858,7 +1861,7 @@ class SwitchServer:
             # snapshot captures: dict-derived snapshots aren't a
             # manual-capture signal — live CaptureStartHook is the only
             # authoritative source.
-            if entry.get("kind") == "capture":
+            if entry.get("kind") == "capture" and not live:
                 log.info(
                     "snapshot: dropping capture-check for hack=%r "
                     "(dict-derived snapshot is not a manual-capture signal)",
@@ -1905,7 +1908,7 @@ class SwitchServer:
             # The save-load-with-no-prior-checks path can only produce a
             # state_end, never a live `check`.
             await self._dispatch_snapshot_entries(
-                live_checks, goal_reached=False, from_reconcile=True,
+                live_checks, goal_reached=False, from_reconcile=True, live=True,
             )
         if self._pending_snapshot_entries is None:
             return

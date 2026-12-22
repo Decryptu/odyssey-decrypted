@@ -15,7 +15,7 @@ from Utils import async_start
 
 from .commands import parse_command
 from .config import ColorsConfig
-from .datapackage import DataPackage
+from .datapackage import ClassifiedItem, DataPackage
 from .effects import EffectManager
 from .display import format_moon_label, format_shop_moon_label
 from .maps import CaptureMap, ShineMap
@@ -33,7 +33,7 @@ from .protocol import (
     classification_from_flags,
     kingdom_ap_to_switch,
 )
-from .scout_cache import ScoutCache, request_scout
+from .scout_cache import ScoutCache, ScoutInfo, request_scout
 from .shop_checks import SHOP_ITEM_TO_LOCATION
 from .shop_labels import SHOP_LOCATION_TO_FILEKEY, has_any_populated_keys
 from .state import BridgeState, CheckEvent, ItemEvent
@@ -554,8 +554,6 @@ class SMOContext(CommonContext):
         return await super().prepare_data_package(relevant_games, remote_data_package_checksums)
 
     async def server_auth(self, password_requested: bool = False):
-        if password_requested and not self.password:
-            log.warning("AP server requested a password but none configured")
         # Proactive game-name guard. The AP server itself rejects mismatched
         # game/slot combos with ConnectionRefused([InvalidGame]) — but the
         # server's error message is generic and only fires after the auth
@@ -572,6 +570,12 @@ class SMOContext(CommonContext):
                 "SMO Client only works with seeds that contain a "
                 f"{GAME_NAME!r} slot — verify the server address."
             )
+        if password_requested and not self.password:
+            # Asks in the command bar. Sending Connect without a password
+            # would only be refused and end up here again, forever.
+            await super().server_auth(password_requested)
+            if self.exit_event.is_set():
+                return
         await self.get_username()
         await self.send_connect()
 
@@ -786,6 +790,16 @@ class SMOContext(CommonContext):
         ap_index = int(args.get("index", 0) or 0)
 
         initial_mirror_len = len(self.state.received_items)
+        if ap_index > initial_mirror_len:
+            # Items before these are missing from the mirror.
+            log.warning("ReceivedItems starts at %d but only %d are mirrored",
+                        ap_index, initial_mirror_len)
+            if len(self.items_received) < ap_index + len(items):
+                # CommonContext misses them too and has asked for a Sync,
+                # which resends everything from index 0.
+                return
+            items = self.items_received[initial_mirror_len:]
+            ap_index = initial_mirror_len
         moon_received_this_batch = False
         pass_received_this_batch = False
         reach_relevant_this_batch = False
@@ -1718,7 +1732,7 @@ class SMOContext(CommonContext):
                                 f"object={object_id}). shine_map.json has "
                                 f"{len(self.shine_map)} entries but none match. "
                                 "Re-run /setup → extract step against a fresh SMO "
-                                "1.0.0 USen dump; this moon will need to be "
+                                "1.4.0 / 1.4.1 dump; this moon will need to be "
                                 "recollected once the map is updated."
                             )
                     return None
@@ -1899,6 +1913,24 @@ class SMOContext(CommonContext):
         loc_name = self._reconstruct_location_name(kind, kingdom, shine_id, cap)
         return self.dp.location_name_to_id.get(loc_name)
 
+    def _classify_scouted_item(self, scout: ScoutInfo) -> ClassifiedItem | None:
+        """Classify the item at a scouted location, or None if it has no known name.
+
+        Ids are only unique within a game, so the name comes from the
+        recipient's game.
+        """
+        slot = self.slot_info.get(scout.recipient)
+        if slot is None:
+            name = self.dp.item_id_to_name.get(scout.item_id)
+        else:
+            try:
+                name = self.item_names[slot.game].get(scout.item_id)
+            except KeyError:
+                name = None
+            if name and slot.game != GAME_NAME:
+                return ClassifiedItem(ItemKind.OTHER, name)
+        return self.dp.classify_item(name) if name else None
+
     def compose_moon_label_for_location(self, loc_id: int) -> str | None:
         """Channel A: synthesize the in-game cutscene label for `loc_id`.
 
@@ -1913,10 +1945,9 @@ class SMOContext(CommonContext):
         scout = self.scout_cache.lookup(loc_id)
         if scout is None:
             return None
-        item_name = self.dp.item_id_to_name.get(scout.item_id)
-        if not item_name:
+        ci = self._classify_scouted_item(scout)
+        if ci is None:
             return None
-        ci = self.dp.classify_item(item_name)
         recipient = self._sender_name(scout.recipient)
         try:
             return format_moon_label(ci, recipient, self.auth)
@@ -1937,10 +1968,9 @@ class SMOContext(CommonContext):
         scout = self.scout_cache.lookup(loc_id)
         if scout is None:
             return None
-        item_name = self.dp.item_id_to_name.get(scout.item_id)
-        if not item_name:
+        ci = self._classify_scouted_item(scout)
+        if ci is None:
             return None
-        ci = self.dp.classify_item(item_name)
         recipient = self._sender_name(scout.recipient)
         try:
             return format_shop_moon_label(ci, recipient, self.auth)
@@ -2103,15 +2133,12 @@ class SMOContext(CommonContext):
         DataPackage so report_check can resolve canonical names to ids
         without re-implementing AP's lookups.
 
-        Iterates every game CommonContext knows about (not just our own),
-        because Channel A's `compose_moon_label_for_location` needs to
-        resolve the *recipient's* item name when our location holds an
-        item destined for another player's game — without the cross-game
-        ids in `dp.item_id_to_name`, the cutscene label falls back to
-        vanilla SMO text.
+        Other games are included as a fallback for scouted items whose
+        recipient isn't in `slot_info`. Ids and names can repeat across
+        games, so ours goes last and wins.
         """
         games = set(self.item_names) | set(self.location_names)
-        for game in games:
+        for game in sorted(games, key=lambda g: (g == GAME_NAME, g)):
             try:
                 loc_map = self.location_names[game]  # {id: name}
                 item_map = self.item_names[game]
