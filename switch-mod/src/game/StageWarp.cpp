@@ -43,6 +43,9 @@ void tickPendingWarp() {
     if (!st.inbound_warp_pending.load(std::memory_order_acquire)) return;
     void* gdh = st.game_data_holder_cache.load(std::memory_order_relaxed);
     if (!gdh) return;  // scene not ready yet — leave the flag set, retry next frame
+    // The opening movie has a GameDataHolder but no stage. Changing stage from
+    // there runs the game out of memory soon after, so keep waiting.
+    if (!st.scene_cache.load(std::memory_order_relaxed)) return;
     st.inbound_warp_pending.store(false, std::memory_order_release);
 
     // Snapshot the destination stage onto the stack (the socket worker wrote it

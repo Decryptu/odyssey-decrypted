@@ -48,7 +48,7 @@ void reportKingdomExit(const char* kingdom_short, const char* dest_stage);
 // "main game cleared" signal — Mushroom-arrival triggers false-fire on the
 // Luncheon portrait warp. Idempotent at the caller side via the
 // ApState::goal_sent latch (cleared by SaveLoadHook on save-data load); this
-// just enqueues an event for the worker thread to drain via outbound_status.
+// just sets a flag that the worker thread sends on.
 void reportGoal();
 
 // smoap::util::log() forwarder. Pushes a Log entry into
@@ -58,7 +58,7 @@ void reportGoal();
 // ring full — pumpOnce surfaces the drop count as a synthetic WARN line.
 //
 // Safe to call from ANY thread (frame, worker, hook callbacks). Producer
-// serialization is internal to this function (atomic_flag spinlock). The
+// serialization is internal to this function (a SpinLock). The
 // caller (smoap::util::log) is responsible for re-entry guarding so we
 // don't recurse during pumpOnce's own logging.
 void enqueueRemoteLog(const char* level, const char* msg);

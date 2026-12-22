@@ -11,7 +11,7 @@ import pytest
 from client import protocol
 from client.protocol import HelloMsg, ItemMsg, ItemRef, ItemKind, LogMsg
 from client.state import BridgeState, ItemEvent, CheckEvent
-from client.switch_server import SwitchServer
+from client.switch_server import SwitchServer, _SwitchConn
 
 
 @pytest.mark.asyncio
@@ -1939,3 +1939,139 @@ async def test_talkatoo_disable_resets_tracker():
     talkatoo_messages = [m for m in sent if m.t == "talkatoo_pool"]
     assert len(talkatoo_messages) == 1
     assert talkatoo_messages[0].kingdom == "Cascade"
+
+
+# --- Connection robustness ----------------------------------------------------
+
+
+async def _connected(sw: SwitchServer):
+    server = await asyncio.start_server(sw._handle_client, "127.0.0.1", 0)
+    sw._server = server
+    reader, writer = await asyncio.open_connection(
+        "127.0.0.1", server.sockets[0].getsockname()[1])
+    writer.write(protocol.encode(HelloMsg()))
+    await writer.drain()
+    return reader, writer
+
+
+async def _noop(*_):
+    return None
+
+
+@pytest.mark.asyncio
+async def test_hello_replay_survives_hundreds_of_checked_locations():
+    """One checked_replay for a late-game slot is over the 8 KiB line limit.
+    It used to raise out of the handler, leaving the Switch cut off."""
+    state = BridgeState()
+    for i in range(600):
+        state.add_checked_location(CheckEvent(item=ItemRef(
+            kind=ItemKind.MOON.value, kingdom="Sand", shine_id=f"A Long Moon Name {i}")))
+    state.add_received_item(ItemEvent(
+        item=ItemRef(kind=ItemKind.CAPTURE.value, cap="Frog"), sender="Bob"))
+    checks: list[dict] = []
+
+    async def on_check(msg):
+        checks.append(msg)
+
+    sw = SwitchServer("127.0.0.1", 0, state, on_check, _noop)
+    reader, writer = await _connected(sw)
+    try:
+        msgs = await _drain_until_ap_state(reader)
+        replays = [m["ids"] for m in msgs if m["t"] == "checked_replay"]
+        assert sum(map(len, replays)) == 600
+        assert max(map(len, replays)) <= 128  # CheckedReplay::kMaxIds
+        assert [m["cap"] for m in msgs if m["t"] == "item"] == ["Frog"]
+        writer.write(protocol.encode(protocol.CheckMsg(stage_name="S", object_id="o")))
+        await writer.drain()
+        await asyncio.sleep(0.1)
+        assert len(checks) == 1
+    finally:
+        writer.close()
+        await sw.stop()
+
+
+async def _drain_until_ap_state(reader):
+    msgs = []
+    while not msgs or msgs[-1]["t"] != "ap_state":
+        line = await asyncio.wait_for(reader.readline(), timeout=2.0)
+        assert line, f"disconnected after {[m['t'] for m in msgs]}"
+        msgs.append(json.loads(line))
+    return msgs
+
+
+@pytest.mark.asyncio
+async def test_failed_replay_keeps_the_connection_working():
+    checks: list[dict] = []
+
+    async def on_check(msg):
+        checks.append(msg)
+
+    async def on_ready():
+        raise RuntimeError("boom")
+
+    sw = SwitchServer("127.0.0.1", 0, BridgeState(), on_check, _noop, on_ready=on_ready)
+    reader, writer = await _connected(sw)
+    try:
+        await _drain_until_ap_state(reader)
+        writer.write(protocol.encode(protocol.CheckMsg(stage_name="S", object_id="o")))
+        await writer.drain()
+        await asyncio.sleep(0.1)
+        assert len(checks) == 1
+        writer.close()
+        await asyncio.sleep(0.2)
+        assert sw.get_connected_device_ids() == []
+    finally:
+        writer.close()
+        await sw.stop()
+
+
+class _FailingWriter:
+    def __init__(self, error):
+        self.error, self.closed = error, False
+        self.transport = self
+
+    def is_closing(self):
+        return self.closed
+
+    def write(self, _):
+        pass
+
+    async def drain(self):
+        raise self.error
+
+    def abort(self):
+        self.closed = True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [
+    ConnectionAbortedError(10053, "aborted"), OSError(121, "semaphore timeout"),
+    ConnectionResetError(), asyncio.TimeoutError(),
+])
+async def test_send_to_a_dead_switch_never_raises(error):
+    """These escaped into the AP handlers, which then lost the rest of a batch."""
+    sw = SwitchServer("127.0.0.1", 0, BridgeState(), _noop, _noop)
+    writer = _FailingWriter(error)
+    conn = _SwitchConn(device_id="x", peer_ip="1", writer=writer,
+                       writer_lock=asyncio.Lock(), hello={})
+    await sw._send_to_conn(conn, protocol.PongMsg())
+    assert writer.closed
+
+
+@pytest.mark.asyncio
+async def test_long_chat_line_is_shortened_and_oversized_message_dropped():
+    sw = SwitchServer("127.0.0.1", 0, BridgeState(), _noop, _noop)
+    reader, writer = await _connected(sw)
+    try:
+        await _drain_until_ap_state(reader)
+        await sw._send(protocol.PrintMsg(text="x" * 20_000))
+        await sw.send_print("y" * 20_000)
+        (msg,) = await _drain_messages(reader, n=1, timeout=2.0)
+        assert set(msg["text"]) == {"y"} and len(msg["text"]) < 1000
+    finally:
+        writer.close()
+        await sw.stop()
+
+
+def test_decode_accepts_raw_control_characters():
+    assert protocol.decode(b'{"t":"log","msg":"a\x01\tb"}')["msg"] == "a\x01\tb"

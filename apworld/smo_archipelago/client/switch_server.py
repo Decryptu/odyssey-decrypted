@@ -62,6 +62,17 @@ _SCOUT_CHUNK_SIZE = 200
 # kShineTableChunkMax (32).
 _SHINE_TABLE_CHUNK_SIZE = 25
 
+# Max refs per CheckedReplayMsg. A ref is at most ~150 bytes wire, so this
+# stays below MAX_LINE_BYTES and the Switch's CheckedReplay::kMaxIds (128).
+_CHECKED_REPLAY_CHUNK_SIZE = 40
+
+# Chat lines are only logged by the mod. Keep them well under one wire line.
+_PRINT_TEXT_MAX = 500
+
+# A peer that accepts nothing for this long is dropped. Without a limit, a
+# suspended Switch would block every AP handler waiting to write to it.
+_DRAIN_TIMEOUT_S = 30.0
+
 log = logging.getLogger(__name__)
 
 # Dedicated logger for forwarded Switch-side log lines. Surfaces in the
@@ -637,7 +648,7 @@ class SwitchServer:
         await self._send(item)
 
     async def send_print(self, text: str) -> None:
-        await self._send(protocol.PrintMsg(text=text))
+        await self._send(protocol.PrintMsg(text=text[:_PRINT_TEXT_MAX]))
 
     async def send_ap_state(self, conn: str) -> None:
         await self._send(ApStateMsg(conn=conn))
@@ -807,12 +818,21 @@ class SwitchServer:
             if w.is_closing():
                 return
             try:
-                w.write(protocol.encode(msg))
-                await w.drain()
-            except (ConnectionResetError, BrokenPipeError):
-                log.warning("switch write failed (%s); closing", conn.device_id)
+                data = protocol.encode(msg)
+            except ValueError:
+                # Losing one message is better than losing the connection.
+                log.exception("dropping oversized %s message", type(msg).__name__)
+                return
+            try:
+                w.write(data)
+                await asyncio.wait_for(w.drain(), timeout=_DRAIN_TIMEOUT_S)
+            # Windows reports a dead link as ConnectionAbortedError or a plain
+            # OSError, so catch the whole family.
+            except (OSError, asyncio.TimeoutError) as e:
+                log.warning("switch write failed (%s: %r); closing", conn.device_id, e)
                 try:
-                    w.close()
+                    # Not close(): that waits for the unsent data first.
+                    w.transport.abort()
                 except Exception:
                     pass
 
@@ -910,12 +930,15 @@ class SwitchServer:
                         log.exception("bad message before HELLO from %s: %r",
                                       peer, line[:200])
                         continue
+                    if not isinstance(m, dict):
+                        continue
                     if hello_msg is None and m.get("t") == "hello":
                         hello_msg = m
                     else:
                         leftover_msgs.append(m)
-        except (ConnectionResetError, BrokenPipeError):
+        except OSError:
             log.info("switch from %s reset before HELLO", peer)
+            writer.close()
             return
 
         # Determine effective device_id and register the connection.
@@ -958,60 +981,67 @@ class SwitchServer:
             smo_ver=str(hello_msg.get("smo_ver") or ""),
         )
 
-        # Version and capture-table policing — apply before auto-bind so a
-        # mismatched connection never becomes active.
-        if (
-            not await self._policy_check_version(conn, hello_msg)
-            or not await self._policy_check_cap_table(conn, hello_msg)
-        ):
-            if self._connections.get(effective_id) is conn:
-                del self._connections[effective_id]
-                self._state.unregister_switch(effective_id)
-                self._notify_switches_changed()
-            try:
-                writer.close()
-                await writer.wait_closed()
-            except Exception:
-                pass
-            return
-
-        # Active-slot decision. A same-id reconnect of the ACTIVE Switch
-        # (game restart, save reload, Wi-Fi-blip takeover) must re-run the
-        # full post-HELLO replay: the fresh game process lost its in-memory
-        # AP state (captures_unlocked bitset, outstanding balances, ...), so
-        # parking it with KickMsg(inactive) — as we would a genuinely second
-        # Switch — leaves every AP-granted capture blocked until the next
-        # SMOClient restart.
-        is_first = self._active_device_id is None
-        if is_first or effective_id == self._active_device_id:
-            self._active_device_id = effective_id
-            self._state.set_active_switch(effective_id)
-            self._state.set_switch_conn("connecting")
-            log.info(
-                "switch %r connected from %s (active%s)", effective_id, peer,
-                "" if is_first else " — same-id reconnect, replaying",
-            )
-            await self._send_hello_ack(conn)
-            self._state.set_switch_conn("ready")
-            await self._run_post_hello_replay(conn)
-        else:
-            log.info(
-                "switch %r connected from %s (inactive — active is %r)",
-                effective_id, peer, self._active_device_id,
-            )
-            await self._send_hello_ack(conn)
-            await self._send_to_conn(conn, KickMsg(reason="inactive"))
-        self._notify_switches_changed()
-
-        # Re-dispatch buffered pre-HELLO leftovers (rare).
-        for m in leftover_msgs:
-            try:
-                await self._dispatch_from(conn, m)
-            except Exception:
-                log.exception("error handling buffered pre-HELLO message: %r", m)
-
-        # Main dispatch loop.
+        # Everything from here on must reach the finally below. An error that
+        # skipped it would leave a dead connection registered as active.
         try:
+            # Version and capture-table policing — apply before auto-bind so a
+            # mismatched connection never becomes active.
+            if (
+                not await self._policy_check_version(conn, hello_msg)
+                or not await self._policy_check_cap_table(conn, hello_msg)
+            ):
+                if self._connections.get(effective_id) is conn:
+                    del self._connections[effective_id]
+                    self._state.unregister_switch(effective_id)
+                    self._notify_switches_changed()
+                try:
+                    writer.close()
+                    await writer.wait_closed()
+                except Exception:
+                    pass
+                return
+
+            # Active-slot decision. A same-id reconnect of the ACTIVE Switch
+            # (game restart, save reload, Wi-Fi-blip takeover) must re-run the
+            # full post-HELLO replay: the fresh game process lost its in-memory
+            # AP state (captures_unlocked bitset, outstanding balances, ...), so
+            # parking it with KickMsg(inactive) — as we would a genuinely second
+            # Switch — leaves every AP-granted capture blocked until the next
+            # SMOClient restart.
+            is_first = self._active_device_id is None
+            if is_first or effective_id == self._active_device_id:
+                self._active_device_id = effective_id
+                self._state.set_active_switch(effective_id)
+                self._state.set_switch_conn("connecting")
+                log.info(
+                    "switch %r connected from %s (active%s)", effective_id, peer,
+                    "" if is_first else " — same-id reconnect, replaying",
+                )
+                await self._send_hello_ack(conn)
+                self._state.set_switch_conn("ready")
+                try:
+                    await self._run_post_hello_replay(conn)
+                except Exception:
+                    # Keep the connection: checks still flow, and dropping it
+                    # would only make the mod reconnect into the same error.
+                    log.exception("post-HELLO replay failed for %r", effective_id)
+            else:
+                log.info(
+                    "switch %r connected from %s (inactive — active is %r)",
+                    effective_id, peer, self._active_device_id,
+                )
+                await self._send_hello_ack(conn)
+                await self._send_to_conn(conn, KickMsg(reason="inactive"))
+            self._notify_switches_changed()
+
+            # Re-dispatch buffered pre-HELLO leftovers (rare).
+            for m in leftover_msgs:
+                try:
+                    await self._dispatch_from(conn, m)
+                except Exception:
+                    log.exception("error handling buffered pre-HELLO message: %r", m)
+
+            # Main dispatch loop.
             while True:
                 chunk = await reader.read(4096)
                 if not chunk:
@@ -1025,12 +1055,12 @@ class SwitchServer:
                     except Exception:
                         log.exception("error handling message: %r", line[:200])
                         await self._send_to_conn(conn, ErrMsg(code="bad_message", ctx="rx"))
-        except (ConnectionResetError, BrokenPipeError):
+        except OSError:
             log.info("switch %r connection reset", effective_id)
         finally:
             try:
                 writer.close()
-                await writer.wait_closed()
+                await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
             except Exception:
                 pass
             # Only mutate state if our connection is still the registered
@@ -1222,7 +1252,10 @@ class SwitchServer:
 
         # Replay snapshots so the Switch can re-apply state idempotently.
         replay_ids = [evt.item for evt in self._state.all_checked_locations()]
-        await self._send_to_conn(conn, CheckedReplayMsg(ids=replay_ids))
+        for i in range(0, max(len(replay_ids), 1), _CHECKED_REPLAY_CHUNK_SIZE):
+            await self._send_to_conn(conn, CheckedReplayMsg(
+                ids=replay_ids[i : i + _CHECKED_REPLAY_CHUNK_SIZE],
+            ))
         for evt in self._state.all_received_items():
             # M6 phase D — skip Moon items in replay; OutstandingMsg above
             # is authoritative for per-kingdom moon credit.

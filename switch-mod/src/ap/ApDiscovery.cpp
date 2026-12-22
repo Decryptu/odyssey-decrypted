@@ -32,6 +32,7 @@
 
 #include "../util/Json.hpp"
 #include "../util/Log.hpp"
+#include "../util/SpinLock.hpp"
 #include "ApConfig.hpp"      // BRIDGE_HOST_STRING
 #include "ApProtocol.hpp"    // SMO_AP_MOD_VERSION_STRING
 #include "ApState.hpp"       // ApState::nowMs
@@ -86,11 +87,10 @@ constexpr int           kMaxSweepHosts = 254;
 // Diagnostic report, spinlock-guarded. Writer: whatever worker thread last
 // called resolveBridge(). Reader: any thread (debug overlay, log dump).
 DiscoveryReport         g_report;
-std::atomic_flag        g_report_lock = ATOMIC_FLAG_INIT;
+smoap::util::SpinLock   g_report_lock;
 
-struct ReportGuard {
-    ReportGuard()  { while (g_report_lock.test_and_set(std::memory_order_acquire)) {} }
-    ~ReportGuard() { g_report_lock.clear(std::memory_order_release); }
+struct ReportGuard : smoap::util::SpinGuard {
+    ReportGuard() : SpinGuard(g_report_lock) {}
 };
 
 void publishReport(const DiscoveryReport& src) {

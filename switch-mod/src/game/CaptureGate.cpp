@@ -15,6 +15,7 @@
 #include "../ap/capture_table.h"  // kCaptureNames, kCaptureHackNames
 #include "../hooks/HookSymbols.hpp"
 #include "../util/Log.hpp"
+#include "../util/SpinLock.hpp"
 #include "../util/SymLookup.hpp"
 
 struct GameDataHolderWriter   { void* mData; };
@@ -69,11 +70,10 @@ std::size_t g_rt_hack_count = 0;
 RuntimeCaptureAlias g_rt_aliases[smoap::ap::kCaptureTableMaxAliases]{};
 std::size_t g_rt_alias_count = 0;
 bool g_rt_capture_active = false;
-std::atomic_flag g_rt_capture_lock = ATOMIC_FLAG_INIT;
+smoap::util::SpinLock g_rt_capture_lock;
 
-struct CaptureTableGuard {
-    CaptureTableGuard()  { while (g_rt_capture_lock.test_and_set(std::memory_order_acquire)) {} }
-    ~CaptureTableGuard() { g_rt_capture_lock.clear(std::memory_order_release); }
+struct CaptureTableGuard : smoap::util::SpinGuard {
+    CaptureTableGuard() : SpinGuard(g_rt_capture_lock) {}
 };
 
 void copyHackField(char (&dst)[smoap::ap::kCheckFieldCap], const char* src) {
@@ -87,6 +87,29 @@ void copyHackField(char (&dst)[smoap::ap::kCheckFieldCap], const char* src) {
         ++i;
     }
     dst[i] = '\0';
+}
+
+// Visit every (bit, hack name) of the runtime table, aliases included. Returns
+// false when there is no runtime table. Each row is copied out so that `fn`
+// runs unlocked: it calls the game, and AddHackDictionaryHook takes this lock.
+template <typename Fn>
+bool forEachRuntimeHack(Fn fn) {
+    for (std::size_t i = 0;; ++i) {
+        RuntimeCaptureAlias row;
+        {
+            CaptureTableGuard g;
+            if (!g_rt_capture_active) return false;
+            if (i < g_rt_hack_count) {
+                copyHackField(row.hack, g_rt_hack_names[i]);
+                row.bit = static_cast<std::uint8_t>(i);
+            } else if (i - g_rt_hack_count < g_rt_alias_count) {
+                row = g_rt_aliases[i - g_rt_hack_count];
+            } else {
+                return true;
+            }
+        }
+        if (row.hack[0]) fn(row.bit, static_cast<const char*>(row.hack));
+    }
 }
 
 }  // namespace
@@ -191,29 +214,11 @@ void enumerateOwnedCaptures(CaptureEnumerationCallback cb, void* ctx) {
     }
     GameDataHolderAccessor acc{gdh};
     int emitted = 0;
-    bool used_rt = false;
-    {
-        CaptureTableGuard g;
-        if (g_rt_capture_active) {
-            used_rt = true;
-            for (std::size_t i = 0; i < g_rt_hack_count; ++i) {
-                const char* name = g_rt_hack_names[i];
-                if (!name[0]) continue;
-                if (s_isExistInHackDictionary(acc, name)) {
-                    cb(ctx, name);
-                    ++emitted;
-                }
-            }
-            for (std::size_t i = 0; i < g_rt_alias_count; ++i) {
-                const char* name = g_rt_aliases[i].hack;
-                if (!name[0]) continue;
-                if (s_isExistInHackDictionary(acc, name)) {
-                    cb(ctx, name);
-                    ++emitted;
-                }
-            }
-        }
-    }
+    const bool used_rt = forEachRuntimeHack([&](std::uint8_t, const char* name) {
+        if (!s_isExistInHackDictionary(acc, name)) return;
+        cb(ctx, name);
+        ++emitted;
+    });
     if (!used_rt) {
         for (const auto& sv : kCaptureHackNames) {
             if (sv.empty()) continue;
@@ -306,31 +311,13 @@ void reconcileCaptureDictionary() {
 
     if (s.captures_unlocked.none()) return;
 
-    bool used_rt = false;
-    {
-        CaptureTableGuard g;
-        if (g_rt_capture_active) {
-            used_rt = true;
-            for (std::size_t i = 0; i < g_rt_hack_count; ++i) {
-                if (!s.captures_unlocked.test(i)) continue;
-                const char* hack = g_rt_hack_names[i];
-                if (!hack[0]) continue;
-                if (s_isExistInHackDictionary(acc, hack)) continue;
-                SMOAP_LOG_INFO("[m6-capture] reconcile firing for bit=%u hack='%s'",
-                               static_cast<unsigned>(i), hack);
-                s_addHackDictionary(w, hack);
-            }
-            for (std::size_t i = 0; i < g_rt_alias_count; ++i) {
-                const auto& alias = g_rt_aliases[i];
-                if (!s.captures_unlocked.test(alias.bit)) continue;
-                if (!alias.hack[0]) continue;
-                if (s_isExistInHackDictionary(acc, alias.hack)) continue;
-                SMOAP_LOG_INFO("[m6-capture] reconcile alias firing for bit=%u hack='%s'",
-                               static_cast<unsigned>(alias.bit), alias.hack);
-                s_addHackDictionary(w, alias.hack);
-            }
-        }
-    }
+    const bool used_rt = forEachRuntimeHack([&](std::uint8_t bit, const char* hack) {
+        if (bit >= s.captures_unlocked.size() || !s.captures_unlocked.test(bit)) return;
+        if (s_isExistInHackDictionary(acc, hack)) return;
+        SMOAP_LOG_INFO("[m6-capture] reconcile firing for bit=%u hack='%s'",
+                       static_cast<unsigned>(bit), hack);
+        s_addHackDictionary(w, hack);
+    });
     if (used_rt) return;
 
     for (std::uint8_t i = 0; i < kCaptureHackNames.size(); ++i) {

@@ -65,15 +65,9 @@ HkTrampoline<void, GameDataFile*> saveLoadHook =
         st.coin_baseline_stale.store(true, std::memory_order_release);
         st.snapshot_sent.store(false, std::memory_order_release);
         smoap::ui::CappyMessenger::instance().clearDispatchLatch();
-        std::size_t drained = 0;
-        while (st.pending_capture_grant.peekRef() != nullptr) {
-            st.pending_capture_grant.popDiscard();
-            ++drained;
-        }
-        if (drained > 0) {
-            SMOAP_LOG_INFO("SaveLoadHook: dropped %zu pending capture grant(s)",
-                           drained);
-        }
+        st.drop_pending_captures.store(true, std::memory_order_release);
+        // The keeper belongs to the scene being replaced.
+        st.pending_kill_keeper.store(nullptr, std::memory_order_release);
         st.save_was_loaded.store(true, std::memory_order_release);
         smoap::ap::ApClient::instance().requestRehello();
 

@@ -52,7 +52,8 @@ void forceKillHack140(PlayerHackKeeper* keeper) {
     void* hack_actor    = *reinterpret_cast<void**>(base + 0x68);
     void* hack_sensor   = *reinterpret_cast<void**>(base + 0x70);
     *(base + 0x59) = 1;
-    if (!s_sendMsgCancelHack(hack_sensor, parent_sensor)) {
+    if (!hack_sensor || !parent_sensor ||
+        !s_sendMsgCancelHack(hack_sensor, parent_sensor)) {
         if (s_startHitReaction && parent_actor) {
             s_startHitReaction(parent_actor, "\xe3\x83\x8f\xe3\x83\x83\xe3\x82\xaf\xe8\xa7\xa3\xe9\x99\xa4");
         }
@@ -264,6 +265,12 @@ void tickPendingUncapture() {
     auto& st = smoap::ap::ApState::instance();
     void* keeper = st.pending_kill_keeper.load(std::memory_order_acquire);
     if (!keeper) return;
+    // The keeper dies with its scene. Dying, warping or loading a save during
+    // the capture cinematic would leave this pointer dangling.
+    if (!st.scene_cache.load(std::memory_order_relaxed)) {
+        st.pending_kill_keeper.store(nullptr, std::memory_order_release);
+        return;
+    }
     // Gate: wait for the dive-in cinematic to end. Polling per frame matches
     // KGamer77's Mod/source/main.cpp:73 gate (modulo their 3-frame poll
     // throttle); firing while the demo is still active is the no-op /

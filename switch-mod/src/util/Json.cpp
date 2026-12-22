@@ -39,7 +39,16 @@ Encoder& Encoder::value(std::string_view s) {
             case '\n': out_.append('\\'); out_.append('n');  break;
             case '\r': out_.append('\\'); out_.append('r');  break;
             case '\t': out_.append('\\'); out_.append('t');  break;
-            default:   out_.append(c);                       break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20) {
+                    constexpr char kHex[] = "0123456789abcdef";
+                    out_.append("\\u00", 4);
+                    out_.append(kHex[c >> 4]);
+                    out_.append(kHex[c & 0xf]);
+                } else {
+                    out_.append(c);
+                }
+                break;
         }
     }
     out_.append('"');

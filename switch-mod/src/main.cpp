@@ -195,7 +195,11 @@ HkTrampoline<void, const HakoniwaSequence*> drawMainHook =
             void* scene_holder = nullptr;
             if (scene_obj) {
                 auto* holder = static_cast<al::IUseSceneObjHolder*>(scene_obj);
-                scene_holder = static_cast<void*>(holder);
+                // The game's lookups read through the holder unchecked, and a
+                // scene that is still being set up doesn't have one yet.
+                if (holder->getSceneObjHolder()) {
+                    scene_holder = static_cast<void*>(holder);
+                }
             }
             auto& st = smoap::ap::ApState::instance();
             st.scene_cache.store(scene_holder, std::memory_order_relaxed);

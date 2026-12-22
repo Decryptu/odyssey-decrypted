@@ -26,7 +26,7 @@
 //      See memory/project_sail_missing_symbol_crashes_init.md.
 //
 // Allocator discipline (vestigial): the ring buffer is a plain char array,
-// the position guarded by std::atomic_flag spinlock + std::atomic<u32>.
+// the position guarded by a SpinLock + std::atomic<u32>.
 // The lock-free path was originally required to avoid the exlaunch-era
 // libstdc++ allocator NULL-deref on worker threads; under Hakkun's musl +
 // LLVM libc++ + HeapSourceDynamic the constraint is gone, but the simple
@@ -42,6 +42,7 @@
 #include <hk/svc/api.h>
 
 #include "../ap/ApFrameBridge.hpp"
+#include "SpinLock.hpp"
 
 #ifdef SMOAP_DEBUG_SD_LOG
 #  include <hk/ro/RoUtil.h>
@@ -98,21 +99,11 @@ const char* wireLevelName(LogLevel lvl) {
 constexpr std::size_t kRingCap = 16 * 1024;
 char g_ring[kRingCap];
 std::atomic<std::uint32_t> g_ring_used{0};
-std::atomic_flag g_ring_lock = ATOMIC_FLAG_INIT;
-
-class SpinGuard {
-public:
-    SpinGuard() {
-        while (g_ring_lock.test_and_set(std::memory_order_acquire)) {
-            // Spin briefly; ring writes complete in microseconds.
-        }
-    }
-    ~SpinGuard() { g_ring_lock.clear(std::memory_order_release); }
-};
+SpinLock g_ring_lock;
 
 void ringAppend(const char* buf, std::size_t len) {
     if (len == 0 || len > kRingCap) return;
-    SpinGuard g;
+    SpinGuard g(g_ring_lock);
     std::uint32_t used = g_ring_used.load(std::memory_order_relaxed);
     if (used + len > kRingCap) {
         // Drop oldest by shifting. Keeps the newest lines visible even
@@ -293,7 +284,7 @@ char* snapshotRecentLogs(char* out, std::size_t cap, std::size_t* out_len) {
         if (out_len) *out_len = 0;
         return out;
     }
-    SpinGuard g;
+    SpinGuard g(g_ring_lock);
     const std::uint32_t used = g_ring_used.load(std::memory_order_relaxed);
     const std::size_t take = (used < cap) ? used : cap;
     std::memcpy(out, g_ring, take);
@@ -319,7 +310,7 @@ void drainPendingToFile() {
     char snapshot[kRingCap];
     std::size_t snap_len = 0;
     {
-        SpinGuard g;
+        SpinGuard g(g_ring_lock);
         snap_len = g_ring_used.load(std::memory_order_relaxed);
         if (snap_len == 0) return;
         std::memcpy(snapshot, g_ring, snap_len);

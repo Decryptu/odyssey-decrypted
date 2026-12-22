@@ -90,10 +90,9 @@ namespace {
 constexpr s32 kSolSocket   = 0xffff;
 constexpr s32 kSoKeepAlive = 0x0008;
 
-// Worker thread stack — 64 KiB, page-aligned. Bigger than Hakkun's 4 KiB
-// default because handleLine's static DecodedMsg is 64 KiB on its own and
-// we also need headroom for json encode/decode + LineBuffer copies.
-constexpr std::size_t kWorkerStackSize = 0x10000;
+// Worker thread stack, page-aligned. sendSnapshot alone holds several 8 KiB
+// line and chunk buffers on top of threadMain's, so leave plenty of room.
+constexpr std::size_t kWorkerStackSize = 0x20000;
 alignas(0x1000) u8 g_worker_stack[kWorkerStackSize];
 
 // In-place storage for the hk::os::Thread. The Thread ctor immediately
@@ -188,10 +187,34 @@ SockResult sockClose(s32 fd) {
     return {0, 0};
 }
 
+// Set when a send fails, possibly after part of a line went out. The stream
+// is then unusable and threadMain must reconnect. Worker thread only.
+bool s_send_failed = false;
+
+// Send everything: one Send call may take only part of a large buffer.
 SockResult sockSend(s32 fd, const void* data, std::size_t len) {
-    const s32 n = nn::socket::Send(fd, data, len, 0);
-    if (n < 0) return {n, nn::socket::GetLastErrno()};
-    return {n, 0};
+    if (s_send_failed) return {-1, 0};
+    const auto* p = static_cast<const char*>(data);
+    std::size_t sent = 0;
+    while (sent < len) {
+        const s32 n = nn::socket::Send(fd, p + sent, len - sent, 0);
+        if (n <= 0) {
+            s_send_failed = true;
+            return {-1, nn::socket::GetLastErrno()};
+        }
+        sent += static_cast<std::size_t>(n);
+    }
+    return {static_cast<s32>(sent), 0};
+}
+
+// A line that overflowed its buffer lost its newline, which would corrupt the
+// next one too. Skip it.
+SockResult sendLine(s32 fd, const smoap::util::json::LineBuffer& line) {
+    if (line.truncated()) {
+        SMOAP_LOG_ERROR("[conn] outbound line too long; not sent: %.60s", line.data());
+        return {0, 0};
+    }
+    return sockSend(fd, line.data(), line.size());
 }
 
 SockResult sockRecv(s32 fd, void* data, std::size_t len) {
@@ -250,7 +273,7 @@ int sendPaySnapshotMessage(int socket_fd, smoap::util::json::LineBuffer& line,
         entry.pay = ps.totals[bit];
     }
     encodePaySnapshot(line, wire);
-    return sockSend(socket_fd, line.data(), line.size()).ret;
+    return sendLine(socket_fd, line).ret;
 }
 
 void workerEntry(ApClient* self) {
@@ -510,6 +533,12 @@ void ApClient::threadMain() {
         }
 
         pumpOnce();
+
+        if (s_send_failed) {
+            SMOAP_LOG_WARN("send failed; reconnecting");
+            quickBounceBackoff();
+            disconnect();
+        }
     }
 
     SMOAP_LOG_INFO("ApClient worker exiting");
@@ -529,6 +558,7 @@ bool ApClient::connectOnce() {
         return false;
     }
     socket_fd_ = r.ret;
+    s_send_failed = false;
 
     ::sockaddr addr{};
     if (!sockAddrFromIpv4(host, port, addr)) {
@@ -599,7 +629,7 @@ void ApClient::sendHello() {
                    line.size(),
                    static_cast<int>(smoap::game::kCaptureTableHash.size()),
                    smoap::game::kCaptureTableHash.data());
-    const auto r = sockSend(socket_fd_, line.data(), line.size());
+    const auto r = sendLine(socket_fd_, line);
     SMOAP_LOG_INFO("[conn] HELLO send returned %d errno=%d", r.ret, r.err);
 }
 
@@ -618,7 +648,7 @@ struct SnapshotBuilder {
     void flushIfNeeded(const char* stage) {
         if (current_active && std::strcmp(current.stage_name, stage) != 0) {
             encodeStateChunk(line, current);
-            sockSend(sock_fd, line.data(), line.size());
+            sendLine(sock_fd, line);
             current = StateChunk{};
             current_active = false;
         }
@@ -630,20 +660,20 @@ struct SnapshotBuilder {
             copyFixedFieldN(current.stage_name, stage, std::strlen(stage));
             current_active = true;
         }
+        // The bridge appends chunks, so a stage can span several.
         if (current.shine_count >= static_cast<int>(kSnapshotMaxShinesPerStage)) {
-            SMOAP_LOG_WARN("[snapshot] shines/stage cap (%d) hit for '%s' — dropping",
-                           static_cast<int>(kSnapshotMaxShinesPerStage),
-                           current.stage_name);
-            return;
+            encodeStateChunk(line, current);
+            sendLine(sock_fd, line);
+            current.shine_count = 0;
         }
         ShineEntry& s = current.shines[current.shine_count++];
-        if (obj) copyFixedFieldN(s.object_id, obj, std::strlen(obj));
+        copyCheckField(s.object_id, obj);
         s.shine_uid = uid;
     }
     void finalize() {
         if (current_active) {
             encodeStateChunk(line, current);
-            sockSend(sock_fd, line.data(), line.size());
+            sendLine(sock_fd, line);
             current_active = false;
         }
     }
@@ -661,7 +691,7 @@ void ApClient::sendSnapshot() {
         b.mod_ver = SMO_AP_MOD_VERSION_STRING;
         b.save_slot = -1;
         encodeStateBegin(line, b);
-        if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) {
+        if (sendLine(socket_fd_, line).ret < 0) {
             SMOAP_LOG_WARN("[snapshot] state_begin send failed; aborting");
             return;
         }
@@ -697,12 +727,12 @@ void ApClient::sendSnapshot() {
         meta.include_goal_reached = true;
         meta.goal_reached = st.goal_sent;
         encodeStateChunk(line, meta);
-        sockSend(socket_fd_, line.data(), line.size());
+        sendLine(socket_fd_, line);
     }
 
     // 4) state_end
     encodeStateEnd(line);
-    sockSend(socket_fd_, line.data(), line.size());
+    sendLine(socket_fd_, line);
 
     // 5) M6 phase D PayShineNum snapshot.
     {
@@ -721,6 +751,7 @@ void ApClient::sendSnapshot() {
         }
     }
 
+    if (s_send_failed) return;  // threadMain reconnects and sends it again
     ApState::instance().snapshot_sent.store(true, std::memory_order_release);
     SMOAP_LOG_INFO("[conn] snapshot sent");
 }
@@ -736,7 +767,7 @@ void ApClient::pumpOnce() {
                        c.stage_name[0] ? c.stage_name : "<empty>",
                        c.object_id[0] ? c.object_id : "<empty>",
                        static_cast<unsigned>(line.size()));
-        const int n = sockSend(socket_fd_, line.data(), line.size()).ret;
+        const int n = sendLine(socket_fd_, line).ret;
         if (n < 0) {
             SMOAP_LOG_WARN("[pump] check Send returned %d; leaving in queue for retry", n);
             return;
@@ -745,32 +776,31 @@ void ApClient::pumpOnce() {
                        static_cast<unsigned>(line.size()));
         st.outbound_checks.popDiscard();
     }
-    StatusEvent e;
-    while (st.outbound_status.peek(e)) {
-        if (e.goal) {
-            encodeGoal(line);
-            if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
+    if (st.goal_pending_send.exchange(false, std::memory_order_acq_rel)) {
+        encodeGoal(line);
+        if (sendLine(socket_fd_, line).ret < 0) {
+            st.goal_pending_send.store(true, std::memory_order_release);
+            return;
         }
-        if (e.death) {
-            Death d{.ts_ms = e.ts_ms};
-            encodeDeath(line, d);
-            if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
-            st.death_pending_send.store(false, std::memory_order_release);
+    }
+    if (st.death_pending_send.exchange(false, std::memory_order_acq_rel)) {
+        encodeDeath(line, Death{.ts_ms = 0});  // 0: the bridge stamps the time
+        if (sendLine(socket_fd_, line).ret < 0) {
+            st.death_pending_send.store(true, std::memory_order_release);
+            return;
         }
-        if (e.kingdom_exit) {
-            KingdomExit k{};
-            copyCheckField(k.kingdom, e.kingdom);
-            copyCheckField(k.dest_stage, e.dest_stage);
-            encodeKingdomExit(line, k);
-            if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
-        }
-        st.outbound_status.popDiscard();
+    }
+    KingdomExit k;
+    while (st.outbound_kingdom_exits.peek(k)) {
+        encodeKingdomExit(line, k);
+        if (sendLine(socket_fd_, line).ret < 0) return;
+        st.outbound_kingdom_exits.popDiscard();
     }
 
     EffectDone done;
     while (st.outbound_effect_done.peek(done)) {
         encodeEffectDone(line, done);
-        if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
+        if (sendLine(socket_fd_, line).ret < 0) return;
         st.outbound_effect_done.popDiscard();
     }
     // At most one coin_delta per interval, so a coin ring is one message.
@@ -780,7 +810,10 @@ void ApClient::pumpOnce() {
         const int delta = st.outbound_coin_delta.exchange(0, std::memory_order_relaxed);
         if (delta != 0) {
             encodeCoinDelta(line, delta);
-            if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
+            if (sendLine(socket_fd_, line).ret < 0) {
+                st.outbound_coin_delta.fetch_add(delta, std::memory_order_relaxed);
+                return;
+            }
         }
     }
 
@@ -791,7 +824,7 @@ void ApClient::pumpOnce() {
         std::snprintf(marker.msg, kLogMsgCap,
                       "[log_forward] %u log line(s) dropped (ring full)", drops);
         encodeLog(line, marker);
-        if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) {
+        if (sendLine(socket_fd_, line).ret < 0) {
             st.log_drops.fetch_add(drops, std::memory_order_relaxed);
             return;
         }
@@ -799,7 +832,7 @@ void ApClient::pumpOnce() {
     Log lg;
     while (st.outbound_logs.peek(lg)) {
         encodeLog(line, lg);
-        if (sockSend(socket_fd_, line.data(), line.size()).ret < 0) return;
+        if (sendLine(socket_fd_, line).ret < 0) return;
         st.outbound_logs.popDiscard();
     }
 
@@ -909,15 +942,9 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
                            smoap::game::kCaptureTableHash.data());
         }
     } else if (eq(m.t, "checked_replay")) {
-        for (std::size_t i = 0; i < m.checked_replay.id_count; ++i) {
-            const auto& ref = m.checked_replay.ids[i];
-            Check synth{};
-            synth.kind = ref.kind;
-            copyCheckField(synth.kingdom, ref.kingdom);
-            copyCheckField(synth.shine_id, ref.shine_id);
-            copyCheckField(synth.cap, ref.cap);
-            ApState::instance().locations_checked.tryInsert(ApState::hashCheck(synth));
-        }
+        // Informational. These refs carry display names while our own checks
+        // carry the game's raw ids, so they can't feed locations_checked. The
+        // bridge drops repeats itself.
         if (m.checked_replay.truncated) {
             SMOAP_LOG_WARN("checked_replay: TRUNCATED at %u entries — bridge "
                            "sent more than CheckedReplay::kMaxIds; bump that "
@@ -928,7 +955,12 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
                            static_cast<unsigned>(m.checked_replay.id_count));
         }
     } else if (eq(m.t, "item")) {
-        ApState::instance().inbound.push(m.item);
+        // Wait for the frame thread rather than lose an item. It never waits
+        // for us. A re-HELLO replays everything, so stop waiting for that.
+        while (!ApState::instance().inbound.push(m.item)) {
+            if (rehello_requested_.load(std::memory_order_acquire)) return;
+            hk::svc::SleepThread(5'000'000);
+        }
     } else if (eq(m.t, "ap_state")) {
         const bool was_ready = (std::strcmp(s_last_ap_state, "ready") == 0);
         const bool now_ready = (std::strcmp(m.ap_state.conn, "ready") == 0);

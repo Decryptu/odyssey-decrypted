@@ -738,16 +738,19 @@ def encode(msg: Any) -> bytes:
     else:
         d = _strip_none(asdict(msg))
     line = json.dumps(d, separators=(",", ":"), ensure_ascii=False)
-    if len(line.encode("utf-8")) > MAX_LINE_BYTES:
+    # The newline counts too: the mod's receive buffer must hold the whole line.
+    data = (line + "\n").encode("utf-8")
+    if len(data) > MAX_LINE_BYTES:
         raise ValueError(f"encoded message exceeds {MAX_LINE_BYTES} bytes")
-    return (line + "\n").encode("utf-8")
+    return data
 
 
 def decode(line: bytes | str) -> dict[str, Any]:
     """Decode one line into a dict. Caller dispatches on 't'."""
     if isinstance(line, bytes):
         line = line.decode("utf-8", errors="replace")
-    return json.loads(line)
+    # strict=False: game strings in a log line can hold raw control characters.
+    return json.loads(line, strict=False)
 
 
 def iter_lines(buffer: bytearray) -> Iterable[bytes]:

@@ -22,6 +22,7 @@ replay.
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -203,6 +204,15 @@ class _StubSwitch:
 
     async def push_seed_rules(self, msg) -> None:
         pass
+
+    def set_shop_labels(self, entries) -> None:
+        pass
+
+    async def push_shop_labels(self) -> None:
+        pass
+
+    def is_connected(self) -> bool:
+        return False
 
     async def send_ap_state(self, conn: str) -> None:
         self.ap_states.append(conn)
@@ -392,3 +402,58 @@ async def test_same_slot_reconnect_dedups_history_replay():
 
     # Mirror did NOT grow — position-based dedup did its job.
     assert len(state.received_items) == 1
+
+
+# ---- Goal and package ordering across reconnects ---------------------------
+
+
+def _record_goals(ctx) -> list[dict]:
+    goals: list[dict] = []
+
+    async def send_msgs(msgs):
+        goals.extend(m for m in msgs if m["cmd"] == "StatusUpdate")
+
+    ctx.send_msgs = send_msgs
+    return goals
+
+
+@pytest.mark.asyncio
+async def test_goal_is_reported_again_after_an_ap_reconnect():
+    """send_msgs does nothing while the socket is down, so a goal reached
+    during an outage was latched as reported and never sent."""
+    ctx, _state, _sw = _make_ctx(switch_connected=True)
+    goals = _record_goals(ctx)
+    ctx.auth = "PlayerA"
+    await ctx._handle_ap_package("Connected", {"slot_data": {}})
+    assert goals == []
+    await ctx.report_credits()
+    await ctx._handle_ap_package("Connected", {"slot_data": {}})
+    assert len(goals) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("goal,expected", [(0, 1), (4, 0)])
+async def test_credits_before_connected_wait_for_the_slots_goal(goal, expected):
+    ctx, _state, _sw = _make_ctx(switch_connected=True)
+    goals = _record_goals(ctx)
+    ctx.auth = "PlayerA"
+    await ctx.report_credits()
+    assert goals == []
+    await ctx._handle_ap_package("Connected", {"slot_data": {"goal": goal}})
+    assert len(goals) == expected
+
+
+@pytest.mark.asyncio
+async def test_overlapping_received_items_do_not_duplicate():
+    ctx, state, _sw = _make_ctx(switch_connected=True)
+
+    async def slow_send(_msg):
+        await asyncio.sleep(0.01)
+
+    ctx.switch.send_item = slow_send
+    ctx.dp.item_id_to_name.update({1: "Coin", 2: "50 Coins"})
+    items = [{"item": 1, "player": 0, "location": 0}, {"item": 2, "player": 0, "location": 0}]
+    ctx.on_package("ReceivedItems", {"index": 0, "items": items})
+    ctx.on_package("ReceivedItems", {"index": 0, "items": items})
+    await asyncio.gather(*ctx._package_tasks)
+    assert [e.item.name for e in state.received_items] == ["Coin", "50 Coins"]

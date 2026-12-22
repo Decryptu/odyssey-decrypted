@@ -486,6 +486,12 @@ class SMOContext(CommonContext):
         # from re-firing on every Switch reconnect. AP server is idempotent
         # on ClientGoal anyway — this just keeps logs clean.
         self._goal_reported: bool = False
+        # The credits rolled before the AP handshake finished, so we did not
+        # know this slot's goal yet. Settled at the end of Connected.
+        self._credits_pending: bool = False
+        # AP packages are handled one at a time, in arrival order.
+        self._package_lock = asyncio.Lock()
+        self._package_tasks: set[asyncio.Task] = set()
         # Name of the location whose check should trigger goal. Set on
         # Connected from slot_data["goal"] via GOAL_LOC_BY_OPTION. None
         # means goal is fired exclusively by the Switch's `goal` wire
@@ -603,7 +609,18 @@ class SMOContext(CommonContext):
         spawn a task rather than blocking the dispatch loop.
         """
         super().on_package(cmd, args)
-        asyncio.create_task(self._handle_ap_package(cmd, args))
+        task = asyncio.create_task(self._handle_ap_package_in_order(cmd, args))
+        self._package_tasks.add(task)  # The event loop only keeps a weak ref.
+        task.add_done_callback(self._package_tasks.discard)
+
+    async def _handle_ap_package_in_order(self, cmd: str, args: dict) -> None:
+        """Run one handler at a time. Two overlapping ReceivedItems would both
+        dedupe against the same mirror length and double or drop items."""
+        async with self._package_lock:
+            try:
+                await self._handle_ap_package(cmd, args)
+            except Exception:
+                log.exception("handling AP package %r failed", cmd)
 
     def output(self, text: str) -> None:
         """Mirror `CommandProcessor.output` on the context.
@@ -1122,6 +1139,7 @@ class SMOContext(CommonContext):
                 self.effects.reset()
                 self._switch_reported_loc_ids.clear()
                 self._goal_reported = False
+                self._credits_pending = False
                 if self.switch is not None and hasattr(
                     self.switch, "reset_save_guard_for_seed_change"
                 ):
@@ -1233,10 +1251,19 @@ class SMOContext(CommonContext):
                 # buffered (report_check couldn't resolve loc_ids without
                 # dp.location_name_to_id). Drain now so AP learns about
                 # anything collected during the disconnect.
+                goal_was_reported = self._goal_reported
                 try:
                     await self.switch.drain_pending_snapshot()
                 except Exception:
                     log.exception("drain_pending_snapshot failed")
+                if goal_was_reported:
+                    # The report may have been lost with the old connection.
+                    # The server ignores a repeat.
+                    self._goal_reported = False
+                    await self.report_goal()
+                elif self._credits_pending:
+                    self._credits_pending = False
+                    await self.report_credits()
             if self.display_enabled or self.colors.enabled:
                 # Warm the scout cache so (a) Channel A's moon-get cutscene
                 # label is ready before the cutscene fires, and (b) M-color
@@ -2000,6 +2027,10 @@ class SMOContext(CommonContext):
 
     async def report_credits(self) -> None:
         """The Switch reached the ending credits."""
+        if not self.is_ap_ready():
+            log.info("credits reached while AP is not ready; holding the goal")
+            self._credits_pending = True
+            return
         if self.credits_are_goal():
             await self.report_goal()
         else:

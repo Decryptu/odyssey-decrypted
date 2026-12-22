@@ -79,6 +79,10 @@ static int moonGrantAmount(const Item& item) {
 }
 
 void ApState::applyOnFrame() {
+    if (drop_pending_captures.exchange(false, std::memory_order_acq_rel)) {
+        while (pending_capture_grant.peekRef()) pending_capture_grant.popDiscard();
+    }
+
     // Drain pending shine-color scouts first.
     ShineScout sc;
     while (inbound_scouts.pop(sc)) {

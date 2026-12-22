@@ -465,6 +465,14 @@ TEST(encode_string_escapes) {
     EXPECT_EQ_VIEW(buf, R"({"s":"a\"b\\c\nd\re\tf"})");
 }
 
+TEST(encode_control_characters) {
+    // Raw control characters are not legal inside a JSON string.
+    LineBuffer buf;
+    Encoder e{buf};
+    e.beginObject().key("s").value(std::string_view("a\x01\x1f\x7f", 4)).endObject();
+    EXPECT_EQ_VIEW(buf, "{\"s\":\"a\\u0001\\u001f\x7f\"}");
+}
+
 TEST(encode_nested_deep) {
     LineBuffer buf;
     Encoder e{buf};

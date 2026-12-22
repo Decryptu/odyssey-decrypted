@@ -50,6 +50,16 @@ public:
         return false;  // table full
     }
 
+    bool contains(std::uint64_t h) const {
+        if (h == 0) h = 1;
+        for (std::size_t i = 0; i < N; ++i) {
+            const std::uint64_t cur = slots_[(h + i) & (N - 1)];
+            if (cur == h) return true;
+            if (cur == 0) return false;
+        }
+        return true;  // table full: same answer as tryInsert
+    }
+
     void reset() {
         for (auto& s : slots_) s = 0;
         size_ = 0;
@@ -130,17 +140,6 @@ private:
     std::atomic<std::size_t> tail_{0};
 };
 
-struct StatusEvent {
-    bool goal = false;
-    bool death = false;
-    std::int64_t ts_ms = 0;  // populated when death = true
-    // Odyssey departure (see ApProtocol.hpp KingdomExit). Fixed buffers so
-    // the frame thread never allocates when queueing.
-    bool kingdom_exit = false;
-    char kingdom[kCheckFieldCap] = {};
-    char dest_stage[kCheckFieldCap] = {};
-};
-
 // Inbound DeathLink debounce. Covers BOTH "Mario is currently in his death
 // animation" and "two kills landed too close together". A single timestamp
 // stamped on every observed death (organic or synthetic) is enough — if the
@@ -183,12 +182,12 @@ public:
     SpscRing<Item, 256> inbound;
     // frame -> socket
     SpscRing<Check, 256> outbound_checks;
-    SpscRing<StatusEvent, 16> outbound_status;
+    SpscRing<KingdomExit, 16> outbound_kingdom_exits;
     // any-thread -> socket. Mirror of every smoap::util::log() call above
     // SMOAP_LOG_FORWARD_MIN_LEVEL — surfaced in the PC client's "Switch" tab
     // so we can diagnose retail-Switch behaviour without `lm` capture.
     // SpscRing is single-producer; enqueueRemoteLog serialises producers
-    // with its own atomic_flag spinlock since log() can be called from any
+    // with its own spinlock since log() can be called from any
     // thread (frame, worker, hook callbacks).
     SpscRing<Log, 256> outbound_logs;
     std::atomic<std::uint32_t> log_drops{0};  // ring-full counter
@@ -528,10 +527,10 @@ public:
         shine_palette[uid] = palette;
     }
 
-    // DeathLink debounce. Set by the frame thread when PlayerHitPointData::kill
-    // fires; cleared by the socket worker after the death message ships. A
-    // second kill() within the same death event short-circuits.
+    // Set by the frame thread, cleared by the socket worker once the message
+    // ships. Flags rather than queue entries, so they can't be crowded out.
     std::atomic<bool> death_pending_send{false};
+    std::atomic<bool> goal_pending_send{false};
 
     // ---- Inbound DeathLink (bridge -> mod) ----------------------------------
     //
@@ -702,6 +701,9 @@ public:
     // The ring is frame-thread-only on both ends; SpscRing just gives us
     // the same shape as the other queues.
     SpscRing<Item, 64> pending_capture_grant;
+    // Set on save load, which can run on another thread than the ring's
+    // consumer: the frame thread then drops what the old save was waiting for.
+    std::atomic<bool> drop_pending_captures{false};
 
     // Apply queued inbound items to the game (frame thread).
     void applyOnFrame();

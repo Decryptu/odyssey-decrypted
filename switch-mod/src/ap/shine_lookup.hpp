@@ -30,11 +30,11 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <string_view>
 
+#include "../util/SpinLock.hpp"
 #include "shine_table.h"
 
 namespace smoap::game {
@@ -58,11 +58,10 @@ namespace detail {
 
 inline RuntimeShineRow g_runtime_shine_rows[kMaxRuntimeShineRows]{};
 inline std::size_t g_runtime_shine_count = 0;
-inline std::atomic_flag g_runtime_shine_lock = ATOMIC_FLAG_INIT;
+inline smoap::util::SpinLock g_runtime_shine_lock;
 
-struct ShineTableGuard {
-    ShineTableGuard()  { while (g_runtime_shine_lock.test_and_set(std::memory_order_acquire)) {} }
-    ~ShineTableGuard() { g_runtime_shine_lock.clear(std::memory_order_release); }
+struct ShineTableGuard : smoap::util::SpinGuard {
+    ShineTableGuard() : SpinGuard(g_runtime_shine_lock) {}
 };
 
 template <std::size_t N>

@@ -536,6 +536,24 @@ TEST(enqueue_system_truncates_oversize_text) {
 }
 
 // --------------------------------------------------------------------------
+// Shared state helpers from ApState.hpp
+// --------------------------------------------------------------------------
+
+TEST(check_dedupe_can_be_queried_without_inserting) {
+    smoap::ap::FlatHashSet<4> set;
+    EXPECT_EQ_I(set.contains(5), false);
+    EXPECT_EQ_I(set.tryInsert(5), true);
+    EXPECT_EQ_I(set.contains(5), true);
+    EXPECT_EQ_I(set.contains(9), false);  // same slot, other value
+    EXPECT_EQ_I(set.tryInsert(9), true);
+    EXPECT_EQ_I(set.contains(9), true);
+    EXPECT_EQ_I(set.tryInsert(6), true);
+    EXPECT_EQ_I(set.tryInsert(7), true);
+    EXPECT_EQ_I(set.contains(8), true);   // full: don't queue, like tryInsert
+    EXPECT_EQ_I(set.tryInsert(8), false);
+}
+
+// --------------------------------------------------------------------------
 // main
 // --------------------------------------------------------------------------
 
