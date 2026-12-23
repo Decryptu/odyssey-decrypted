@@ -65,6 +65,9 @@
               pythonEnv
               pkgs.hactool         # NSP/XCI → RomFS for extract_shine_map.py
               pkgs.curl            # setup_libcxx_prepackaged.py downloads via curl
+              # Note: nstool (for Base + Update NSP extraction via --update-nsp)
+              # is not packaged in nixpkgs; install a Linux release from
+              # https://github.com/jakcron/nstool/releases onto PATH or pass --nstool.
             ];
             # mkShell's stdenv additionally provides gcc/g++ (and exports
             # CC/CXX), which sail — LibHakkun's host-side symbol-DB binary —

@@ -11,7 +11,7 @@ different costs. Knowing which is which saves time.
 | AP slot name | **No.** | Same as above. |
 | AP password | **No.** | Same as above. |
 | Switch listen port (PC side) | **No.** | Edit `host.yaml` or pass `--switch-port`. |
-| Your PC's LAN IP | **Usually no** — runtime UDP discovery finds your PC automatically. Rebuild only if discovery is broken (firewall dropping UDP, exotic network). | If you do need to rebuild: open SMO Client and type `/setup`. |
+| Your PC's LAN IP | **No** — runtime UDP discovery probes loopback, the Switch's local `/24` subnet, and common home subnets automatically. | Ensure your firewall allows inbound UDP 17776 and TCP 17777. |
 | Switching to a different PC | **Yes.** Set up on the new PC. | Run the wizard on the new PC. |
 
 ## Per-session: server, slot, password
@@ -22,23 +22,22 @@ so changing them never requires a rebuild.
 
 ## Per-machine: your PC's LAN IP
 
-In most cases, **this no longer requires a rebuild**. On boot the mod
-probes for SMO Client over UDP (loopback → LAN broadcast → baked-in
-fallback unicast), and SMO Client replies with its current LAN IP. As long
-as your firewall lets UDP 17776 through, the Switch finds your PC
-regardless of which DHCP lease or LAN it's on.
-
-The setup wizard still bakes a fallback IP into the module at compile time
-(retail Switch firmware can't read runtime config from the SD card), but
-that fallback is only used if every UDP probe fails. Most users never hit
-it.
+**This does not require a rebuild.** On boot the mod probes
+`127.0.0.1:17776` (for same-PC emulators) and then sweeps the Switch's
+local `/24` subnet (plus the build-time `BRIDGE_HOST` subnet if configured
+and five common home subnets) over UDP port 17776. SMO Client replies with
+its current LAN IP and TCP port. As long as your firewall lets inbound UDP
+17776 and TCP 17777 through, the Switch finds your PC regardless of which
+DHCP lease or `/24` LAN it's on.
 
 ### When you *do* still need to re-run setup
 
-- You moved to a network where UDP discovery is blocked (corporate LAN,
-  some VLAN'd setups, a firewall rule dropping UDP 17776) **and** the
-  baked-in fallback IP is no longer reachable.
-- You switched to a different PC to run SMO Client.
+- You switched to a different PC to run SMO Client (so the new PC needs
+  its own local moon/capture extraction).
+- You upgraded to a new Odyssey Decrypted release and need to deploy the
+  updated `subsdk9` + `main.npdm`.
+- You are building from source and want `BRIDGE_HOST` to seed a specific
+  `/24` subnet on a non-standard network.
 
 ### Quickest path
 

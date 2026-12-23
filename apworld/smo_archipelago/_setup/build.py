@@ -753,6 +753,23 @@ def run_sync_shine_table(on_line: ProgressFn | None = None) -> BuildResult:
     )
 
 
+def romfs_cache_dir() -> Path:
+    """Directory where the wizard stores extracted RomFS files."""
+    return appdata_root() / "romfs-cache"
+
+
+def clear_romfs_cache(cache: Path | None = None) -> None:
+    """Delete the RomFS cache and any sibling partition work directories."""
+    target = cache if cache is not None else romfs_cache_dir()
+    for p in (
+        target,
+        target.parent / (target.name + ".pfs0"),
+        target.parent / (target.name + ".xci-secure"),
+    ):
+        if p.exists():
+            shutil.rmtree(p, ignore_errors=True)
+
+
 def run_extract_maps(
     dump_path: Path,
     *,
@@ -807,6 +824,7 @@ def run_extract_maps(
         "--review", str(out_dir / "shine_map_review.json"),
         "--cap-out", str(out_dir / "capture_map.json"),
         "--cap-review", str(out_dir / "capture_map_review.json"),
+        "--romfs-cache", str(romfs_cache_dir()),
         "--locations", str(bundled_data_file("locations.json")),
         "--items", str(bundled_data_file("items.json")),
     ]
@@ -821,13 +839,18 @@ def run_extract_maps(
     # `--hactool` explicitly produces a clearer error when the file is
     # missing and avoids re-introducing the e1bcdbd-style drift bug if
     # the install location moves again.
-    if not hactool_path:
+    if not hactool_path and sys.platform == "win32":
         from .prereqs import bundled_hactool_path
         bundled = bundled_hactool_path()
         if bundled.is_file():
             hactool_path = bundled
     if hactool_path:
         args += ["--hactool", str(hactool_path)]
+    if not nstool_path and sys.platform == "win32":
+        from .prereqs import bundled_nstool_path
+        bundled_ns = bundled_nstool_path()
+        if bundled_ns.is_file():
+            nstool_path = bundled_ns
     if nstool_path:
         args += ["--nstool", str(nstool_path)]
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}

@@ -214,11 +214,11 @@ rebuild-vs-no-rebuild matrix.
 
 ### Changing your PC's LAN IP
 
-**Usually handled automatically.** The Switch mod probes for SMO Client
-over UDP on every boot (loopback → LAN broadcast → baked-in fallback), so
-a new DHCP lease or moving between LANs typically Just Works. Only re-run
-`/setup` if UDP discovery is blocked on your new network (firewall,
-corporate LAN) AND the baked-in fallback IP is no longer reachable.
+**Handled automatically.** On boot the Switch mod probes `127.0.0.1:17776`
+(for same-PC emulators) and then sweeps the Switch's local `/24` subnet
+(plus common home subnets) over UDP port 17776, so a new DHCP lease or
+moving between home LANs Just Works as long as your PC's firewall allows
+inbound UDP 17776 and TCP 17777.
 
 ## Credits
 

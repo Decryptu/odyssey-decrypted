@@ -177,6 +177,7 @@ def test_check_all_skips_build_tools_when_prebuilt_present(monkeypatch):
         ("ninja", "check_ninja"),
         ("python312", "check_python312"),
         ("hactool", "check_hactool"),
+        ("nstool", "check_nstool"),
         ("prodkeys", "check_prod_keys"),
     ):
         monkeypatch.setattr(setup_prereqs, fn_name, _ok(key))
@@ -184,7 +185,7 @@ def test_check_all_skips_build_tools_when_prebuilt_present(monkeypatch):
     monkeypatch.setattr(setup_build, "prebuilt_exefs_dir", lambda: Path("C:/fake/exefs"))
     res = setup_prereqs.check_all()
     keys = [r.key for r in res]
-    assert keys == ["msvc_runtime", "python312", "hactool", "prodkeys"]
+    assert keys == ["msvc_runtime", "python312", "hactool", "nstool", "prodkeys"]
     assert "llvm19" not in called
     assert "cmake" not in called
     assert "ninja" not in called

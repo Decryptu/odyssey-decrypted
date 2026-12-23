@@ -56,6 +56,7 @@ from .prereqs import (
     _winget_ninja_paths,
     _winget_python312_commands,
     bundled_hactool_path,
+    bundled_nstool_path,
     llvm_portable_root,
     localappdata_tools_root,
     sail_deps_marker_path,
@@ -496,6 +497,13 @@ _HACTOOL_URL = (
 )
 _HACTOOL_SHA256 = ""  # populate at release-pin time; "" skips verification
 
+_NSTOOL_VERSION = "1.9.2"
+_NSTOOL_URL = (
+    f"https://github.com/jakcron/nstool/releases/download/"
+    f"v{_NSTOOL_VERSION}/nstool-v{_NSTOOL_VERSION}-win_x64.zip"
+)
+_NSTOOL_SHA256 = "34659dc47249a3c00f7fc88a11f4e5ba14dfbec0a6a96b4f3f71368a7e1c9374"
+
 
 def _download(
     url: str,
@@ -583,6 +591,15 @@ def install_hactool(on_line: ProgressFn | None = None) -> InstallResult:
     cache refreshed. If a legacy install exists, promote it to the new
     location instead of re-downloading.
     """
+    if sys.platform != "win32":
+        msg = (
+            "Automatic hactool download is Windows-only. Install hactool "
+            "via your package manager (or `nix develop`) and ensure it is on PATH."
+        )
+        if on_line:
+            on_line(f"[hactool] {msg}")
+        return InstallResult(ok=False, returncode=1, log=msg, detail=msg)
+
     from .prereqs import legacy_bundled_hactool_path
     dest = bundled_hactool_path()
     if dest.is_file():
@@ -593,14 +610,17 @@ def install_hactool(on_line: ProgressFn | None = None) -> InstallResult:
 
     legacy = legacy_bundled_hactool_path()
     if legacy.is_file():
+        part = dest.with_name(dest.name + ".part")
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(legacy, dest)
+            shutil.copy2(legacy, part)
+            part.replace(dest)
             if on_line:
                 on_line(f"[hactool] migrated existing install from {legacy} to {dest}")
             return InstallResult(ok=True, returncode=0,
                                  log=str(dest), detail=str(dest))
         except OSError as e:
+            part.unlink(missing_ok=True)
             # Migration failed -- fall through to a fresh download so
             # the user isn't blocked. The legacy file is left in place
             # for `check_hactool`'s back-compat probe to find.
@@ -614,6 +634,7 @@ def install_hactool(on_line: ProgressFn | None = None) -> InstallResult:
                       on_line=on_line, expected_sha256=_HACTOOL_SHA256)
         if not r.ok:
             return r
+        part = dest.with_name(dest.name + ".part")
         try:
             with zipfile.ZipFile(zip_path) as zf:
                 names = zf.namelist()
@@ -634,15 +655,76 @@ def install_hactool(on_line: ProgressFn | None = None) -> InstallResult:
                     return InstallResult(ok=False, returncode=1,
                                          log=msg, detail=msg)
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(target) as src, open(dest, "wb") as out:
+                with zf.open(target) as src, open(part, "wb") as out:
                     shutil.copyfileobj(src, out)
+                part.replace(dest)
         except (zipfile.BadZipFile, OSError) as e:
+            part.unlink(missing_ok=True)
             msg = f"unzip failed: {e}"
             if on_line:
                 on_line(f"[hactool] {msg}")
             return InstallResult(ok=False, returncode=1, log=msg, detail=msg)
     if on_line:
         on_line(f"[hactool] installed to {dest}")
+    return InstallResult(ok=True, returncode=0,
+                         log=str(dest), detail=str(dest))
+
+
+def install_nstool(on_line: ProgressFn | None = None) -> InstallResult:
+    """Download jakcron/nstool Windows release zip and unpack nstool.exe to
+    `%APPDATA%/SMOArchipelago/nstool.exe` via atomic temp-file rename."""
+    if sys.platform != "win32":
+        msg = (
+            "Automatic nstool download is Windows-only. Install nstool "
+            "from https://github.com/jakcron/nstool/releases and ensure it is on PATH."
+        )
+        if on_line:
+            on_line(f"[nstool] {msg}")
+        return InstallResult(ok=False, returncode=1, log=msg, detail=msg)
+
+    dest = bundled_nstool_path()
+    if dest.is_file():
+        if on_line:
+            on_line(f"[nstool] already installed at {dest}; skipping download")
+        return InstallResult(ok=True, returncode=0,
+                             log=str(dest), detail=str(dest))
+
+    with tempfile.TemporaryDirectory(prefix="smoap-nstool-") as td:
+        td_path = Path(td)
+        zip_path = td_path / f"nstool-v{_NSTOOL_VERSION}-win_x64.zip"
+        r = _download(_NSTOOL_URL, zip_path,
+                      on_line=on_line, expected_sha256=_NSTOOL_SHA256)
+        if not r.ok:
+            return r
+        part = dest.with_name(dest.name + ".part")
+        try:
+            with zipfile.ZipFile(zip_path) as zf:
+                names = zf.namelist()
+                target = next(
+                    (n for n in names
+                     if n.lower().endswith("nstool.exe")), None,
+                )
+                if target is None:
+                    msg = (
+                        f"downloaded zip {zip_path} did not contain "
+                        f"nstool.exe; entries: {names}"
+                    )
+                    if on_line:
+                        on_line(f"[nstool] {msg}")
+                    return InstallResult(ok=False, returncode=1,
+                                         log=msg, detail=msg)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(target) as src, open(part, "wb") as out:
+                    shutil.copyfileobj(src, out)
+                part.replace(dest)
+        except (zipfile.BadZipFile, OSError) as e:
+            part.unlink(missing_ok=True)
+            msg = f"unzip failed: {e}"
+            if on_line:
+                on_line(f"[nstool] {msg}")
+            return InstallResult(ok=False, returncode=1, log=msg, detail=msg)
+    if on_line:
+        on_line(f"[nstool] installed to {dest}")
     return InstallResult(ok=True, returncode=0,
                          log=str(dest), detail=str(dest))
 
@@ -1088,6 +1170,7 @@ INSTALLERS: dict[str, Callable[[ProgressFn | None], InstallResult]] = {
     "ninja": install_ninja,
     "python312": install_python312,
     "hactool": install_hactool,
+    "nstool": install_nstool,
 }
 
 # Order the wizard's "Install all missing" walker uses. MSVC runtime first:
@@ -1106,4 +1189,5 @@ INSTALL_ORDER: tuple[str, ...] = (
     "python312",
     "sail_python_deps",
     "hactool",
+    "nstool",
 )

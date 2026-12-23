@@ -456,11 +456,15 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 hactool_override = (
                     Path(state["hactool_path"]) if state.get("hactool_path") else None
                 )
+                nstool_override = (
+                    Path(state["nstool_path"]) if state.get("nstool_path") else None
+                )
                 prod_keys_override = (
                     Path(state["prodkeys_path"]) if state.get("prodkeys_path") else None
                 )
                 results = check_all(
                     hactool_override=hactool_override,
+                    nstool_override=nstool_override,
                     prod_keys_override=prod_keys_override,
                 )
 
@@ -930,11 +934,15 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 hactool_override = (
                     Path(state["hactool_path"]) if state.get("hactool_path") else None
                 )
+                nstool_override = (
+                    Path(state["nstool_path"]) if state.get("nstool_path") else None
+                )
                 prod_keys_override = (
                     Path(state["prodkeys_path"]) if state.get("prodkeys_path") else None
                 )
                 results = check_all(
                     hactool_override=hactool_override,
+                    nstool_override=nstool_override,
                     prod_keys_override=prod_keys_override,
                 )
                 def finish(_dt):
@@ -1493,6 +1501,9 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             Clock.schedule_once(finish)
 
         def start_worker() -> None:
+            prev = _state.get("worker_thread")
+            if prev is not None and prev.is_alive():
+                return
             # Refuse to spawn yet another subprocess after MAX_STEP_ATTEMPTS
             # consecutive failures on this page. Surfaces an actionable
             # "look at the log, diagnose, and re-run setup" message
@@ -1503,7 +1514,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                     f"Extract failed {_state['attempt_count']} times in a "
                     f"row. Full log: {extract_log_path}. Common causes: "
                     f"wrong game or update version, corrupt NSP/XCI "
-                    f"dump, missing hactool or prod.keys. Fix the "
+                    f"dump, missing hactool, nstool, or prod.keys. Fix the "
                     f"underlying issue and re-open the wizard."
                 )
                 status.text = msg
@@ -1950,7 +1961,15 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 wizard_state["sd_root"] = str(target_path)
             elif custom_cb.active:
                 target_kind = "custom"
-                target_path = Path(custom_input.text.strip())
+                raw_custom = custom_input.text.strip()
+                if (
+                    not raw_custom
+                    or raw_custom == "(click Browse to pick a folder)"
+                    or not Path(raw_custom).is_absolute()
+                ):
+                    status.text = "Pick an absolute custom folder (click Browse...)."
+                    return
+                target_path = Path(raw_custom)
                 wizard_state["custom_root"] = str(target_path)
             else:
                 status.text = "Pick a deploy target (Eden, Ryujinx, SD card, or Custom folder)."

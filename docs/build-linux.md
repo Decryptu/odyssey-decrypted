@@ -22,6 +22,10 @@ PATH:
 | hactool | NSP/XCI → RomFS for `extract_shine_map.py`. |
 | curl | `setup_libcxx_prepackaged.py` downloads Hakkun's prebuilt musl + libc++ tarball on first build. |
 
+For Base + Update NSP extraction (`--update-nsp`), install `nstool` from
+[jakcron/nstool releases](https://github.com/jakcron/nstool/releases) onto
+`PATH` (it is not packaged in nixpkgs) or pass `--nstool <path>`.
+
 A `.envrc` (`use flake`) is included for direnv users.
 
 ## Build the Switch module

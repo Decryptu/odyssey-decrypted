@@ -40,6 +40,7 @@ print(f"[extract] script invoked: __file__={__file__!r}", file=sys.stderr, flush
 print(f"[extract] python={sys.executable!r} argv={sys.argv!r}", file=sys.stderr, flush=True)
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -53,6 +54,7 @@ if os.name == "nt":
     VENV_PY = VENV_DIR / "Scripts" / "python.exe"
 else:
     VENV_PY = VENV_DIR / "bin" / "python"
+VENV_OEAD_MARKER = VENV_DIR / ".oead-installed"
 
 DEFAULT_NSP = Path(r"C:\Users\maxwe\Desktop\Roms\Switch\Super Mario Odyssey [0100000000010000][v0][Base].nsp")
 DEFAULT_KEYS = Path.home() / ".switch" / "prod.keys"
@@ -264,6 +266,7 @@ def _bootstrap_and_reexec() -> None:
                 f"{', '.join(' '.join(c) for c in candidates)} "
                 f"(last error: {last_err}).\n{hint}"
             )
+    if not VENV_OEAD_MARKER.exists():
         print(f"[bootstrap] installing oead in {VENV_DIR} (one-time, ~30-60s)",
               file=sys.stderr, flush=True)
         # No --quiet: pip's "Collecting / Downloading / Installing" lines are
@@ -272,6 +275,7 @@ def _bootstrap_and_reexec() -> None:
             [str(VENV_PY), "-m", "pip", "install", "oead"],
             check=True,
         )
+        VENV_OEAD_MARKER.write_text("ok\n", encoding="utf-8")
         print(f"[bootstrap] venv ready; relaunching under {VENV_PY}",
               file=sys.stderr, flush=True)
     proc = subprocess.run(
@@ -824,17 +828,78 @@ def resolve_hactool(arg: Path | None) -> Path:
     on_path = shutil.which("hactool") or shutil.which("hactool.exe")
     if on_path:
         return Path(on_path)
-    if DEFAULT_HACTOOL_FALLBACK.exists():
-        return DEFAULT_HACTOOL_FALLBACK
-    if LEGACY_HACTOOL_FALLBACK.exists():
-        return LEGACY_HACTOOL_FALLBACK
+    if os.name == "nt":
+        if DEFAULT_HACTOOL_FALLBACK.exists():
+            return DEFAULT_HACTOOL_FALLBACK
+        if LEGACY_HACTOOL_FALLBACK.exists():
+            return LEGACY_HACTOOL_FALLBACK
     sys.exit(
-        f"ERROR: hactool not found on PATH or at {DEFAULT_HACTOOL_FALLBACK} "
-        f"(or legacy {LEGACY_HACTOOL_FALLBACK}).\n"
-        f"Pass --hactool <path>."
+        f"ERROR: hactool not found on PATH"
+        + (f" or at {DEFAULT_HACTOOL_FALLBACK} (or legacy {LEGACY_HACTOOL_FALLBACK})."
+           if os.name == "nt" else ".")
+        + "\nPass --hactool <path>."
         + ("" if os.name == "nt" else
            "\nOn Linux the Nix dev shell provides hactool:  nix develop")
     )
+
+
+_ROMFS_CACHE_MANIFEST = ".cache-source.json"
+
+
+def _source_fingerprint(sources: dict[str, Path]) -> dict[str, dict[str, object]] | None:
+    """Build a comparable fingerprint for the input dump file(s)."""
+    fp: dict[str, dict[str, object]] = {}
+    for key, p in sources.items():
+        try:
+            resolved = p.resolve()
+            st = resolved.stat()
+        except OSError:
+            return None
+        fp[key] = {
+            "path": str(resolved),
+            "size": st.st_size,
+            "mtime_ns": st.st_mtime_ns,
+        }
+    return fp
+
+
+def _romfs_cache_matches(cache: Path, sources: dict[str, Path]) -> bool:
+    """True iff the cache manifest matches every current input file's path,
+    size, and mtime_ns."""
+    manifest = cache / _ROMFS_CACHE_MANIFEST
+    if not manifest.is_file():
+        return False
+    expected = _source_fingerprint(sources)
+    if expected is None:
+        return False
+    try:
+        recorded = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return recorded == expected
+
+
+def _write_romfs_cache_manifest(cache: Path, sources: dict[str, Path]) -> None:
+    fp = _source_fingerprint(sources)
+    if fp is None:
+        return
+    try:
+        (cache / _ROMFS_CACHE_MANIFEST).write_text(
+            json.dumps(fp, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+
+def _clear_romfs_cache(cache: Path) -> None:
+    for p in (
+        cache,
+        cache.parent / (cache.name + ".pfs0"),
+        cache.parent / (cache.name + ".xci-secure"),
+    ):
+        if p.exists():
+            shutil.rmtree(p, ignore_errors=True)
 
 
 def resolve_nstool(arg: Path | None) -> Path:
@@ -842,14 +907,15 @@ def resolve_nstool(arg: Path | None) -> Path:
         if arg.exists():
             return arg
         sys.exit(f"ERROR: --nstool path {arg} does not exist")
-    on_path = shutil.which("nstool") or shutil.which("nstool.exe")
+    on_path = shutil.which("nstool") or (shutil.which("nstool.exe") if os.name == "nt" else None)
     if on_path:
         return Path(on_path)
-    if DEFAULT_NSTOOL_FALLBACK.exists():
+    if os.name == "nt" and DEFAULT_NSTOOL_FALLBACK.exists():
         return DEFAULT_NSTOOL_FALLBACK
     sys.exit(
-        f"ERROR: nstool not found on PATH or at {DEFAULT_NSTOOL_FALLBACK}.\n"
-        f"Install nstool v1.9.2+ or pass --nstool <path>."
+        f"ERROR: nstool not found on PATH"
+        + (f" or at {DEFAULT_NSTOOL_FALLBACK}." if os.name == "nt" else ".")
+        + "\nInstall nstool v1.9.2+ or pass --nstool <path>."
     )
 
 
@@ -864,9 +930,17 @@ def extract_romfs_update_nstool(
     Base + Update NSP pair using nstool (fast selective extraction, ~5 MB)."""
     shine_sentinel = cache / "SystemData" / "ShineInfo.szs"
     msg_sentinel = cache / "LocalizedData" / "USen" / "MessageData" / "StageMessage.szs"
-    if shine_sentinel.exists() and msg_sentinel.exists():
+    sources = {"base_nsp": base_nsp, "update_nsp": update_nsp}
+    if (
+        shine_sentinel.exists()
+        and msg_sentinel.exists()
+        and _romfs_cache_matches(cache, sources)
+    ):
         print(f"[extract] using cached RomFS at {cache}", file=sys.stderr, flush=True)
         return
+    if cache.exists():
+        print(f"[extract] clearing stale RomFS cache at {cache}", file=sys.stderr, flush=True)
+        _clear_romfs_cache(cache)
     if not base_nsp.exists():
         sys.exit(f"ERROR: base NSP not found: {base_nsp}")
     if not update_nsp.exists():
@@ -929,6 +1003,7 @@ def extract_romfs_update_nstool(
 
         if not shine_sentinel.exists() or not msg_sentinel.exists():
             sys.exit(f"ERROR: expected RomFS files missing under {cache} after nstool extract")
+        _write_romfs_cache_manifest(cache, sources)
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
 
@@ -1065,9 +1140,16 @@ def extract_romfs(
     almost never do, so we fall back to hactool's title.keys lookup),
     and extract its RomFS.
     """
-    if (romfs_dir / "SystemData" / "ShineInfo.szs").exists():
+    sources = {"dump": dump}
+    if (
+        (romfs_dir / "SystemData" / "ShineInfo.szs").exists()
+        and _romfs_cache_matches(romfs_dir, sources)
+    ):
         print(f"[romfs] cache hit at {romfs_dir}, skipping extract", file=sys.stderr)
         return
+    if romfs_dir.exists():
+        print(f"[romfs] clearing stale RomFS cache at {romfs_dir}", file=sys.stderr, flush=True)
+        _clear_romfs_cache(romfs_dir)
     if dump_kind not in ("nsp", "xci"):
         sys.exit(f"ERROR: unsupported dump kind {dump_kind!r}; expected nsp or xci")
     if not dump.exists():
@@ -1189,6 +1271,8 @@ def extract_romfs(
             file=sys.stderr, flush=True,
         )
 
+    if (romfs_dir / "SystemData" / "ShineInfo.szs").exists():
+        _write_romfs_cache_manifest(romfs_dir, sources)
     shutil.rmtree(work_dir, ignore_errors=True)
 
 

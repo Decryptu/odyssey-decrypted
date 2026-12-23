@@ -143,6 +143,7 @@ def test_install_python312_prepends_winget_path(monkeypatch, tmp_path) -> None:
 def test_install_hactool_downloads_and_unzips_to_bundled_path(
     monkeypatch, tmp_path,
 ) -> None:
+    monkeypatch.setattr("sys.platform", "win32")
     # Use SMOAP_APPDATA_ROOT to isolate both `bundled_hactool_path()`
     # and its legacy-location fallback inside tmp_path -- otherwise the
     # legacy probe would find a real install on the dev machine and skip
@@ -182,6 +183,7 @@ def test_install_hactool_downloads_and_unzips_to_bundled_path(
 
 
 def test_install_hactool_skips_when_already_installed(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
     cache = prereqs.bundled_hactool_path()
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -198,6 +200,7 @@ def test_install_hactool_skips_when_already_installed(monkeypatch, tmp_path) -> 
 
 
 def test_install_hactool_rejects_sha256_mismatch(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
     cache = prereqs.bundled_hactool_path()
     monkeypatch.setattr(installers, "_HACTOOL_SHA256", "00" * 32)
@@ -250,6 +253,7 @@ def test_install_hactool_survives_bundled_tree_refresh(
     from _setup import build
 
     # Point all three reads of APPDATA at a tmp dir.
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
 
     # 1. Install hactool. Mock the download to a tiny zip in memory --
@@ -336,6 +340,7 @@ def test_install_hactool_migrates_legacy_bundled_location(
     the new top-level location rather than re-download, AND check_hactool
     should accept the legacy location as a fallback so users don't see
     a regression between pulling the fix and running the migration."""
+    monkeypatch.setattr("sys.platform", "win32")
     monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
 
     legacy = prereqs.legacy_bundled_hactool_path()
@@ -357,6 +362,101 @@ def test_install_hactool_migrates_legacy_bundled_location(
     new = prereqs.bundled_hactool_path()
     assert new.is_file()
     assert new.read_bytes() == b"LEGACY_INSTALL"
+
+
+def test_install_hactool_refuses_non_windows(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
+
+    def _explode(*a, **kw):
+        raise AssertionError("must not download Windows hactool on Linux")
+
+    monkeypatch.setattr(installers.urllib.request, "urlopen", _explode)
+    r = installers.install_hactool()
+    assert not r.ok
+    assert "windows-only" in r.detail.lower()
+    assert not prereqs.bundled_hactool_path().exists()
+
+
+def test_install_hactool_interrupted_extract_leaves_no_final_file(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
+    monkeypatch.setattr(installers, "_HACTOOL_SHA256", "")
+
+    zip_bytes = io.BytesIO()
+    with zipfile.ZipFile(zip_bytes, "w") as zf:
+        zf.writestr("hactool.exe", b"FAKE_HACTOOL")
+
+    class _FakeResp:
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+            self.headers = {"Content-Length": str(len(data))}
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+        def __enter__(self): return self
+        def __exit__(self, *a): self._buf.close()
+
+    monkeypatch.setattr(installers.urllib.request, "urlopen",
+                        lambda *a, **kw: _FakeResp(zip_bytes.getvalue()))
+
+    def _boom(src, dst):
+        dst.write(b"PARTIAL")
+        raise OSError("disk full mid-extract")
+
+    monkeypatch.setattr(installers.shutil, "copyfileobj", _boom)
+
+    r = installers.install_hactool()
+    assert not r.ok
+    dest = prereqs.bundled_hactool_path()
+    assert not dest.exists()
+    assert not dest.with_name(dest.name + ".part").exists()
+
+
+def test_install_nstool_downloads_and_unzips(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
+    monkeypatch.setattr(installers, "_NSTOOL_SHA256", "")
+
+    zip_bytes = io.BytesIO()
+    with zipfile.ZipFile(zip_bytes, "w") as zf:
+        zf.writestr("nstool.exe", b"FAKE_NSTOOL_BINARY")
+
+    class _FakeResp:
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+            self.headers = {"Content-Length": str(len(data))}
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+        def __enter__(self): return self
+        def __exit__(self, *a): self._buf.close()
+
+    monkeypatch.setattr(installers.urllib.request, "urlopen",
+                        lambda *a, **kw: _FakeResp(zip_bytes.getvalue()))
+
+    r = installers.install_nstool()
+    assert r.ok, r.detail
+    dest = prereqs.bundled_nstool_path()
+    assert dest.is_file()
+    assert dest.read_bytes() == b"FAKE_NSTOOL_BINARY"
+
+
+def test_install_nstool_refuses_non_windows(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
+
+    def _explode(*a, **kw):
+        raise AssertionError("must not download Windows nstool on Linux")
+
+    monkeypatch.setattr(installers.urllib.request, "urlopen", _explode)
+    r = installers.install_nstool()
+    assert not r.ok
+    assert "windows-only" in r.detail.lower()
 
 
 # ---------- disk-space precheck ----------

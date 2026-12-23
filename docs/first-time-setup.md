@@ -46,8 +46,9 @@ back-and-forth:
 |---|---|---|
 | **Archipelago 0.6.8 or later** | The framework Odyssey Decrypted Client runs inside | https://github.com/ArchipelagoMW/Archipelago/releases |
 | **Python 3.12** | The moon/capture extractor (`oead` has no Python 3.13+ wheel) | https://www.python.org/downloads/release/python-3120/#files |
-| **hactool** | Extracts RomFS from your SMO Base + Update dump | https://github.com/SciresM/hactool/releases |
-| **prod.keys** (Switch console keys) | hactool needs them to decrypt the dump | Dump with Lockpick_RCM → place at `%USERPROFILE%\.switch\prod.keys` |
+| **hactool** | Extracts RomFS from a single SMO NSP/XCI dump | https://github.com/SciresM/hactool/releases |
+| **nstool** | Extracts RomFS from a Base + Update NSP pair (SMO v1.4.0 / v1.4.1) | https://github.com/jakcron/nstool/releases |
+| **prod.keys** (Switch console keys) | hactool / nstool need them to decrypt the dump | Dump with Lockpick_RCM → place at `%USERPROFILE%\.switch\prod.keys` |
 | **title.keys** (XCI only) | NSPs ship a ticket inside the package; XCI cartridge dumps don't, so hactool needs the SMO titlekey from `title.keys` | Dump with Lockpick_RCM (same run as prod.keys) → place at `%USERPROFILE%\.switch\title.keys` |
 | **Your SMO v1.4.0 / v1.4.1 Base + Update NSP** | Source of local moon + capture names | Your legally-dumped copy (Base + v1.4.0 or v1.4.1 Update NSP). |
 | **A modded Switch OR Eden / Ryujinx** | Where SMO actually runs | Atmosphere CFW on a modded Switch, or Eden / Ryujinx emulator |
@@ -114,8 +115,7 @@ to it, exactly like every other AP client.
 Joining additional multiworlds works exactly like every other Archipelago
 client — open SMO Client from the Archipelago Launcher and connect. The
 wizard does not need to run again unless you upgrade to a new SMO
-Archipelago release (or, rarely, if your network blocks the runtime UDP
-discovery and the baked-in fallback IP no longer matches your PC). Run
+Archipelago release or switch deploy targets. Run
 `/setup` from the SMO Client command bar in those cases.
 
 ## Troubleshooting

@@ -852,6 +852,57 @@ def test_check_all_threads_hactool_override(
     assert str(user_picked) in hactool.detail
 
 
+def test_hactool_linux_ignores_windows_bundled_exe(
+    _isolated_hactool_appdata, monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setattr("sys.platform", "linux")
+    win_exe = prereqs.bundled_hactool_path()
+    win_exe.parent.mkdir(parents=True, exist_ok=True)
+    win_exe.write_bytes(b"MZ")
+    native = tmp_path / "hactool"
+    native.write_text("#!/bin/sh\n")
+    monkeypatch.setattr("shutil.which", lambda name: str(native) if name == "hactool" else None)
+
+    r = check_hactool()
+    assert r.ok
+    assert str(native) in r.detail
+    assert not r.auto_installable
+
+
+# ---------- check_nstool ----------
+
+def test_nstool_present_on_path(_isolated_hactool_appdata, monkeypatch, tmp_path) -> None:
+    ns = tmp_path / "nstool.exe"
+    ns.write_text("")
+    monkeypatch.setattr("shutil.which", lambda name: str(ns) if name in (
+        "nstool", "nstool.exe") else None)
+    r = prereqs.check_nstool()
+    assert r.ok
+    assert str(ns) in r.detail
+
+
+def test_nstool_missing_surfaces_picker(_isolated_hactool_appdata, monkeypatch) -> None:
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    r = prereqs.check_nstool()
+    assert not r.ok
+    assert r.picker_label
+    assert r.picker_filter
+    assert r.install_url == prereqs.INSTALL_URLS["nstool"]
+
+
+def test_check_all_threads_nstool_override(
+    isolated_portable_roots, monkeypatch, tmp_path,
+) -> None:
+    user_picked = tmp_path / "nstool.exe"
+    user_picked.write_text("")
+    monkeypatch.setattr("shutil.which", lambda name: None)
+
+    results = check_all(nstool_override=user_picked)
+    nstool = next(r for r in results if r.key == "nstool")
+    assert nstool.ok
+    assert str(user_picked) in nstool.detail
+
+
 # ---------- check_prod_keys ----------
 
 def test_prod_keys_present(monkeypatch, tmp_path) -> None:

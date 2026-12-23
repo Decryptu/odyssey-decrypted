@@ -144,3 +144,95 @@ def test_resolve_failure_treats_as_not_in_venv(extract_mod, tmp_path) -> None:
         str(other), venv_py, venv_dir,
     )
     assert diag is None
+
+
+def test_bootstrap_retries_pip_when_venv_exists_without_marker(
+    extract_mod, monkeypatch, tmp_path,
+) -> None:
+    venv_dir = tmp_path / ".extract-venv"
+    venv_py = venv_dir / "python"
+    marker = venv_dir / ".oead-installed"
+    venv_dir.mkdir(parents=True)
+    venv_py.write_bytes(b"")
+
+    monkeypatch.setattr(extract_mod, "VENV_DIR", venv_dir)
+    monkeypatch.setattr(extract_mod, "VENV_PY", venv_py)
+    monkeypatch.setattr(extract_mod, "VENV_OEAD_MARKER", marker)
+
+    calls: list[list[str]] = []
+
+    def _fake_run(cmd, **kw):
+        calls.append(list(cmd))
+        return types.SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(extract_mod.subprocess, "run", _fake_run)
+    with pytest.raises(SystemExit) as exc:
+        extract_mod._bootstrap_and_reexec()
+    assert exc.value.code == 0
+    assert any("pip" in c and "oead" in c for c in calls), calls
+    assert marker.is_file()
+
+
+def test_romfs_cache_invalidated_when_dump_changes(extract_mod, tmp_path) -> None:
+    cache = tmp_path / ".romfs-cache"
+    (cache / "SystemData").mkdir(parents=True)
+    (cache / "SystemData" / "ShineInfo.szs").write_bytes(b"OLD")
+
+    dump_a = tmp_path / "base_a.nsp"
+    dump_a.write_bytes(b"AAAA")
+    dump_b = tmp_path / "base_b.nsp"
+    dump_b.write_bytes(b"BBBB")
+
+    # Missing manifest -> cache miss.
+    assert not extract_mod._romfs_cache_matches(cache, {"dump": dump_a})
+
+    extract_mod._write_romfs_cache_manifest(cache, {"dump": dump_a})
+    assert extract_mod._romfs_cache_matches(cache, {"dump": dump_a})
+
+    # Different path -> cache miss.
+    assert not extract_mod._romfs_cache_matches(cache, {"dump": dump_b})
+
+    # Same path, modified size -> cache miss.
+    dump_a.write_bytes(b"AAAA_MODIFIED")
+    assert not extract_mod._romfs_cache_matches(cache, {"dump": dump_a})
+
+
+def test_run_extract_clears_romfs_cache_on_fingerprint_mismatch(
+    monkeypatch, tmp_path,
+) -> None:
+    from _setup import build as setup_build
+    from _setup import wizard_cli
+
+    monkeypatch.setenv("SMOAP_APPDATA_ROOT", str(tmp_path / "appdata"))
+    dump = tmp_path / "bad.nsp"
+    dump.write_bytes(b"BAD")
+
+    cache = setup_build.romfs_cache_dir()
+    (cache / "SystemData").mkdir(parents=True)
+    (cache / "SystemData" / "ShineInfo.szs").write_bytes(b"STALE")
+
+    data = setup_build.data_dir()
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "shine_map.json").write_text("{}", encoding="utf-8")
+    (data / "capture_map.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        setup_build, "run_extract_maps",
+        lambda *a, **kw: setup_build.BuildResult(ok=True, returncode=0, log="ok"),
+    )
+    mismatch = [
+        setup_build.MapHashCheck(
+            filename="shine_map.json",
+            present=True,
+            expected="a" * 64,
+            actual="b" * 64,
+            match=False,
+        ),
+    ]
+    monkeypatch.setattr(setup_build, "verify_map_hashes", lambda: mismatch)
+
+    outcome = wizard_cli.run_extract(dump, verify_hash=True)
+    assert not outcome.ok
+    assert outcome.maps_present
+    assert not outcome.hash_ok
+    assert not cache.exists()

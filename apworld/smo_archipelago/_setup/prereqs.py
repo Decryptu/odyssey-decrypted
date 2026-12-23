@@ -102,6 +102,7 @@ INSTALL_URLS = {
     "cmake": "https://cmake.org/download/",
     "ninja": "https://github.com/ninja-build/ninja/releases",
     "hactool": "https://github.com/SciresM/hactool/releases",
+    "nstool": "https://github.com/jakcron/nstool/releases",
     "prodkeys": "",
     # Microsoft's always-redirects-to-latest URL for the VS2022 x64 redist.
     # Installs vcruntime140.dll + msvcp140.dll + vcruntime140_1.dll, which
@@ -1046,65 +1047,68 @@ def legacy_bundled_hactool_path() -> Path:
     return appdata_root() / "bundled" / "hactool.exe"
 
 
+def bundled_nstool_path() -> Path:
+    """Where the wizard's auto-installer writes nstool."""
+    from . import appdata_root
+    return appdata_root() / ("nstool.exe" if sys.platform == "win32" else "nstool")
+
+
 def check_hactool(override_path: Path | None = None) -> PrereqResult:
     """`hactool` for unpacking the user's SMO NSP during map extraction.
 
     The extractor script (`scripts/extract_shine_map.py`) calls hactool
-    to extract program NCA → RomFS. Auto-mode users get it from a wizard
-    download into `%APPDATA%/SMOArchipelago/bundled/`; manual-mode users
-    can still drop their own .exe wherever they like and point the
-    "Browse..." button at it.
+    to extract program NCA → RomFS. Auto-mode users on Windows get it
+    from a wizard download into `%APPDATA%/SMOArchipelago/hactool.exe`;
+    manual-mode users can still drop their own executable wherever they
+    like and point the "Browse..." button at it.
 
     Detection order:
-      1. `override_path` if provided (typically read from
-         setup_state.json's `hactool_path` key — set when the user
-         pointed the wizard's "Browse..." button at a hactool.exe).
-      2. The wizard's bundled cache location (`%APPDATA%/SMOArchipelago/
-         bundled/hactool.exe`) — populated by `installers.install_hactool`.
-      3. PATH lookup via `shutil.which`.
-
-    Fails open (returns not-ok with picker_label set) when none work,
-    so the wizard can surface a "Browse..." button. hactool is unusual
-    among our prereqs because Windows users don't typically "install" it
-    — they download a single .exe and drop it somewhere of their choosing
-    — so requiring PATH membership is a poor UX.
+      1. `override_path` if provided (setup_state.json's `hactool_path`).
+      2. On Windows: the wizard's auto-installed `hactool.exe` (and legacy
+         `bundled/hactool.exe`), then PATH lookup via `shutil.which`.
+      3. On non-Windows: native `hactool` on PATH (never a Windows `.exe`).
     """
+    is_windows = sys.platform == "win32"
     if override_path is not None:
         if override_path.is_file():
             return PrereqResult(
                 "hactool", "hactool", True,
                 f"{override_path} (user-picked)",
-                auto_installable=True,
+                auto_installable=is_windows,
             )
         # Fall through to bundled / PATH lookup — the persisted path may
         # have moved since the user picked it; we should not silently
         # lock them out.
 
-    bundled = bundled_hactool_path()
-    if bundled.is_file():
-        return PrereqResult(
-            "hactool", "hactool", True,
-            f"{bundled} (auto-installed)",
-            auto_installable=True,
-        )
+    if is_windows:
+        bundled = bundled_hactool_path()
+        if bundled.is_file():
+            return PrereqResult(
+                "hactool", "hactool", True,
+                f"{bundled} (auto-installed)",
+                auto_installable=True,
+            )
 
-    # Back-compat: users who installed before the location move (when
-    # `bundled_hactool_path()` lived at `bundled/hactool.exe`) still have
-    # the file at the old path. Probe it so they don't see a regression
-    # after pulling the fix; the next `install_hactool` call promotes the
-    # file to the new location.
-    legacy = legacy_bundled_hactool_path()
-    if legacy.is_file():
-        return PrereqResult(
-            "hactool", "hactool", True,
-            f"{legacy} (auto-installed, legacy location)",
-            auto_installable=True,
-        )
+        # Back-compat: users who installed before the location move (when
+        # `bundled_hactool_path()` lived at `bundled/hactool.exe`) still have
+        # the file at the old path. Probe it so they don't see a regression
+        # after pulling the fix; the next `install_hactool` call promotes the
+        # file to the new location.
+        legacy = legacy_bundled_hactool_path()
+        if legacy.is_file():
+            return PrereqResult(
+                "hactool", "hactool", True,
+                f"{legacy} (auto-installed, legacy location)",
+                auto_installable=True,
+            )
 
-    exe = shutil.which("hactool") or shutil.which("hactool.exe")
+        exe = shutil.which("hactool") or shutil.which("hactool.exe")
+    else:
+        exe = shutil.which("hactool")
+
     if exe:
         return PrereqResult("hactool", "hactool", True, exe,
-                            auto_installable=True)
+                            auto_installable=is_windows)
 
     detail = "not found on PATH (needed to extract RomFS from your SMO NSP)"
     if override_path is not None:
@@ -1118,7 +1122,56 @@ def check_hactool(override_path: Path | None = None) -> PrereqResult:
         INSTALL_URLS["hactool"],
         picker_label="Select hactool executable",
         picker_filter=("hactool*", "*.exe", "*"),
-        auto_installable=True,
+        auto_installable=is_windows,
+    )
+
+
+def check_nstool(override_path: Path | None = None) -> PrereqResult:
+    """`nstool` for extracting RomFS from Base + Update NSP pairs.
+
+    Detection order:
+      1. `override_path` if provided (setup_state.json's `nstool_path`).
+      2. On Windows: the wizard's auto-installed `nstool.exe`, then PATH.
+      3. On non-Windows: native `nstool` on PATH.
+    """
+    is_windows = sys.platform == "win32"
+    if override_path is not None:
+        if override_path.is_file():
+            return PrereqResult(
+                "nstool", "nstool", True,
+                f"{override_path} (user-picked)",
+                auto_installable=is_windows,
+            )
+
+    if is_windows:
+        bundled = bundled_nstool_path()
+        if bundled.is_file():
+            return PrereqResult(
+                "nstool", "nstool", True,
+                f"{bundled} (auto-installed)",
+                auto_installable=True,
+            )
+        exe = shutil.which("nstool") or shutil.which("nstool.exe")
+    else:
+        exe = shutil.which("nstool")
+
+    if exe:
+        return PrereqResult("nstool", "nstool", True, exe,
+                            auto_installable=is_windows)
+
+    detail = "not found on PATH (needed to extract Base + Update NSPs)"
+    if override_path is not None:
+        detail = (
+            f"previously-picked path {override_path} no longer exists, and "
+            "nstool not found on PATH"
+        )
+    return PrereqResult(
+        "nstool", "nstool", False,
+        detail,
+        INSTALL_URLS["nstool"],
+        picker_label="Select nstool executable",
+        picker_filter=("nstool*", "*.exe", "*"),
+        auto_installable=is_windows,
     )
 
 
@@ -1172,6 +1225,7 @@ def check_prod_keys(override_path: Path | None = None) -> PrereqResult:
 def check_all(
     *,
     hactool_override: Path | None = None,
+    nstool_override: Path | None = None,
     prod_keys_override: Path | None = None,
     require_build_tools: bool | None = None,
 ) -> list[PrereqResult]:
@@ -1181,8 +1235,8 @@ def check_all(
     `subsdk9` + `main.npdm` binaries are bundled (`_setup/prebuilt/exefs/`). If
     prebuilt binaries are present, the C++ cross-compile toolchain detectors
     (LLVM 19, WinLibs, sail deps, CMake, Ninja) are skipped and only the map
-    extraction prerequisites (MSVC runtime, Python 3.12, hactool, prod.keys)
-    are checked.
+    extraction prerequisites (MSVC runtime, Python 3.12, hactool, nstool,
+    prod.keys) are checked.
     """
     if require_build_tools is None:
         from .build import prebuilt_exefs_dir
@@ -1205,6 +1259,7 @@ def check_all(
     results.extend([
         check_python312(),
         check_hactool(override_path=hactool_override),
+        check_nstool(override_path=nstool_override),
         check_prod_keys(override_path=prod_keys_override),
     ])
     return results

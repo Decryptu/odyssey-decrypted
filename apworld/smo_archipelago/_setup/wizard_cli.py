@@ -202,6 +202,7 @@ class PipelineOutcome:
 def run_probe(
     *,
     hactool_override: Path | None = None,
+    nstool_override: Path | None = None,
     prod_keys_override: Path | None = None,
     callback: EventCallback | None = None,
     t0: float | None = None,
@@ -220,6 +221,7 @@ def run_probe(
     _emit(callback, "phase_start", phase=PHASE_PROBE, t0=anchor)
     results = check_all(
         hactool_override=hactool_override,
+        nstool_override=nstool_override,
         prod_keys_override=prod_keys_override,
     )
     missing_keys: list[str] = []
@@ -480,6 +482,12 @@ def run_extract(
         hash_ok = True
 
     ok = result.ok and maps_present and hash_ok
+    if verify_hash and maps_present and not hash_ok:
+        from .build import clear_romfs_cache
+        clear_romfs_cache()
+        _emit(callback, "log", phase=PHASE_EXTRACT, t0=anchor,
+              line="[wizard_cli] fingerprint mismatch — cleared RomFS cache "
+                   "so the next extract reads the dump fresh")
     if ok:
         _touch_maps_sentinel_safe(callback, anchor)
     _emit(callback, "phase_end", phase=PHASE_EXTRACT, t0=anchor, ok=ok)
@@ -805,6 +813,7 @@ def run_pipeline(
     if PHASE_PROBE in opts.phases:
         probe = run_probe(
             hactool_override=opts.hactool_override,
+            nstool_override=opts.nstool_override,
             prod_keys_override=opts.prod_keys_override,
             callback=callback, t0=t0,
         )
