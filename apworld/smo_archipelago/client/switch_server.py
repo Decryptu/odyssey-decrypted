@@ -251,6 +251,7 @@ class _SwitchConn:
     # snapshot once per connection and reconnects on every save load, so this
     # is what the guard checks when the seed or the active Switch changes.
     save_msgs: list[dict] = field(default_factory=list)
+    snapshot_complete: bool = False
     pay_msg: dict | None = None
 
 
@@ -1033,6 +1034,8 @@ class SwitchServer:
                 self._active_device_id = effective_id
                 self._state.set_active_switch(effective_id)
                 self._state.set_switch_conn("connecting")
+                if self._save_bindings is not None:
+                    self._forget_save_of_previous_switch()
                 self._save_checked = False
                 log.info(
                     "switch %r connected from %s (active%s)", effective_id, peer,
@@ -1337,6 +1340,8 @@ class SwitchServer:
         keep AP state authoritative against the user's chosen active. Its
         save is still remembered, for the guard to check on promotion.
         """
+        if self._connections.get(conn.device_id) is not conn:
+            return
         is_active = (conn.device_id == self._active_device_id)
         t = msg.get("t")
 
@@ -1465,15 +1470,16 @@ class SwitchServer:
             ):
                 await self._on_coin_delta(int(msg.get("delta") or 0))
         elif t == "state_begin":
-            self._state.begin_snapshot(save_slot=msg.get("save_slot"))
+            self._save_checked = False
             log.info("snapshot begin: mod_ver=%s save_slot=%s",
                      msg.get("mod_ver"), msg.get("save_slot"))
-        elif t == "state_chunk":
-            self._add_snapshot_chunk(msg)
         elif t == "state_end":
-            await self._on_state_end()
+            if conn.snapshot_complete:
+                await self._on_state_end(conn)
+        elif t == "state_chunk":
+            pass  # The connection owns the snapshot until state_end.
         elif t == "pay_snapshot":
-            if self._pending_pay_snapshot is not None:
+            if self._telemetry_must_wait():
                 self._pending_pay_snapshot = msg
                 return
             if self._save_guard_state == "held":
@@ -1581,8 +1587,8 @@ class SwitchServer:
         )
         return loc_id
 
-    async def _on_state_end(self) -> None:
-        entries, goal_reached = self._state.end_snapshot()
+    async def _on_state_end(self, conn: _SwitchConn) -> None:
+        entries, goal_reached = self._read_loaded_save(conn)
         log.info("snapshot end: %d entries goal=%s", len(entries), goal_reached)
         if not self._ap_ready():
             self._set_pending_snapshot(entries, goal_reached)
@@ -1594,8 +1600,8 @@ class SwitchServer:
         # This one is newer than anything queued, and the mod follows it with a
         # new pay_snapshot.
         self._pending_snapshot_entries = None
-        self._pending_pay_snapshot = None
         await self._gate_or_dispatch_snapshot(entries, goal_reached, from_reconcile=False)
+        await self._flush_pending_pay_snapshot()
         await self._flush_pending_telemetry()
 
     # ---- the save loaded on each Switch ----
@@ -1606,20 +1612,33 @@ class SwitchServer:
     def _telemetry_must_wait(self) -> bool:
         """True while AP can't take checks, or a snapshot is waiting for the
         guard. drain_pending_snapshot() settles both."""
-        return not self._ap_ready() or self._pending_snapshot_entries is not None
+        return (
+            not self._ap_ready()
+            or self._pending_snapshot_entries is not None
+            or (self._save_bindings is not None and not self._save_checked)
+        )
 
     def _remember_save(self, conn: _SwitchConn, msg: dict) -> None:
         """Keep `conn.save_msgs` and `conn.pay_msg` in step with the game."""
         t = msg.get("t")
         if t == "state_begin":
             conn.save_msgs = [msg]
+            conn.snapshot_complete = False
+            conn.pay_msg = None
         elif t == "pay_snapshot":
             conn.pay_msg = msg
         elif not conn.save_msgs:
             return
-        elif t in ("state_chunk", "state_end"):
+        elif t == "state_chunk" and not conn.snapshot_complete:
             conn.save_msgs.append(msg)
-        elif t == "check" and (msg.get("kind") or "moon") == "moon":
+        elif t == "state_end":
+            conn.snapshot_complete = True
+        elif conn.snapshot_complete:
+            self._remember_live_save_event(conn, msg)
+
+    def _remember_live_save_event(self, conn: _SwitchConn, msg: dict) -> None:
+        t = msg.get("t")
+        if t == "check" and (msg.get("kind") or "moon") == "moon":
             conn.save_msgs.append({
                 "t": "state_chunk",
                 "stage_name": msg.get("stage_name") or "",
@@ -1657,15 +1676,18 @@ class SwitchServer:
         """
         self._save_checked = False
         conn = self._active_conn()
-        if conn is None or not any(m.get("t") == "state_end" for m in conn.save_msgs):
+        if conn is None or not conn.snapshot_complete:
             return
-        self._state.begin_snapshot(save_slot=conn.save_msgs[0].get("save_slot"))
-        for m in conn.save_msgs:
-            if m.get("t") == "state_chunk":
-                self._add_snapshot_chunk(m)
-        entries, goal_reached = self._state.end_snapshot()
+        entries, goal_reached = self._read_loaded_save(conn)
         self._set_pending_snapshot(entries, goal_reached)
         self._pending_pay_snapshot = conn.pay_msg
+
+    def _read_loaded_save(self, conn: _SwitchConn) -> tuple[list[dict], bool]:
+        self._state.begin_snapshot(save_slot=conn.save_msgs[0].get("save_slot"))
+        for msg in conn.save_msgs:
+            if msg.get("t") == "state_chunk":
+                self._add_snapshot_chunk(msg)
+        return self._state.end_snapshot()
 
     def _forget_save_of_previous_switch(self) -> None:
         """Drop the guard state, buffers and paid totals of the last active
@@ -2022,21 +2044,27 @@ class SwitchServer:
         be checked again. The guard decides first: live telemetry can come from
         a wrong save too, when that save was loaded before AP connected."""
         entries = self._pending_snapshot_entries
-        pay_snapshot = self._pending_pay_snapshot
         self._pending_snapshot_entries = None
-        self._pending_pay_snapshot = None
         if entries is not None:
             log.info("draining %d buffered snapshot entries", len(entries))
             await self._gate_or_dispatch_snapshot(
                 entries, self._pending_snapshot_goal, from_reconcile=True,
                 device_id=self._pending_snapshot_device_id,
             )
-        if pay_snapshot is not None:
-            if self._save_guard_state == "held":
-                self._held_pay_snapshot = pay_snapshot
-            else:
-                await self._on_pay_snapshot_msg(pay_snapshot)
+        await self._flush_pending_pay_snapshot()
         await self._flush_pending_telemetry()
+
+    async def _flush_pending_pay_snapshot(self) -> None:
+        if self._telemetry_must_wait():
+            return
+        msg = self._pending_pay_snapshot
+        self._pending_pay_snapshot = None
+        if msg is None:
+            return
+        if self._save_guard_state == "held":
+            self._held_pay_snapshot = msg
+        elif self._save_guard_state == "ok":
+            await self._on_pay_snapshot_msg(msg)
 
     async def _flush_pending_telemetry(self) -> None:
         """Send buffered live checks, goal and kingdom exits, or hand them to

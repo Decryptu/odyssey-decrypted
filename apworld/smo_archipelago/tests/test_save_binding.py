@@ -604,6 +604,41 @@ def test_buffered_checks_wait_for_a_late_snapshot(tmp_path: Path):
     asyncio.run(_run())
 
 
+def test_ready_ap_waits_for_the_first_snapshot(tmp_path: Path):
+    async def _run():
+        rig = _Rig(tmp_path, "SEED_B", checked={1001})
+        rig.bindings.bind("SwitchA", 0, "SEED_A", "Mario", "fp", 1)
+        async with rig.running(), rig.switch("SwitchA") as send:
+            await send(_LIVE_CHECK, GoalMsg(), _EXIT, _pay(3))
+            assert rig.sent == []
+            assert rig.state.get_pay_shine_num() is None
+
+            await send(*_SAVE)
+            assert rig.guard() == "held"
+            assert rig.sent == []
+            assert await rig.sw.confirm_pending_snapshot() is True
+            assert rig.sent == ["MoonA", "MoonLive", "goal", "exit Cascade"]
+            assert rig.state.get_pay_shine_num() == {"Cascade": 3}
+
+    asyncio.run(_run())
+
+
+def test_switch_promoted_mid_snapshot_keeps_its_save_slot(tmp_path: Path):
+    async def _run():
+        rig = _Rig(tmp_path, "SEED_B", checked={1001})
+        rig.bindings.bind("SwitchB", 0, "SEED_A", "Mario", "fp", 1)
+        async with rig.running(), rig.switch("SwitchA") as send_a:
+            await send_a(*_snapshot_msgs([]))
+            async with rig.switch("SwitchB") as send_b:
+                await send_b(*_SAVE[:-1])
+                assert await rig.sw.set_active("SwitchB")
+                await send_b(_LIVE_CHECK, _SAVE[-1])
+                assert rig.sw.save_guard_status()["reason"] == "seed_mismatch"
+                assert rig.sent == []
+
+    asyncio.run(_run())
+
+
 def test_checks_buffered_during_an_ap_outage_are_sent_after_it(tmp_path: Path):
     async def _run():
         rig = _Rig(tmp_path, "SEED_A", checked={1001})
