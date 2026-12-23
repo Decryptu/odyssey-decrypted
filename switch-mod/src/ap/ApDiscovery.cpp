@@ -3,8 +3,8 @@
 // Probe sequence (2026-05-22):
 //   1. Loopback 127.0.0.1:17776 — covers Ryujinx-on-same-host. Fast (250ms)
 //      and the most common dev path, so we try it first.
-//   2. Unicast sweep across candidate /24 subnets. Try the local network
-//      and the configured bridge's subnet before common fallback ranges.
+//   2. Unicast sweep across candidate /24 subnets. Try the configured
+//      bridge's subnet and the local network before common fallback ranges.
 //      Each host gets one probe in a tight burst (~5ms send),
 //      then we poll for up to 1s for any reply. First valid {"t":"bridge"}
 //      wins. The previous broadcast (255.255.255.255) approach was silently
@@ -333,10 +333,8 @@ bool resolveBridge(BridgeTarget& out, std::uint16_t discovery_port) {
     }
 
     // ---- Step 2: subnet sweep ----
-    // When built with a specific LAN IP (-DBRIDGE_HOST=192.168.x.y), sweep
-    // that /24 first. When built as a prebuilt release (-DBRIDGE_HOST=127.0.0.1)
-    // or if the baked /24 gets no reply, sweep the most common home-LAN /24
-    // subnets so real Switch hardware discovers SMOClient without a local build.
+    // Try common home subnets if the configured and local networks do
+    // not produce an answer.
     static constexpr const char* kCommonLanSeeds[] = {
         "192.168.1.1",
         "192.168.0.1",

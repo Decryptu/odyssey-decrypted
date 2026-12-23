@@ -1237,8 +1237,9 @@ class SMOContext(CommonContext):
                     # kills (ApState::maybeApplyInboundKill gates on the
                     # value set by hello_ack).
                     self.switch.set_deathlink_enabled(dl_enabled)
-                if dl_from_slot is not None or slot_changed or seed_changed:
-                    await self.switch.push_deathlink_helloack()
+                # The mod also uses this acknowledgement to identify the
+                # active seed and slot, including worlds without DeathLink.
+                await self.switch.push_deathlink_helloack()
                 # Flush synthetic unlocks for an already-running Switch
                 # that HELLO'd before this Connected handler — its initial
                 # replay ran with the default (locked) flag. No-op when

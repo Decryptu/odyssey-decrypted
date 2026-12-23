@@ -886,6 +886,7 @@ class SwitchServer:
         if new_conn is not None:
             await self._send_to_conn(new_conn, ActivateMsg())
             try:
+                await self._send_hello_ack(new_conn)
                 await self._run_post_hello_replay(new_conn)
             except Exception:
                 log.exception("activation replay failed for %r", device_id)

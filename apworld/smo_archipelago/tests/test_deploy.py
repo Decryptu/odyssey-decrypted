@@ -150,6 +150,18 @@ def test_deploy_to_custom_folder_uses_sd_card_layout(tmp_path: Path) -> None:
     assert (base / "exefs" / "subsdk9").read_bytes() == sources["subsdk9"].read_bytes()
 
 
+@pytest.mark.parametrize("folder", ["", "(click Browse to pick a folder)", "relative/mods"])
+def test_deploy_to_custom_folder_requires_an_absolute_path(
+    folder: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    outputs = _make_fake_build(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    result = deploy_to_custom_folder(Path(folder), outputs)
+    assert not result.ok
+    assert "absolute path" in result.error
+    assert list(tmp_path.iterdir()) == [tmp_path / "build"]
+
+
 def test_deploy_to_custom_folder_handles_permission_error(
     monkeypatch, tmp_path: Path,
 ) -> None:
