@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import sys
 from pathlib import Path
@@ -41,6 +42,7 @@ pytest.importorskip(
 from client.context import SMOClientCommandProcessor, SMOContext  # noqa: E402
 from client.datapackage import DataPackage  # noqa: E402
 from client.effects import ENERGY_PER_COIN  # noqa: E402
+from client.energy_store import EnergyStore, PendingEnergy  # noqa: E402
 from client.maps import CaptureMap, ShineMap  # noqa: E402
 from client.protocol import EffectMsg, ItemRef, SeedRulesMsg  # noqa: E402
 from client.shop_checks import SHOP_ITEM_TO_LOCATION  # noqa: E402
@@ -178,34 +180,100 @@ async def test_ring_link_off_sends_and_applies_nothing():
     assert not [m for m in sent if m["cmd"] in ("Bounce", "ConnectUpdate")]
 
 
+class FakeServer:
+    """The AP server's data storage, on a connection that can fail."""
+
+    def __init__(self, pool_coins: float = 0):
+        self.data = {"EnergyLink0": int(pool_coins * ENERGY_PER_COIN)}
+        self.ctx = None
+        self.receives = self.replies = True
+        self._outbox: list[dict] = []
+
+    @property
+    def pool(self) -> float:
+        return self.data["EnergyLink0"] / ENERGY_PER_COIN
+
+    async def connect(self, ctx) -> None:
+        """Log `ctx` in, dropping whatever the last connection had in transit."""
+        self.ctx, self._outbox = ctx, []
+        self.receives = self.replies = True
+        ctx.send_msgs = self._send_msgs
+        ctx.slot = 1
+        ctx.stored_data["EnergyLink0"] = self.data["EnergyLink0"]
+        await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
+        await self.deliver()
+
+    async def _send_msgs(self, msgs) -> None:
+        if not self.ctx.can_send_to_ap() or not self.receives:
+            return
+        for msg in msgs:
+            if msg["cmd"] == "Get":
+                self._outbox.append({"cmd": "Retrieved", "keys": {
+                    k: copy.deepcopy(self.data.get(k)) for k in msg["keys"]}})
+            elif msg["cmd"] == "Set":
+                old = value = copy.deepcopy(self.data.get(msg["key"], msg["default"]))
+                for op in msg["operations"]:
+                    arg = op["value"]
+                    value = {"add": lambda: value + arg, "max": lambda: max(value, arg),
+                             "update": lambda: {**value, **arg}}[op["operation"]]()
+                self.data[msg["key"]] = value
+                if msg["want_reply"]:
+                    self._outbox.append(
+                        {**msg, "cmd": "SetReply", "original_value": old, "value": value})
+
+    async def deliver(self) -> None:
+        while self._outbox and self.replies:
+            msg = self._outbox.pop(0)
+            await self.ctx.effects.on_package(msg["cmd"], msg)
+
+
+async def _energy_ctx(server, store=None):
+    ctx, _ = _ctx()
+    ctx.effects.energy_store = store
+    await server.connect(ctx)
+    return ctx
+
+
+async def _finish(ctx, amount):
+    await ctx.effects.on_effect_done(ctx.switch.effects[-1].seq, amount)
+
+
 @pytest.mark.asyncio
 async def test_energy_deposit_credits_only_the_coins_mario_had():
-    ctx, sent = _ctx()
-    ctx.effects.energy_link = True
+    server = FakeServer()
+    ctx = await _energy_ctx(server)
     await ctx.effects.deposit(500)
     assert ctx.switch.effects[0].amount == -500
-    assert not _sets(sent, "EnergyLink0")
-    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, -120)
-    assert _sets(sent, "EnergyLink0")[0]["operations"][0]["value"] == 120 * ENERGY_PER_COIN
+    assert server.pool == 0
+    await _finish(ctx, -120)
+    assert server.pool == 120
 
 
 @pytest.mark.asyncio
 async def test_energy_withdraw_uses_what_the_pool_gave_and_refunds_the_rest():
-    ctx, sent = _ctx()
-    ctx.effects.energy_link = True
+    server = FakeServer(pool_coins=40.5)
+    ctx = await _energy_ctx(server)
     await ctx.effects.withdraw(100)
-    request = _sets(sent, "EnergyLink0")[0]
-    # The pool only held 40.5 coins' worth.
-    await ctx.effects.on_package("SetReply", {
-        **request, "original_value": int(40.5 * ENERGY_PER_COIN), "value": 0})
+    await server.deliver()
     assert ctx.switch.effects[0].amount == 40
+    assert server.pool == 0.5
     # Mario's counter only had room for 30.
-    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, 30)
-    refunds = [m["operations"][0]["value"] for m in _sets(sent, "EnergyLink0")[1:]]
-    assert refunds == [ENERGY_PER_COIN // 2, 10 * ENERGY_PER_COIN]
-    # Another client's change to the pool is not ours.
-    await ctx.effects.on_package("SetReply", {"original_value": 10**12, "value": 0})
-    assert len(ctx.switch.effects) == 1
+    await _finish(ctx, 30)
+    await server.deliver()
+    assert server.pool == 10.5
+
+
+@pytest.mark.asyncio
+async def test_another_players_withdrawal_is_not_ours():
+    server = FakeServer(pool_coins=1000)
+    ctx, other = await _energy_ctx(server), await _energy_ctx(FakeServer(1000))
+    server.replies = False
+    await ctx.effects.withdraw(10)
+    await other.effects.withdraw(500)
+    # The server tells everyone who watches the pool.
+    theirs = other.send_msgs.__self__._outbox[0]
+    await ctx.effects.on_package("SetReply", theirs)
+    assert ctx.switch.effects == []
 
 
 def _drop_connection(ctx, sent):
@@ -223,34 +291,85 @@ def _drop_connection(ctx, sent):
 
 
 @pytest.mark.asyncio
-async def test_energy_deposited_during_an_outage_reaches_the_pool_on_reconnect():
-    ctx, sent = _ctx()
-    ctx.effects.energy_link = True
+@pytest.mark.parametrize("failure", ["offline", "closing", "lost", "reply_lost"])
+@pytest.mark.parametrize("restart", [False, True])
+async def test_a_deposit_reaches_the_pool_exactly_once(tmp_path, failure, restart):
+    server, store = FakeServer(), EnergyStore(tmp_path / "energy.json")
+    ctx = await _energy_ctx(server, store)
     await ctx.effects.deposit(100)
-    _drop_connection(ctx, sent)
-    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, -100)
-    assert not _sets(sent, "EnergyLink0")
+    if failure == "offline":
+        ctx.slot = None
+    elif failure == "closing":
+        ctx.server.socket.open = False  # the slot is only cleared once it has closed
+    elif failure == "lost":
+        server.receives = False  # a dead link nobody has noticed
+    else:
+        server.replies = False
+    await _finish(ctx, -100)
 
-    ctx.slot = 1
-    await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
-    await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
-    values = [m["operations"][0]["value"] for m in _sets(sent, "EnergyLink0")]
-    assert values == [100 * ENERGY_PER_COIN]  # once, not once per reconnect
+    ctx.server.socket.open = True
+    if restart:
+        ctx = await _energy_ctx(server, store)
+    else:
+        await server.connect(ctx)
+    assert server.pool == 100
+    await server.connect(ctx)
+    assert server.pool == 100
+    assert store._read() == {}
 
 
 @pytest.mark.asyncio
-async def test_energy_deposited_while_the_socket_is_closing_is_kept():
-    ctx, sent = _ctx()
-    ctx.effects.energy_link = True
-    await ctx.effects.deposit(100)
-    ctx.server.socket.open = False  # the slot is only cleared once it has closed
-    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, -100)
-    assert not _sets(sent, "EnergyLink0")
+async def test_a_withdrawal_that_never_arrived_takes_and_gives_nothing():
+    server = FakeServer(pool_coins=100)
+    ctx = await _energy_ctx(server)
+    server.receives = False
+    await ctx.effects.withdraw(60)
+    await server.connect(ctx)
+    assert server.pool == 100 and ctx.switch.effects == []
+    await ctx.effects.withdraw(60)
+    await server.deliver()
+    assert server.pool == 40 and ctx.switch.effects[0].amount == 60
 
-    ctx.server.socket.open = True
-    await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
-    values = [m["operations"][0]["value"] for m in _sets(sent, "EnergyLink0")]
-    assert values == [100 * ENERGY_PER_COIN]
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("restart", [False, True])
+async def test_a_withdrawal_whose_reply_was_lost_is_still_paid(tmp_path, restart):
+    server, store = FakeServer(pool_coins=50), EnergyStore(tmp_path / "energy.json")
+    ctx = await _energy_ctx(server, store)
+    server.replies = False
+    await ctx.effects.withdraw(80)
+    assert server.pool == 0
+    if restart:
+        ctx = await _energy_ctx(server, store)
+    else:
+        await server.connect(ctx)
+    assert [e.amount for e in ctx.switch.effects] == [50]
+    await _finish(ctx, 50)
+    assert store._read() == {}
+
+
+@pytest.mark.asyncio
+async def test_withdrawn_coins_mario_never_got_return_to_the_pool(tmp_path):
+    server, store = FakeServer(pool_coins=50), EnergyStore(tmp_path / "energy.json")
+    ctx = await _energy_ctx(server, store)
+    ctx.switch.guard = "held"  # nothing can be handed out yet
+    await ctx.effects.withdraw(50)
+    await server.deliver()
+    assert server.pool == 0
+    await _energy_ctx(server, store)
+    assert server.pool == 50
+    assert store._read() == {}
+
+
+def test_energy_store_survives_a_broken_file_and_keeps_other_slots(tmp_path):
+    path = tmp_path / "energy.json"
+    path.write_text("{oops", encoding="utf-8")
+    store = EnergyStore(path)
+    assert store.load("a") == PendingEnergy()
+    store.save("a", PendingEnergy(owed=5))
+    EnergyStore(path).save("b", PendingEnergy(owed=7))
+    store.save("a", PendingEnergy())
+    assert store.load("a") == PendingEnergy() and store.load("b").owed == 7
 
 
 @pytest.mark.asyncio
@@ -275,6 +394,9 @@ async def test_energy_commands_are_refused_while_disconnected():
     lines: list[str] = []
     commands.output = lines.append
     assert commands._parse_coins("100") == 100
+    assert commands._parse_coins("99999999999") == 9999  # the game's coin limit
+    assert commands._parse_coins("\u00b2") is None  # a digit to isdigit(), not to int()
+    lines.clear()
     ctx.slot = None
     assert commands._parse_coins("100") is None
     assert lines == ["(not connected to Archipelago)"]

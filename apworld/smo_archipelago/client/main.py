@@ -32,6 +32,7 @@ from .config import Config
 from .context import SMOContext
 from .datapackage import DataPackage
 from .discovery import DEFAULT_DISCOVERY_PORT, DiscoveryResponder
+from .energy_store import EnergyStore
 from .maps import CaptureMap, ShineMap
 from .protocol import KillMsg
 from .save_binding import SaveBindingStore
@@ -357,6 +358,7 @@ async def main(args: argparse.Namespace) -> None:
         save_bindings=SaveBindingStore(),
     )
     ctx.switch = sw
+    ctx.effects.energy_store = EnergyStore()
     # M-color: ApClient → SwitchServer palette callback. Wired post-
     # construction so SMOContext doesn't need a reference at __init__.
     ctx.send_shine_scouts = sw.send_shine_scouts

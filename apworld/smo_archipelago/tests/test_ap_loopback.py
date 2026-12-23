@@ -283,3 +283,100 @@ async def test_loopback_check_returns_item(multiserver):
         except (asyncio.CancelledError, Exception):
             pass
         await ctx.shutdown()
+
+
+async def test_energy_survives_reconnects_on_a_real_server(multiserver, tmp_path):
+    """Deposits and withdrawals settle exactly once in the server's storage."""
+    from client.effects import ENERGY_PER_COIN
+    from client.energy_store import EnergyStore
+
+    class Switch(_StubSwitch):
+        def __init__(self) -> None:
+            super().__init__()
+            self.effects: list = []
+
+        def is_connected(self) -> bool:
+            return True
+
+        def save_guard_status(self) -> dict:
+            return {"state": "ok"}
+
+        async def send_effect(self, msg) -> None:
+            self.effects.append(msg)
+
+    ctx = SMOContext(
+        server_address=f"localhost:{multiserver}", password=None, state=BridgeState(),
+        datapackage=DataPackage(apworld_data_dir=APWORLD_DATA),
+        shine_map=ShineMap(), capture_map=CaptureMap(),
+    )
+    ctx.auth = ctx.username = "Mario"
+    ctx.switch = sw = Switch()  # type: ignore[assignment]
+    fx = ctx.effects
+    fx.energy_store = EnergyStore(tmp_path / "energy.json")
+
+    async def until(check) -> None:
+        for _ in range(100):
+            if check():
+                return
+            await asyncio.sleep(0.1)
+        raise AssertionError("timed out")
+
+    async def connect():
+        ctx.auth = "Mario"
+        ctx.disconnected_intentionally = True  # we reconnect ourselves
+        task = asyncio.create_task(server_loop(ctx))
+        await until(lambda: state_ready())
+        ctx.disconnected_intentionally = True
+        ctx.state.apply_pay_snapshot({"Cap": 0})
+        # The fixture seed has EnergyLink off.
+        await fx.on_connected({"energy_link": 1, "filler_traps": 0})
+        await until(lambda: fx._energy_synced)
+        return task
+
+    def state_ready() -> bool:
+        return ctx.can_send_to_ap() and ctx.state.ap_conn == "ready"
+
+    async def drop(task) -> None:
+        await ctx.server.socket.close()
+        await task
+        ctx.state.set_ap_conn("disconnected")
+
+    def settled() -> bool:
+        return fx.energy_store._read() == {}
+
+    task = await connect()
+    try:
+        # Coins paid while the connection is down.
+        await fx.deposit(100)
+        await drop(task)
+        await fx.on_effect_done(sw.effects[-1].seq, -100)
+        assert not settled()
+        task = await connect()
+        await until(lambda: settled() and fx.stored_coins() == 100)
+
+        # The server gets the batch, but its answer is lost.
+        handle, fx.on_package = fx.on_package, _ignore
+        await fx.deposit(50)
+        await fx.on_effect_done(sw.effects[-1].seq, -50)
+        await until(lambda: fx.stored_coins() == 150)
+        await drop(task)
+        fx.on_package = handle
+        task = await connect()
+        await until(settled)
+        assert fx.stored_coins() == 150
+
+        await fx.withdraw(200)
+        await until(lambda: sw.effects[-1].amount == 150)
+        await fx.on_effect_done(sw.effects[-1].seq, 150)
+        await until(lambda: settled() and fx.stored_coins() == 0)
+    finally:
+        task.cancel()
+        try:
+            await task
+        except (asyncio.CancelledError, Exception):
+            pass
+        await ctx.shutdown()
+
+
+async def _ignore(*_args) -> None:
+    pass

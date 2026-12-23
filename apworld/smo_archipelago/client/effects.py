@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from collections import deque
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
+from .energy_store import EnergyStore, PendingEnergy
 from .protocol import EffectMsg
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -38,6 +40,9 @@ ITEM_EFFECTS: dict[str, tuple[str, int]] = {
 # EnergyLink is counted in joules across every game that uses it.
 ENERGY_PER_COIN = 10_000_000
 
+# The game's coin counter stops here.
+MAX_COINS = 9999
+
 OnDone = Callable[[int], Awaitable[None]]
 
 
@@ -49,7 +54,8 @@ class EffectManager:
         # Unique per client run, so we can ignore our own RingLink bounces.
         self.ring_source = time.time_ns() & 0x7FFFFFFF
         self._seq = int(time.time()) & 0x3FFFFFFF
-        self._withdraw_id = 0
+        # Set by main(). Without it, unsettled energy is only kept in memory.
+        self.energy_store: EnergyStore | None = None
         self.reset()
 
     def reset(self) -> None:
@@ -60,9 +66,10 @@ class EffectManager:
         self._in_flight: tuple[EffectMsg, int | None, OnDone | None] | None = None
         self._extras: deque[tuple[str, int, OnDone | None]] = deque()
         self._pending_ring = 0
-        self._withdrawals: dict[int, int] = {}
-        # Joules for the EnergyLink pool that the server doesn't have yet.
-        self._owed_energy = 0
+        self._energy = PendingEnergy()
+        self._energy_slot: str | None = None
+        # False from a (re)connect until the server's marker has been read.
+        self._energy_synced = False
 
     # ---- AP side ----
 
@@ -86,14 +93,19 @@ class EffectManager:
             await ctx.send_msgs([{"cmd": "ConnectUpdate", "tags": sorted(tags)}])
         if "filler_traps" not in slot_data:
             return  # Seed made before effects existed.
-        await ctx.send_msgs([{"cmd": "Get", "keys": [self._storage_key]}])
+        keys = [self._storage_key]
         if self.energy_link:
+            self._load_energy()
+            self._energy_synced = False
             ctx.set_notify(self.energy_key)
-            await self._flush_energy()
+            keys.append(self._marker_key)
+        await ctx.send_msgs([{"cmd": "Get", "keys": keys}])
 
     async def on_package(self, cmd: str, args: dict[str, Any]) -> None:
         if cmd == "Retrieved":
             keys = args.get("keys") or {}
+            if self.energy_link and not self._energy_synced and self._marker_key in keys:
+                await self._sync_energy(keys[self._marker_key] or {})
             if self._storage_key in keys:
                 stored = int(keys[self._storage_key] or 0)
                 self.applied_index = max(stored, self.applied_index or 0)
@@ -111,32 +123,100 @@ class EffectManager:
                 log.warning("[ringlink] bad amount in %r", data)
                 return
             await self.pump()
-        elif cmd == "SetReply" and args.get("smo_withdraw") in self._withdrawals:
-            del self._withdrawals[args["smo_withdraw"]]
+        elif cmd != "SetReply":
+            return
+        elif self._energy.batch_id and args.get("smo_deposit") == self._energy.batch_id:
+            await self._batch_arrived()
+        elif self._energy.withdraw_id and args.get("smo_withdraw") == self._energy.withdraw_id:
             taken = int(args.get("original_value") or 0) - int(args.get("value") or 0)
             coins, rest = divmod(max(0, taken), ENERGY_PER_COIN)
+            self._finish_withdrawal(coins)
             if rest:
                 await self._add_energy(rest)
             if not coins:
                 self._ctx.output("EnergyLink: not enough energy for a coin.")
-                return
-            self._queue_withdrawn(coins)
             await self.pump()
 
+    # Energy the server may or may not have. The server runs the commands of one
+    # message together, so every change to the pool travels with a marker holding
+    # its id. After a reconnect the marker says whether the change arrived.
+
+    @property
+    def _marker_key(self) -> str:
+        return f"smo_energy_{self._ctx.team}_{self._ctx.slot}"
+
+    def _load_energy(self) -> None:
+        key = f"{self._ctx.state.seed}::{self._ctx.team}::{self._ctx.slot}"
+        if self.energy_store is None or key == self._energy_slot:
+            return
+        self._energy_slot = key
+        self._energy = self.energy_store.load(key)
+        # The client closed before Mario got these coins. Put them back.
+        self._energy.owed += self._energy.undelivered * ENERGY_PER_COIN
+        self._energy.undelivered = 0
+        self._save_energy()
+
+    def _save_energy(self) -> None:
+        if self.energy_store is not None and self._energy_slot is not None:
+            self.energy_store.save(self._energy_slot, self._energy)
+
     async def _add_energy(self, joules: int) -> None:
-        self._owed_energy += joules
+        self._energy.owed += joules
+        self._save_energy()
         await self._flush_energy()
 
     async def _flush_energy(self) -> None:
-        # send_msgs silently drops everything while disconnected, and Mario has
-        # already paid for this energy, so hold it until it can be sent.
-        if not self._owed_energy or not self._ctx.can_send_to_ap():
+        """Send owed energy, one batch at a time."""
+        energy = self._energy
+        if (not energy.owed or energy.batch_id or not self._energy_synced
+                or not self._ctx.can_send_to_ap()):
             return
-        joules, self._owed_energy = self._owed_energy, 0
+        energy.batch, energy.owed = energy.owed, 0
+        energy.batch_id = uuid.uuid4().hex
+        self._save_energy()
+        await self._send_batch()
+
+    async def _send_batch(self) -> None:
         await self._ctx.send_msgs([{
             "cmd": "Set", "key": self.energy_key, "default": 0, "want_reply": False,
-            "operations": [{"operation": "add", "value": joules}],
+            "operations": [{"operation": "add", "value": self._energy.batch}],
+        }, {
+            "cmd": "Set", "key": self._marker_key, "default": {}, "want_reply": True,
+            "smo_deposit": self._energy.batch_id,
+            "operations": [{"operation": "update",
+                            "value": {"deposit": self._energy.batch_id}}],
         }])
+
+    async def _batch_arrived(self) -> None:
+        self._energy.batch, self._energy.batch_id = 0, ""
+        self._save_energy()
+        await self._flush_energy()
+
+    async def _sync_energy(self, marker: dict[str, str]) -> None:
+        """Settle what the last connection left open."""
+        self._energy_synced = True
+        energy = self._energy
+        if energy.batch_id and marker.get("deposit") != energy.batch_id:
+            await self._send_batch()
+        elif energy.batch_id:
+            await self._batch_arrived()
+        else:
+            await self._flush_energy()
+        if energy.withdraw_id:
+            if marker.get("withdraw") == energy.withdraw_id:
+                # Only the reply was lost, so go by what the pool last held.
+                self._finish_withdrawal(energy.withdraw_coins)
+            else:
+                self._finish_withdrawal(0)
+                self._ctx.output("EnergyLink: the withdrawal did not reach the "
+                                 "server. Nothing was taken, so try again.")
+
+    def _finish_withdrawal(self, coins: int) -> None:
+        self._energy.withdraw_id, self._energy.withdraw_coins = "", 0
+        self._energy.undelivered += coins
+        self._save_energy()
+        if coins:
+            self._queue_withdrawn(coins)
 
     async def _save_progress(self) -> None:
         await self._ctx.send_msgs([{
@@ -146,9 +226,9 @@ class EffectManager:
 
     def _queue_withdrawn(self, coins: int) -> None:
         async def done(applied: int) -> None:
-            # The coin counter stops at 9999. Put back what didn't fit.
-            if applied < coins:
-                await self._add_energy((coins - applied) * ENERGY_PER_COIN)
+            # Put back what didn't fit in the coin counter.
+            self._energy.undelivered = max(0, self._energy.undelivered - coins)
+            await self._add_energy(max(0, coins - applied) * ENERGY_PER_COIN)
             self._ctx.output(f"EnergyLink: withdrew {applied} coins.")
         self._extras.append(("coins", coins, done))
 
@@ -159,20 +239,32 @@ class EffectManager:
             taken = max(0, -applied)
             if taken:
                 await self._add_energy(taken * ENERGY_PER_COIN)
-            self._ctx.output(f"EnergyLink: deposited {taken} coins.")
+            later = "" if self._ctx.can_send_to_ap() else (
+                " They reach the pool once Archipelago is connected again.")
+            self._ctx.output(f"EnergyLink: deposited {taken} coins.{later}")
         self._extras.append(("coins", -coins, done))
         await self.pump()
 
     async def withdraw(self, coins: int) -> None:
-        self._withdraw_id += 1
-        self._withdrawals[self._withdraw_id] = coins
+        if self._energy.withdraw_id or not self._energy_synced:
+            self._ctx.output("EnergyLink: still waiting for the server. Try again "
+                             "in a moment, or reconnect if this keeps happening.")
+            return
+        # Unique across clients: every client watching the pool sees the reply.
+        self._energy.withdraw_id = uuid.uuid4().hex
+        self._energy.withdraw_coins = min(coins, max(0, self.stored_coins()))
+        self._save_energy()
         await self._ctx.send_msgs([{
             "cmd": "Set", "key": self.energy_key, "default": 0, "want_reply": True,
-            "smo_withdraw": self._withdraw_id,
+            "smo_withdraw": self._energy.withdraw_id,
             "operations": [
                 {"operation": "add", "value": -coins * ENERGY_PER_COIN},
                 {"operation": "max", "value": 0},
             ],
+        }, {
+            "cmd": "Set", "key": self._marker_key, "default": {}, "want_reply": False,
+            "operations": [{"operation": "update",
+                            "value": {"withdraw": self._energy.withdraw_id}}],
         }])
 
     def stored_coins(self) -> int:
