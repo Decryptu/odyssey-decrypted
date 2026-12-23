@@ -8,17 +8,17 @@
 
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
+#include "ApProtocol.hpp"
+
 namespace smoap::ap {
 
-// Per-line cap for inbound buffering. Matches the wire-protocol max
-// (smoap::ap::kMaxLineBytes = 8 KiB) — declared here without pulling in
-// ApProtocol.hpp to keep header deps light.
-inline constexpr std::size_t kInboundLineCap = 8 * 1024;
+inline constexpr std::size_t kInboundLineCap = kMaxLineBytes;
 
 struct BridgeTarget {
     std::string host;
@@ -65,6 +65,7 @@ private:
     ApClient() = default;
 
     bool connectOnce();
+    bool socketMatchesSave() const;
     void disconnect();
     void sendHello();
     // M4.5 reconciliation: walks GameDataHolder via game::enumerateOwnedShines
@@ -125,6 +126,16 @@ private:
     // instead of waiting on the worker's recv_timeout polling cycle.
     std::atomic<std::int64_t> save_load_announce_deadline_ms_{0};
     int socket_fd_{-1};
+    std::uint32_t socket_save_generation_{0};
+    // A successful TCP write does not confirm delivery. Keep non-moon
+    // checks for this save and replay them on reconnect. Shops may report
+    // up to four lists of 64 purchases, plus the capture dictionary.
+    std::array<Check, 320> replayable_checks_{};
+    std::size_t replayable_check_count_ = 0;
+    std::size_t next_replayable_check_ = 0;
+    std::uint32_t replay_save_generation_ = 0;
+    char seed_[kCheckFieldCap]{};
+    char slot_[kCheckFieldCap]{};
     char read_buf_[kInboundLineCap];
     std::size_t read_buf_len_{0};
 };

@@ -17,17 +17,15 @@ Before you start, confirm all three:
 
 | Requirement | Why | What to do if you don't have it |
 |---|---|---|
-| **Super Mario Odyssey 1.0.0** | Every public SMO mod (smo-online, OdysseyDecomp, the Hakkun example, ours) targets the original 1.0.0 release. 1.1.0+ have different symbol offsets, struct layouts, and patched behaviors — our module won't load on them. | If you're on 1.1.0, 1.2.0, or 1.3.0, downgrade to 1.0.0 using [Istador/odyssey-downgrade](https://github.com/Istador/odyssey-downgrade). Follow that tool's README — it's a one-time process that removes the update overlay so the cartridge / base NSP runs as 1.0.0. |
+| **Super Mario Odyssey 1.4.0 or 1.4.1** | The same release mod supports both game versions. | Update the game to either supported version before installing the mod. |
 | **Switch firmware 21.x or 22, OR an emulator** | Both FW 21.x (the historical target) and FW 22 boot the same `subsdk9` overlay cleanly under Atmosphere — validated end-to-end on real hardware via the 2026-05-20 Hakkun real-Switch spike and the post-cutover boot of the current build. An emulator loads the same overlay as a mod and is fully supported. |  |
 | **Atmosphere CFW** running on a supported firmware (real Switch only) | The mod ships as an Atmosphere overlay (`exefs/subsdk9`). | Follow one of the community guides — [NH Switch Guide](https://nh-server.github.io/switch-guide/) is the canonical starting point. |
 
 ## What you'll end up with
 
 - `odyssey_decrypted.apworld` installed in your Archipelago install's `custom_worlds/`
-- Moon + capture name tables extracted from your own SMO 1.0.0 NSP or XCI,
-  sitting in `%APPDATA%/SMOArchipelago/data/`
-- A compiled Switch module (`subsdk9` + `main.npdm` + `ap_config.json`)
-  sitting in `%APPDATA%/SMOArchipelago/build/`
+- Moon and capture name tables in `%APPDATA%/SMOArchipelago/data/`
+- A prebuilt Switch module (`subsdk9` + `main.npdm`)
 - That module copied to **either** your modded Switch's SD card **or**
   Ryujinx's mods directory (your choice; you can re-run setup and pick the
   other one later)
@@ -46,7 +44,7 @@ back-and-forth:
 
 | Prerequisite | Used for | How to get it |
 |---|---|---|
-| **Archipelago** | The framework Odyssey Decrypted Client runs inside | https://github.com/ArchipelagoMW/Archipelago/releases |
+| **Archipelago 0.6.8 or later** | The framework Odyssey Decrypted Client runs inside | https://github.com/ArchipelagoMW/Archipelago/releases |
 | **Python 3.12** | The moon/capture extractor (`oead` has no Python 3.13+ wheel) | https://www.python.org/downloads/release/python-3120/#files |
 | **hactool** | Extracts RomFS from your SMO Base + Update dump | https://github.com/SciresM/hactool/releases |
 | **prod.keys** (Switch console keys) | hactool needs them to decrypt the dump | Dump with Lockpick_RCM → place at `%USERPROFILE%\.switch\prod.keys` |
@@ -63,7 +61,7 @@ can join any SMO Archipelago multiworld by opening SMO Client and connecting
 to it, exactly like every other AP client.
 
 1. **Download `odyssey_decrypted.apworld`** from the
-   [Releases page](https://github.com/mdietz94/smo_archipelago/releases).
+   [Releases page](https://github.com/Decryptu/odyssey-decrypted/releases).
 2. **Drop it into Archipelago's `custom_worlds/`** directory. On Windows the
    path is typically `%LOCALAPPDATA%\Archipelago\custom_worlds\` or
    wherever you installed Archipelago.
@@ -77,15 +75,13 @@ to it, exactly like every other AP client.
    1. Welcome — read the overview.
    2. Prerequisites — wizard checks the table above; click "Install..." for
       anything missing, install it, click "Re-check".
-   3. SMO dump picker — browse to your SMO 1.0.0 NSP or XCI.
+   3. Game version — use inputs that match the supported 1.4.0 or 1.4.1 game.
    4. Extract maps — wizard runs the extractor (~30s the first time
       because it sets up a Python 3.12 venv with `oead`, then faster on
       re-runs). Outputs land in `%APPDATA%/SMOArchipelago/data/`.
-   5. Build Switch module — wizard configures and runs the cross-compile.
-      The PC's LAN IP is auto-detected and baked into the mod as a
-      fallback; runtime UDP discovery is the primary path that lets the
-      Switch find your PC even if the LAN IP changes later. Takes about
-      a minute end to end.
+   5. Prepare Switch module — the wizard uses the prebuilt module from
+      the release. Source builds use the PC's LAN address as a starting
+      point for discovery.
    6. Deploy target — usually **Real Switch (SD card)**:
       - **SD card:** wizard auto-detects mounted drives with an
         `atmosphere/` directory; pick yours or browse to it. Files land

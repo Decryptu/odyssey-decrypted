@@ -170,8 +170,7 @@ void CappyMessenger::tryPump(const void* scene) {
     // state eventually drops the head item with a log line rather than
     // queueing indefinitely.
     if (nintendo_active) {
-        ++retry_frames_;
-        if (retry_frames_ >= kMaxRetryFrames) {
+        if (hasDispatchedSinceReset() && ++retry_frames_ >= kMaxRetryFrames) {
             SMOAP_LOG_WARN("[cappy] dropping head after %u frames waiting "
                            "for CapMessage clear (text='%s')",
                            static_cast<unsigned>(retry_frames_),
@@ -230,8 +229,7 @@ void CappyMessenger::tryPump(const void* scene) {
         // is unchanged — and bump the same retry counter the nintendo_active
         // branch uses so a permanently-undeliverable bubble eventually drops.
         buffer_in_use_ = false;
-        ++retry_frames_;
-        if (retry_frames_ >= kMaxRetryFrames) {
+        if (hasDispatchedSinceReset() && ++retry_frames_ >= kMaxRetryFrames) {
             SMOAP_LOG_WARN("[cappy] dropping head after %u frames of tryShow "
                            "refusals (text='%s')",
                            static_cast<unsigned>(retry_frames_),
@@ -252,7 +250,7 @@ void CappyMessenger::tryPump(const void* scene) {
     // A successful tryShow means scene+director are alive and the save
     // file is past any deserialization races, so it's safe to enumerate
     // owned shines now.
-    dispatched_since_reset_ = true;
+    dispatched_since_reset_.store(true, std::memory_order_release);
     markDispatched();
 }
 
@@ -294,7 +292,7 @@ void CappyMessenger::resetForTest() {
     last_scene_ = nullptr;
     settle_frames_ = 0;
     scene_change_ms_ = 0;
-    dispatched_since_reset_ = false;
+    clearDispatchLatch();
 }
 
 // ----------------------------------------------------------------------------

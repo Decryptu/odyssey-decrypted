@@ -1556,7 +1556,7 @@ def test_compare_versions():
 async def test_active_toggle_kicks_old_activates_new_and_replays():
     """When the user picks a new active Switch via the selector popup:
     1. the previously-active receives KickMsg(reason="unbound"),
-    2. the newly-active receives ActivateMsg, then
+    2. the newly-active receives ActivateMsg and the current seed and slot,
     3. the newly-active sees the full post-HELLO replay (checked_replay
        + non-Moon ItemMsg backlog + ap_state — same shape as a fresh
        HELLO).
@@ -1598,6 +1598,7 @@ async def test_active_toggle_kicks_old_activates_new_and_replays():
             assert msgs2[1]["reason"] == "inactive"
 
             # Toggle: luigi becomes active.
+            state.seed = "NEW_SEED"
             await sw.set_active("luigi")
 
             # mario sees Kick(unbound).
@@ -1605,12 +1606,12 @@ async def test_active_toggle_kicks_old_activates_new_and_replays():
             assert kick_msgs[0]["t"] == "kick"
             assert kick_msgs[0]["reason"] == "unbound"
 
-            # luigi sees Activate + post-HELLO replay (checked_replay +
-            # item + ap_state).
-            activation = await _drain_messages(r2, n=4, timeout=2.0)
+            # Luigi learns the current seed before receiving any item replay.
+            activation = await _drain_messages(r2, n=5, timeout=2.0)
             kinds = [m["t"] for m in activation]
-            assert kinds == ["activate", "checked_replay", "item", "ap_state"]
-            assert activation[2]["cap"] == "Frog"
+            assert kinds == ["activate", "hello_ack", "checked_replay", "item", "ap_state"]
+            assert activation[1]["seed"] == "NEW_SEED"
+            assert activation[3]["cap"] == "Frog"
 
             assert sw.get_active_device_id() == "luigi"
         finally:

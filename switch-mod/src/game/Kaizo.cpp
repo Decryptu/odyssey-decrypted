@@ -308,12 +308,18 @@ bool canMarioDie() {
 }
 
 void onDeath() {
+    s_saved_health = 0;
     // A body can be hit again before the restart. That is still one attempt.
     if (!isActive() || s_dead_frames > 0) return;
     ++s_attempt;
     s_shield = false;
     s_trap_frames = 0;
     s_dead_frames = 1;
+}
+
+void onSaveLoad() {
+    s_saved_health = 0;
+    s_shield = false;
 }
 
 void onMoonCollected() {

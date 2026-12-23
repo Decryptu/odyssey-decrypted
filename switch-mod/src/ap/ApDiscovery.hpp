@@ -1,20 +1,16 @@
 // Runtime bridge discovery via UDP.
 //
 // Every (re)connect cycle, ApClient calls `resolveBridge()` before TCP
-// connect. New (2026-05-22) probe order:
+// connect. Probe order:
 //
-//   1. UDP unicast sweep over the Switch's own /24 subnet — every
-//      .1..254 host on (self_ip & 0xFFFFFF00) gets one probe, fired
-//      as a tight burst on a single socket. First reply wins. Replaces
-//      the old 255.255.255.255 broadcast that travel routers, mesh
-//      Wi-Fi extenders, and some VLAN'd setups silently drop.
-//   2. UDP probe -> 127.0.0.1:<port> — covers Ryujinx running on the
-//      same host as SMOClient.
+//   1. UDP loopback for same-PC emulators.
+//   2. Unicast across the configured bridge's /24, when set.
+//   3. Unicast across the current local /24, when available.
+//   4. Unicast across common home subnets.
 //
 // On success, fills `out` with the bridge's advertised TCP host:port.
 // On total failure, returns false; the caller retries the whole loop
-// with its existing exponential backoff. There is no fallback IP — the
-// build no longer bakes one in.
+// with its existing exponential backoff.
 //
 // Discovery's last sweep + last result are also stashed in the static
 // resolveBridge() report so the on-Switch debug overlay can show what

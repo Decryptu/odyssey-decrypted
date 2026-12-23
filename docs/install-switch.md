@@ -10,7 +10,7 @@ This assumes you already run Atmosphere CFW on a modded Switch and are familiar 
 
 ## Game version
 
-The module targets **Super Mario Odyssey 1.0.0** — the canonical version that every public SMO mod (lunakit, smo-online, smo-practice) and the OdysseyDecomp decompilation track. Install the 1.0.0 NSP natively (e.g. via Goldleaf or another NSP installer); do not use a runtime downgrade overlay alongside our mod. Check your version: `Settings → Data Management → Software → Super Mario Odyssey`.
+The module supports **Super Mario Odyssey 1.4.0 and 1.4.1**. The same release archive works on either version. Check your version in the game's software information on the Switch.
 
 ## SD card layout
 
@@ -30,23 +30,13 @@ sd:/atmosphere/contents/0100000000010000/
 
 ## Configuring the bridge target
 
-On startup the mod resolves the bridge address at runtime via UDP discovery in this order:
-
-1. UDP probe → `127.0.0.1:17776` (covers Ryujinx-on-same-host).
-2. UDP broadcast → `255.255.255.255:17776` (covers a normal home LAN).
-3. UDP probe → the build-time-baked `BRIDGE_HOST:17776` (covers networks where broadcast is filtered but unicast traverses — some consumer routers, VLAN'd setups).
-4. TCP fallback → `BRIDGE_HOST:17777` if every UDP probe fails.
-
-SMOClient runs a `DiscoveryResponder` on UDP 17776; it replies with its current LAN IP so the answer is always routable. The baked-in `BRIDGE_HOST` is now only a fallback for steps 3 and 4 — most users never hit it.
-
-The setup wizard captures your PC's LAN IP silently and bakes it as the fallback. Re-run `/setup` if your DHCP lease changes AND discovery somehow fails (e.g. firewall is dropping UDP — see Troubleshooting in [first-time-setup.md](first-time-setup.md)).
+The mod first sends a UDP probe to `127.0.0.1:17776` for same-PC emulators. It then tries the subnet of the build-time `BRIDGE_HOST` if configured, the Switch's local subnet if available, and five common home subnets. For a manual build, set `BRIDGE_HOST` to the PC's LAN address to try its subnet first.
 
 For manual / dev-loop builds:
 
 ```pwsh
-cd C:\Users\maxwe\Documents\smo_archipelago
 python scripts\build_switchmod.py `
-    -DBRIDGE_HOST=192.168.1.187     # your PC's LAN IP (fallback only)
+    -DBRIDGE_HOST=192.168.1.187     # your PC's LAN IP
 # Optional:
 #   -DBRIDGE_PORT=17777
 #   -DDISCOVERY_PORT=17776
@@ -116,14 +106,14 @@ The M3 build delivers:
    into the log, so you can verify creds before the Switch is up.
 4. Launch SMO on the Switch.
 5. Within 1-2 seconds SMOClient should log `switch HELLO: mod=0.1.0+…
-   smo=1.0.0` and the post-HELLO replay forwards any items received so
+   smo=1.4.x` and the post-HELLO replay forwards any items received so
    far to the Switch.
 
 ## Failure-mode table
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| SMO crashes on launch (boot loop or hang on splash) | NPDM/ABI mismatch, OR a hook symbol missed on 1.0.0 (we abort fail-loud) | Rebuild from clean. Check lm log for a `lookupSymbol FAILED` line naming the missing mangled symbol — cross-reference `switch-mod/syms/game/SmoApSymbols.sym` to find the entry, fix the mangle, rebuild. See the [smo-symbol-discovery skill](../.claude/skills/smo-symbol-discovery/SKILL.md). |
+| SMO crashes on launch (boot loop or hang on splash) | Game version or hook ABI mismatch | Verify the game is on 1.4.0 or 1.4.1 and deploy the matching release module. For a source build, check `lookupSymbol FAILED` entries against `switch-mod/syms/game/SmoApSymbols.sym`. |
 | No `switch HELLO` in SMOClient log | PC firewall blocking UDP 17776 (discovery) and/or TCP 17777, NIFM not up on Switch, or — only if discovery is also failing — a stale baked-in fallback IP after a network move | Add firewall rules (`New-NetFirewallRule -DisplayName "SMO AP TCP" -Direction Inbound -Protocol TCP -LocalPort 17777 -Action Allow` and the matching UDP/17776 rule); check mod log for `nn::nifm::Initialize failed` or `connect failed` lines; only if UDP is genuinely blocked, type `/setup` in SMOClient to rebuild with the current LAN IP |
 | HELLO arrives but `hello_ack` never logged on Switch | SMOClient can't decode our HELLO (wire-protocol skew between mod and apworld versions) | SMOClient log shows the parse error; rebuild with `/setup` to refresh the mod to match the apworld |
 | Switch ConnState stuck on `CONN` (heartbeat lines) | Socket connected but SMOClient not listening on the IP/port the mod was built against | Verify SMOClient is running; check `netstat -ano \| findstr 17777` on PC shows LISTENING |

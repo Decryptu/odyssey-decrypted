@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 import Utils
-from CommonClient import gui_enabled, get_base_parser, server_loop
+from CommonClient import gui_enabled, get_base_parser, handle_url_arg, server_loop
 
 from . import __version__, logging_setup
 from .config import Config
@@ -100,6 +100,7 @@ def _settings_str(smo_settings, attr: str) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = get_base_parser(description="Odyssey Decrypted — SMO Archipelago Client")
     p.prog = "SMOClient"
+    p.add_argument("url", nargs="?", help="Archipelago room link")
     p.add_argument("--name", default=None, help="AP slot name to connect as")
     p.add_argument("--config", type=Path, default=None,
                    help="Optional TOML config (legacy bridge format)")
@@ -115,7 +116,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Enable DeathLink")
     p.add_argument("--log-level", default=None, help="DEBUG|INFO|WARNING|ERROR")
     p.add_argument("--version", action="version", version=__version__)
-    return p.parse_args(argv)
+    args = handle_url_arg(p.parse_args(argv), p)
+    if args.url:
+        # CommonClient returns the full authority, including credentials.
+        args.connect = args.url.netloc.rsplit("@", 1)[-1]
+    return args
 
 
 async def _listen_for_switch(
@@ -176,6 +181,10 @@ async def main(args: argparse.Namespace) -> None:
         cfg.switch.listen_host = args.switch_host
     if args.switch_port:
         cfg.switch.listen_port = args.switch_port
+    if args.shine_map:
+        cfg.bridge.shine_map_path = args.shine_map
+    if args.capture_map:
+        cfg.bridge.capture_map_path = args.capture_map
     if args.deathlink:
         cfg.deathlink.enabled = True
     # CLI --password beats env beats config.
@@ -274,6 +283,8 @@ async def main(args: argparse.Namespace) -> None:
     )
     ctx.auth = cfg.ap.slot or None
 
+    ctx.save_bindings = SaveBindingStore()
+
     # ----- SwitchServer
     sw = SwitchServer(
         host=cfg.switch.listen_host,
@@ -340,8 +351,8 @@ async def main(args: argparse.Namespace) -> None:
         # /confirm_snapshot gate — combined with the snapshot's
         # `goal_reached` meta to decide whether a goal-reaching snapshot is
         # a fresh goal (hold) or a redundant reconfirmation of one we
-        # already shipped this session (auto-confirm).
-        is_goal_finished=lambda: ctx._goal_reported or not ctx.credits_are_goal(),
+        # already shipped (auto-confirm).
+        is_goal_finished=lambda: ctx.goal_already_reported() or not ctx.credits_are_goal(),
         # Version policing: compared against the Switch mod's HELLO mod_ver.
         # Mismatch refuses the connection with a clear hello_ack(ok=false)
         # + an [version mismatch] log line surfaced in the Kivy UI naming
@@ -355,7 +366,7 @@ async def main(args: argparse.Namespace) -> None:
         get_capture_table=ctx.build_capture_table_for_switch,
         get_shine_table_rows=ctx.build_shine_table_for_switch,
         # Persisted seed-to-save binding store under %APPDATA%/SMOArchipelago/.
-        save_bindings=SaveBindingStore(),
+        save_bindings=ctx.save_bindings,
     )
     ctx.switch = sw
     ctx.effects.energy_store = EnergyStore()

@@ -891,7 +891,8 @@ async def test_connected_handler_honors_slot_data_death_link_off():
 
 
 @pytest.mark.asyncio
-async def test_connected_handler_leaves_deathlink_alone_when_slot_data_absent():
+@pytest.mark.parametrize("seed", ["", "SEED_A"])
+async def test_connected_handler_leaves_deathlink_alone_when_slot_data_absent(seed):
     """Missing `death_link` key (older apworld build) must NOT clobber the
     launch-time setting — silently flipping it would surprise users on an
     old seed mid-session."""
@@ -904,6 +905,7 @@ async def test_connected_handler_leaves_deathlink_alone_when_slot_data_absent():
         deathlink_enabled=True,
     )
     ctx.auth = "Mario"
+    ctx.state.seed = seed
     sw = _StubSwitch()
     ctx.switch = sw  # type: ignore[assignment]
 
@@ -912,8 +914,7 @@ async def test_connected_handler_leaves_deathlink_alone_when_slot_data_absent():
         update_calls.append(enabled)
     ctx.update_death_link = _fake_update_death_link  # type: ignore[assignment]
 
-    # slot_data present but no death_link key — launch state preserved,
-    # no tag update, no push to Switch.
+    # Keep the launch setting and acknowledge the seed when it is known.
     await ctx._handle_ap_package("Connected", {
         "slot_data": {"capturesanity": 0},
     })
@@ -921,7 +922,7 @@ async def test_connected_handler_leaves_deathlink_alone_when_slot_data_absent():
     assert ctx.deathlink_enabled is True
     assert update_calls == []
     assert sw.deathlink_calls == []
-    assert sw.push_deathlink_calls == 0
+    assert sw.push_deathlink_calls == bool(seed)
 
 
 def test_to_ref_preserves_name_for_all_kinds():

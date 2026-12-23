@@ -18,6 +18,7 @@
 
 #include "ApClient.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <new>
@@ -381,7 +382,8 @@ void ApClient::threadMain() {
                    target_.host.c_str(), target_.port);
     SMOAP_LOG_INFO("[worker] entering connect loop");
 
-    std::uint32_t backoff_ms = target_.retry_ms;
+    const auto initial_backoff_ms = std::min(target_.retry_ms, kBackoffCapMs);
+    std::uint32_t backoff_ms = initial_backoff_ms;
     std::int64_t connected_at_ms = 0;
     bool snapshot_pending = false;
 
@@ -419,13 +421,13 @@ void ApClient::threadMain() {
         }
 
         // Reset backoff after we've held a connection for kStableConnectMs.
-        if (connected_at_ms > 0 && backoff_ms != target_.retry_ms &&
+        if (connected_at_ms > 0 && backoff_ms != initial_backoff_ms &&
             ApState::nowMs() - connected_at_ms >= kStableConnectMs) {
             SMOAP_LOG_INFO("[conn] connection stable for >=%lldms; backoff "
                            "reset to %u ms",
                            static_cast<long long>(kStableConnectMs),
                            target_.retry_ms);
-            backoff_ms = target_.retry_ms;
+            backoff_ms = initial_backoff_ms;
         }
 
         // Drain any frame-thread re-HELLO request before doing anything else.
@@ -433,11 +435,23 @@ void ApClient::threadMain() {
         if (rehello_requested_.compare_exchange_strong(expected, false)) {
             SMOAP_LOG_INFO("re-HELLO requested; cycling connection");
             disconnect();
+            auto& st = ApState::instance();
+            const auto generation = st.save_generation.load(std::memory_order_acquire);
+            SaveEvent<Check> check;
+            while (st.outbound_checks.peek(check) && check.generation < generation) {
+                st.outbound_checks.popDiscard();
+            }
+            SaveEvent<KingdomExit> exit;
+            while (st.outbound_kingdom_exits.peek(exit) && exit.generation < generation) {
+                st.outbound_kingdom_exits.popDiscard();
+            }
         }
 
         if (socket_fd_ < 0) {
             connected_at_ms = 0;
-            ApState::instance().conn.store(ConnState::Connecting);
+            auto& st = ApState::instance();
+            socket_save_generation_ = st.save_generation.load(std::memory_order_acquire);
+            st.conn.store(ConnState::Connecting);
             // Runtime bridge discovery via UDP subnet sweep + loopback.
             // On success, target_ is overwritten with the discovered
             // host:port for this connect cycle and we TCP-connect to it.
@@ -455,17 +469,22 @@ void ApClient::threadMain() {
             if (!connected) {
                 SMOAP_LOG_WARN("connect failed; sleeping %u ms before retry", backoff_ms);
                 hk::svc::SleepThread(static_cast<s64>(backoff_ms) * 1'000'000);
-                backoff_ms = backoff_ms < kBackoffCapMs ? backoff_ms * 2 : kBackoffCapMs;
+                backoff_ms = std::min(backoff_ms * 2, kBackoffCapMs);
                 continue;
             }
             connected_at_ms = ApState::nowMs();
+            if (replay_save_generation_ != socket_save_generation_) {
+                replay_save_generation_ = socket_save_generation_;
+                replayable_check_count_ = 0;
+            }
+            next_replayable_check_ = 0;
             sendHello();
             {
                 auto& s = ApState::instance();
                 const bool save_ok = s.save_was_loaded.load(std::memory_order_acquire);
                 const bool cappy_ok =
                     smoap::ui::CappyMessenger::instance().hasDispatchedSinceReset();
-                if (save_ok && cappy_ok) {
+                if (save_ok && cappy_ok && socketMatchesSave()) {
                     sendSnapshot();
                     snapshot_pending = false;
                 } else {
@@ -487,7 +506,7 @@ void ApClient::threadMain() {
             if (connected_at_ms <= 0) return;
             const auto held_ms = ApState::nowMs() - connected_at_ms;
             if (held_ms >= kStableConnectMs) return;
-            backoff_ms = backoff_ms < kBackoffCapMs ? backoff_ms * 2 : kBackoffCapMs;
+            backoff_ms = std::min(backoff_ms * 2, kBackoffCapMs);
             SMOAP_LOG_WARN("[conn] quick bounce after only %lldms held; "
                            "backoff -> %u ms; sleeping",
                            static_cast<long long>(held_ms), backoff_ms);
@@ -524,7 +543,7 @@ void ApClient::threadMain() {
             const bool save_ok = s.save_was_loaded.load(std::memory_order_acquire);
             const bool cappy_ok =
                 smoap::ui::CappyMessenger::instance().hasDispatchedSinceReset();
-            if (save_ok && cappy_ok) {
+            if (save_ok && cappy_ok && socketMatchesSave()) {
                 SMOAP_LOG_INFO("[conn] snapshot gate now open "
                                "(save_was_loaded=1 cappy_ok=1); sending");
                 sendSnapshot();
@@ -594,6 +613,8 @@ void ApClient::disconnect() {
     auto& st = ApState::instance();
     st.conn.store(ConnState::Disconnected);
     st.bridge_connected.store(false, std::memory_order_relaxed);
+    st.ap_connected.store(false, std::memory_order_release);
+    st.death_pending_send.store(false, std::memory_order_release);
     smoap::ui::notifyConnectChange(false);
     const bool suppress = ApState::nowMs() <
         suppress_state_bubble_until_ms_.load(std::memory_order_relaxed);
@@ -681,6 +702,12 @@ struct SnapshotBuilder {
 
 }  // namespace
 
+bool ApClient::socketMatchesSave() const {
+    auto& st = ApState::instance();
+    return !st.save_load_passthrough.load(std::memory_order_acquire)
+        && st.save_generation.load(std::memory_order_acquire) == socket_save_generation_;
+}
+
 void ApClient::sendSnapshot() {
     auto& st = ApState::instance();
     smoap::util::json::LineBuffer line;
@@ -708,6 +735,8 @@ void ApClient::sendSnapshot() {
         &builder);
     builder.finalize();
 
+    if (!socketMatchesSave()) return;
+
     // 3) _meta chunk.
     {
         StateChunk meta;
@@ -725,12 +754,13 @@ void ApClient::sendSnapshot() {
             },
             &meta);
         meta.include_goal_reached = true;
-        meta.goal_reached = st.goal_sent;
+        meta.goal_reached = st.goal_sent.load(std::memory_order_relaxed);
         encodeStateChunk(line, meta);
         sendLine(socket_fd_, line);
     }
 
     // 4) state_end
+    if (!socketMatchesSave()) return;
     encodeStateEnd(line);
     sendLine(socket_fd_, line);
 
@@ -759,8 +789,21 @@ void ApClient::sendSnapshot() {
 void ApClient::pumpOnce() {
     auto& st = ApState::instance();
     smoap::util::json::LineBuffer line;
-    Check c;
-    while (st.outbound_checks.peek(c)) {
+    if (!socketMatchesSave()) return;
+    while (next_replayable_check_ < replayable_check_count_) {
+        if (!socketMatchesSave()) return;
+        encodeCheck(line, replayable_checks_[next_replayable_check_]);
+        if (sendLine(socket_fd_, line).ret < 0) return;
+        ++next_replayable_check_;
+    }
+    SaveEvent<Check> check;
+    while (st.outbound_checks.peek(check)) {
+        if (!socketMatchesSave()) return;
+        if (check.generation != socket_save_generation_) {
+            st.outbound_checks.popDiscard();
+            continue;
+        }
+        const auto& c = check.message;
         encodeCheck(line, c);
         SMOAP_LOG_INFO("[pump] peek check kind=%d stage=%s obj=%s (line=%u bytes)",
                        static_cast<int>(c.kind),
@@ -774,25 +817,33 @@ void ApClient::pumpOnce() {
         }
         SMOAP_LOG_INFO("[pump] check Send returned %d (sent %u bytes)", n,
                        static_cast<unsigned>(line.size()));
+        if ((c.kind == ItemKind::Capture || c.kind == ItemKind::Shop) &&
+            replayable_check_count_ < replayable_checks_.size()) {
+            replayable_checks_[replayable_check_count_++] = c;
+            next_replayable_check_ = replayable_check_count_;
+        }
         st.outbound_checks.popDiscard();
     }
-    if (st.goal_pending_send.exchange(false, std::memory_order_acq_rel)) {
+    auto goal_generation = st.goal_pending_generation.load(std::memory_order_acquire);
+    if (goal_generation == socket_save_generation_ && socketMatchesSave()) {
         encodeGoal(line);
-        if (sendLine(socket_fd_, line).ret < 0) {
-            st.goal_pending_send.store(true, std::memory_order_release);
-            return;
-        }
+        if (sendLine(socket_fd_, line).ret < 0) return;
+        st.goal_pending_generation.compare_exchange_strong(
+            goal_generation, 0, std::memory_order_acq_rel);
     }
-    if (st.death_pending_send.exchange(false, std::memory_order_acq_rel)) {
+    if (st.death_pending_send.exchange(false, std::memory_order_acq_rel)
+        && st.ap_connected.load(std::memory_order_acquire)) {
         encodeDeath(line, Death{.ts_ms = 0});  // 0: the bridge stamps the time
-        if (sendLine(socket_fd_, line).ret < 0) {
-            st.death_pending_send.store(true, std::memory_order_release);
-            return;
-        }
+        if (sendLine(socket_fd_, line).ret < 0) return;
     }
-    KingdomExit k;
-    while (st.outbound_kingdom_exits.peek(k)) {
-        encodeKingdomExit(line, k);
+    SaveEvent<KingdomExit> exit;
+    while (st.outbound_kingdom_exits.peek(exit)) {
+        if (!socketMatchesSave()) return;
+        if (exit.generation != socket_save_generation_) {
+            st.outbound_kingdom_exits.popDiscard();
+            continue;
+        }
+        encodeKingdomExit(line, exit.message);
         if (sendLine(socket_fd_, line).ret < 0) return;
         st.outbound_kingdom_exits.popDiscard();
     }
@@ -918,6 +969,16 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
                             m.hello_ack.err);
             return;
         }
+        if (m.hello_ack.seed[0] && m.hello_ack.slot[0]) {
+            if (seed_[0] && (std::strcmp(seed_, m.hello_ack.seed) != 0 ||
+                             std::strcmp(slot_, m.hello_ack.slot) != 0)) {
+                st.seed_generation.fetch_add(1, std::memory_order_release);
+                replayable_check_count_ = 0;
+                next_replayable_check_ = 0;
+            }
+            copyCheckField(seed_, m.hello_ack.seed);
+            copyCheckField(slot_, m.hello_ack.slot);
+        }
         std::snprintf(st.local_slot, sizeof(st.local_slot),
                       "%s", m.hello_ack.slot);
         st.deathlink_enabled.store(m.hello_ack.deathlink_enabled, std::memory_order_relaxed);
@@ -957,13 +1018,20 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
     } else if (eq(m.t, "item")) {
         // Wait for the frame thread rather than lose an item. It never waits
         // for us. A re-HELLO replays everything, so stop waiting for that.
-        while (!ApState::instance().inbound.push(m.item)) {
+        auto& st = ApState::instance();
+        const auto generation = st.seed_generation.load(std::memory_order_relaxed);
+        while (!st.inbound.push({generation, m.item})) {
             if (rehello_requested_.load(std::memory_order_acquire)) return;
             hk::svc::SleepThread(5'000'000);
         }
     } else if (eq(m.t, "ap_state")) {
+        auto& st = ApState::instance();
         const bool was_ready = (std::strcmp(s_last_ap_state, "ready") == 0);
         const bool now_ready = (std::strcmp(m.ap_state.conn, "ready") == 0);
+        if (!now_ready || !st.ap_connected.load(std::memory_order_relaxed)) {
+            st.death_pending_send.store(false, std::memory_order_release);
+        }
+        st.ap_connected.store(now_ready, std::memory_order_release);
         const bool now_disconnected =
             (std::strcmp(m.ap_state.conn, "disconnected") == 0);
         const bool bubble_suppressed = ApState::nowMs() <

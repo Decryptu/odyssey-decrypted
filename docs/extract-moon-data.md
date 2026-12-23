@@ -1,5 +1,8 @@
 # Extracting game data (`shine_map.json` + `capture_map.json`) from your SMO 1.0.0 dump
 
+> These notes describe the historical 1.0.0 workflow. Current releases target
+> Super Mario Odyssey 1.4.0 and 1.4.1. Start with the [first-time setup guide](first-time-setup.md).
+
 The bridge needs two lookup tables to translate raw SMO identifiers into
 Archipelago messages:
 

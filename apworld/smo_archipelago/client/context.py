@@ -39,6 +39,7 @@ from .shop_labels import SHOP_LOCATION_TO_FILEKEY, has_any_populated_keys
 from .state import BridgeState, CheckEvent, ItemEvent
 
 if TYPE_CHECKING:  # pragma: no cover
+    from .save_binding import SaveBindingStore
     from .switch_server import SwitchServer
 
 log = logging.getLogger(__name__)
@@ -488,6 +489,8 @@ class SMOContext(CommonContext):
         # from re-firing on every Switch reconnect. AP server is idempotent
         # on ClientGoal anyway — this just keeps logs clean.
         self._goal_reported: bool = False
+        # Wired by main(). Remembers reported goals across restarts.
+        self.save_bindings: "SaveBindingStore | None" = None
         # The credits rolled before the AP handshake finished, so we did not
         # know this slot's goal yet. Settled at the end of Connected.
         self._credits_pending: bool = False
@@ -533,17 +536,20 @@ class SMOContext(CommonContext):
         await super().connect(address)
 
     async def disconnect(self, allow_autoreconnect: bool = False) -> None:
-        """Broadcast 'disconnected' to the Switch, then disconnect normally.
+        await self._notify_ap_disconnected()
+        await super().disconnect(allow_autoreconnect=allow_autoreconnect)
 
-        Idempotency-guarded: a no-op disconnect (already in 'disconnected')
-        does NOT re-emit, keeping reconnect-loop churn off the bubble queue.
-        """
-        prev_ap_conn = self.state.ap_conn
-        if prev_ap_conn != "disconnected":
+    async def connection_closed(self) -> None:
+        try:
+            await self._notify_ap_disconnected()
+        finally:
+            await super().connection_closed()
+
+    async def _notify_ap_disconnected(self) -> None:
+        if self.state.ap_conn != "disconnected":
             self.state.set_ap_conn("disconnected")
             if self.switch is not None:
                 await self.switch.send_ap_state("disconnected")
-        await super().disconnect(allow_autoreconnect=allow_autoreconnect)
 
     async def prepare_data_package(self, relevant_games, remote_data_package_checksums):
         """Stash the seed's games list so server_auth can validate against it.
@@ -1231,6 +1237,9 @@ class SMOContext(CommonContext):
                     # kills (ApState::maybeApplyInboundKill gates on the
                     # value set by hello_ack).
                     self.switch.set_deathlink_enabled(dl_enabled)
+                # The mod also uses this acknowledgement to identify the
+                # active seed and slot, including worlds without DeathLink.
+                if dl_from_slot is not None or (cur_seed and new_slot):
                     await self.switch.push_deathlink_helloack()
                 # Flush synthetic unlocks for an already-running Switch
                 # that HELLO'd before this Connected handler — its initial
@@ -1895,7 +1904,8 @@ class SMOContext(CommonContext):
 
         Returns the resolved AP location_id, or None when the entry can't
         be mapped (unknown shine, capture for an unknown hack, missing
-        canonical fields).
+        canonical fields) or is not a location of this slot. The server
+        ignores those, so they would count as new on every reload.
         """
         kind = entry.get("kind") or "moon"
         kingdom = entry.get("kingdom")
@@ -1916,7 +1926,13 @@ class SMOContext(CommonContext):
             cap = self.capture_map.resolve(hack_name) or hack_name
 
         loc_name = self._reconstruct_location_name(kind, kingdom, shine_id, cap)
-        return self.dp.location_name_to_id.get(loc_name)
+        loc_id = self.dp.location_name_to_id.get(loc_name)
+        if not self.server_locations or loc_id in self.server_locations:
+            return loc_id
+        # The goal moon is not a server location either, but it reports the goal.
+        if loc_name == self._goal_location_name and not self.goal_already_reported():
+            return loc_id
+        return None
 
     def _classify_scouted_item(self, scout: ScoutInfo) -> ClassifiedItem | None:
         """Classify the item at a scouted location, or None if it has no known name.
@@ -2084,6 +2100,13 @@ class SMOContext(CommonContext):
         else:
             log.info("credits reached; not this slot's goal")
 
+    def goal_already_reported(self) -> bool:
+        """True when this slot's goal was reported, now or before a restart."""
+        return self._goal_reported or (
+            self.save_bindings is not None
+            and self.save_bindings.is_goal_reported(self.state.seed, self.state.slot)
+        )
+
     async def report_goal(self) -> None:
         """Mark this slot as goaled with the AP server.
 
@@ -2104,6 +2127,8 @@ class SMOContext(CommonContext):
         await self.send_msgs([
             {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
         ])
+        if self.save_bindings is not None:
+            self.save_bindings.mark_goal_reported(self.state.seed, self.state.slot)
 
     def set_active_switch(self, device_id: str | None) -> bool:
         """Promote `device_id` to active (or unbind if None). Shim for

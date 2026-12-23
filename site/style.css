@@ -1220,6 +1220,7 @@ select:focus {
 .map-panel h2 { margin: 0 0 8px; font-size: 1rem; display: flex; justify-content: space-between; align-items: baseline; }
 .map-form { display: grid; gap: 8px; }
 .map-form label, .map-spoiler label { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; color: var(--smo-ink-muted); }
+.map-spoiler label[hidden] { display: none; }
 .map-form input, .map-panel input[type="search"], .map-spoiler select { font: inherit; padding: 6px 8px; border: 1px solid var(--smo-line); border-radius: 6px; width: 100%; box-sizing: border-box; }
 .map-form-row { display: flex; gap: 8px; }
 .map-form button, .map-zoom button { font: inherit; font-weight: 700; border: 0; border-radius: 6px; padding: 6px 14px; background: var(--smo-red); color: #fff; cursor: pointer; }

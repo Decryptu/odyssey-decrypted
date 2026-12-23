@@ -327,6 +327,16 @@ def deploy_to_custom_folder(
     drop the entire subtree onto a Switch SD card and have it work
     without any path-rewriting.
     """
+    if not custom_root.is_absolute():
+        return DeployResult(
+            ok=False, target="Custom folder", files=[],
+            error="Choose an absolute path for the custom folder.",
+        )
+    if not custom_root.parent.is_dir():
+        return DeployResult(
+            ok=False, target="Custom folder", files=[],
+            error=f"Custom folder parent does not exist: {custom_root.parent}",
+        )
     try:
         dests = _sd_layout(custom_root)
         copied = _copy_files(build_outputs, dests)

@@ -26,6 +26,6 @@ These options become possible once enforcement is real (server-verifiable, not h
 
 ## Sync from upstream
 
-`scripts/sync_capture_table.ps1` regenerates `switch-mod/src/ap/capture_table.h` from `data/items.json` so the Switch and bridge cannot drift on capture-name → bit-index mapping.
+`python scripts/sync_capture_table.py` regenerates `switch-mod/src/ap/capture_table.h` from `data/items.json` so the Switch and bridge agree on capture names and bit indexes.
 
-To pull updated upstream data for parity, re-clone the upstream into `third_party/` and copy its `data/*.json` over `apworld/smo_archipelago/data/*.json`. Re-run `sync_capture_table.ps1`.
+Rerun the generator after changing the capture data.

@@ -551,7 +551,16 @@ def run_build(
           bridge_host=bridge_host)
 
     if not force_build:
-        prebuilt = collect_prebuilt_outputs()
+        try:
+            prebuilt = collect_prebuilt_outputs()
+        except (RuntimeError, OSError) as exc:
+            error = str(exc)
+            _emit(callback, "phase_end", phase=PHASE_BUILD, t0=anchor,
+                  ok=False, error=error)
+            return BuildOutcome(
+                ok=False,
+                step_results={"prebuilt": BuildResult(ok=False, returncode=1, log=error)},
+            )
         if prebuilt is not None:
             _emit(callback, "log", phase=PHASE_BUILD, t0=anchor,
                   line="[wizard_cli] using bundled prebuilt v1.4.0/v1.4.1 "
@@ -729,17 +738,6 @@ def run_deploy(
             _emit(callback, "phase_end", phase=PHASE_DEPLOY, t0=anchor,
                   ok=False, error=err)
             return DeployOutcome(ok=False, target="custom", error=err)
-        # Reject typo'd parents -- a `Path("C:/totally/made/up").mkdir(
-        # parents=True)` would silently create the entire tree, which
-        # is rarely what the user wants (they typed a wrong path, not
-        # a request to materialize a four-deep folder hierarchy). The
-        # leaf may not exist (we'll mkdir it), but the parent must.
-        if not target_path.parent.exists():
-            err = f"Custom folder parent does not exist: {target_path.parent}"
-            _emit(callback, "phase_end", phase=PHASE_DEPLOY, t0=anchor,
-                  ok=False, error=err)
-            return DeployOutcome(ok=False, target="custom", error=err)
-        target_path.mkdir(parents=True, exist_ok=True)
         result = deploy_to_custom_folder(target_path, build_outputs)
     else:
         err = f"unknown deploy target {target!r} (expected one of {DEPLOY_TARGETS})"

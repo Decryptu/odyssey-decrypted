@@ -281,6 +281,8 @@ def _extract_bundled_tree() -> Path:
                     if rel == dst_prefix:  # the prefix entry itself
                         break
                     target = staging / rel
+                    if not target.resolve().is_relative_to(staging.resolve()):
+                        raise RuntimeError(f"Invalid bundled path: {name}")
                     current_target = target
                     if info.is_dir() or name.endswith("/"):
                         target.mkdir(parents=True, exist_ok=True)
@@ -942,19 +944,15 @@ def prebuilt_exefs_dir() -> Path | None:
     and deploys these binaries directly; runtime lookup tables are pushed by
     SMOClient after HELLO.
     """
-    try:
-        root = _extract_bundled_tree()
-    except (RuntimeError, OSError):
-        return None
+    root = _extract_bundled_tree()
     exefs = root / "prebuilt" / "exefs"
     subsdk = exefs / "subsdk9"
     npdm = exefs / "main.npdm"
-    try:
-        if subsdk.is_file() and npdm.is_file() and subsdk.stat().st_size > 0 and npdm.stat().st_size > 0:
-            return exefs
-    except OSError:
+    if not exefs.exists():
         return None
-    return None
+    if subsdk.is_file() and npdm.is_file() and subsdk.stat().st_size > 0 and npdm.stat().st_size > 0:
+        return exefs
+    raise RuntimeError(f"Bundled mod files are incomplete in {exefs}. Reinstall the apworld.")
 
 
 def collect_prebuilt_outputs() -> dict[str, Path] | None:

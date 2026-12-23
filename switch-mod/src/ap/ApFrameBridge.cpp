@@ -34,7 +34,8 @@ static void enqueueCheck(const Check& c) {
     if (st.locations_checked.contains(h)) return;  // already checked this session
     // Only remember a check that was queued, so a dropped one can be reported
     // again: shop purchases are re-read every second.
-    if (!st.outbound_checks.push(c)) {
+    const auto generation = st.save_generation.load(std::memory_order_relaxed);
+    if (!st.outbound_checks.push({generation, c})) {
         if (c.kind != ItemKind::Shop) {
             SMOAP_LOG_WARN("[check] queue full, dropping stage=%s obj=%s",
                            c.stage_name, c.object_id);
@@ -86,11 +87,17 @@ void reportStatus(const char* stage_name, int scenario_no) {
 
 void reportDeath() {
     // A flag, not a queue: two deaths before the worker's next pass are one.
-    ApState::instance().death_pending_send.store(true, std::memory_order_release);
+    auto& st = ApState::instance();
+    if (st.ap_connected.load(std::memory_order_acquire) &&
+        st.deathlink_enabled.load(std::memory_order_relaxed)) {
+        st.death_pending_send.store(true, std::memory_order_release);
+    }
 }
 
 void reportGoal() {
-    ApState::instance().goal_pending_send.store(true, std::memory_order_release);
+    auto& st = ApState::instance();
+    const auto generation = st.save_generation.load(std::memory_order_relaxed);
+    st.goal_pending_generation.store(generation, std::memory_order_release);
 }
 
 void reportKingdomExit(const char* kingdom_short, const char* dest_stage) {
@@ -98,7 +105,9 @@ void reportKingdomExit(const char* kingdom_short, const char* dest_stage) {
     KingdomExit k{};
     copyCheckField(k.kingdom, kingdom_short);
     copyCheckField(k.dest_stage, dest_stage);
-    if (!ApState::instance().outbound_kingdom_exits.push(k)) {
+    auto& st = ApState::instance();
+    const auto generation = st.save_generation.load(std::memory_order_relaxed);
+    if (!st.outbound_kingdom_exits.push({generation, k})) {
         SMOAP_LOG_WARN("[kingdom-exit] queue full, dropping %s", kingdom_short);
     }
 }

@@ -258,7 +258,7 @@
 
       const count = Object.keys(imported.values).length;
       status.textContent = `Imported ${count} option${count === 1 ? '' : 's'} from ${file.name}` +
-        (imported.unknown.length ? ` (${imported.unknown.length} unrecognized key${imported.unknown.length === 1 ? '' : 's'} skipped).` : '.') +
+        (imported.unknown.length ? `. Skipped unsupported settings: ${imported.unknown.join(', ')}.` : '.') +
         (imported.skipped.length ? ` Set these yourself, their values can't be imported: ${imported.skipped.join(', ')}.` : '');
     });
   }

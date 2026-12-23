@@ -4,7 +4,7 @@ The Kivy wizard and the headless CLI share `_setup.{prereqs,installers,
 build,deploy}` primitives at the leaf level, but the *sequencing* of
 those primitives (probe -> install -> extract -> build -> deploy, plus
 the hash gate, maps_ready belt-and-braces, INSTALL_ORDER reordering,
-SMOAP_*_BIN prewarm, custom-folder parent check, etc.) is the actual
+SMOAP_*_BIN prewarm, etc.) is the actual
 contract that has to stay in lockstep. The refactor moved every sequencer
 into `wizard_cli.run_*`; the wizard.py page workers became thin shells
 that call those and translate the typed `*Outcome` to Kivy state.
@@ -184,16 +184,6 @@ def test_install_order_reorder_lives_only_in_wizard_cli(
     )
     assert "for key in INSTALL_ORDER" not in wizard_source
     assert "INSTALL_ORDER" in wizard_cli_source
-
-
-def test_custom_folder_parent_check_lives_in_wizard_cli(
-    wizard_cli_source: str,
-) -> None:
-    """The wizard.py worker used to reject `Path(\".../custom\").parent`
-    missing before calling deploy_to_custom_folder. wizard_cli.run_deploy
-    now does the same check so the CLI doesn't silently mkdir a typo'd
-    four-deep path."""
-    assert "Custom folder parent does not exist" in wizard_cli_source
 
 
 # ---------------------------------------------------------------------------

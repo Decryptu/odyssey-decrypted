@@ -6,6 +6,7 @@ import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 @dataclass
@@ -121,10 +122,12 @@ class Config:
         if archipelago_path is not None:
             self.bridge.archipelago_path = archipelago_path
         if ap_addr:
-            host, _, port = ap_addr.partition(":")
-            self.ap.host = host
-            if port:
-                self.ap.port = int(port)
+            endpoint = urlsplit(f"//{ap_addr}")
+            self.ap.host = endpoint.hostname or ""
+            if ":" in self.ap.host:
+                self.ap.host = f"[{self.ap.host}]"
+            if endpoint.port is not None:
+                self.ap.port = endpoint.port
         if slot is not None:
             self.ap.slot = slot
         if web_tracker is not None:

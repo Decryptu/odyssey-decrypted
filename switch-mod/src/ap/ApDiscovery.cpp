@@ -3,9 +3,9 @@
 // Probe sequence (2026-05-22):
 //   1. Loopback 127.0.0.1:17776 — covers Ryujinx-on-same-host. Fast (250ms)
 //      and the most common dev path, so we try it first.
-//   2. Unicast sweep across the BRIDGE_HOST_STRING `/24` subnet — covers
-//      real Switch and the case where the user's PC has moved within the
-//      same LAN. All 253 hosts get one probe in a tight burst (~5ms send),
+//   2. Unicast sweep across candidate /24 subnets. Try the configured
+//      bridge's subnet and the local network before common fallback ranges.
+//      Each host gets one probe in a tight burst (~5ms send),
 //      then we poll for up to 1s for any reply. First valid {"t":"bridge"}
 //      wins. The previous broadcast (255.255.255.255) approach was silently
 //      dropped on a lot of real-world LANs (travel routers, mesh repeaters,
@@ -15,8 +15,8 @@
 // We deliberately do NOT call nn::nifm::GetCurrentPrimaryIpAddress to learn
 // the Switch's own IP — that symbol caused a silent module-init failure
 // when added to sail (memory: project_sail_missing_symbol_crashes_init).
-// Using BRIDGE_HOST_STRING (already a verified config input) as the sweep
-// seed sidesteps the whole nifm dependency.
+// Resolve the socket address query at runtime so an unavailable SDK export
+// leaves the configured and fallback seeds available.
 //
 // Talks to bsd:u via nn::socket::* directly (same session ApClient uses).
 
@@ -29,6 +29,7 @@
 #include <cstring>
 
 #include "hk/types.h"
+#include "hk/ro/RoUtil.h"
 
 #include "../util/Json.hpp"
 #include "../util/Log.hpp"
@@ -52,6 +53,7 @@ struct pollfd { s32 fd; short events; short revents; };
 
 namespace nn::socket {
     s32 Socket(s32, s32, s32);
+    u32 Connect(s32, const ::sockaddr*, u32);
     s32 SendTo(s32, const void*, unsigned long, s32, const ::sockaddr*, u32);
     s32 RecvFrom(s32, void*, unsigned long, s32, ::sockaddr*, u32*);
     u32 Close(s32);
@@ -177,6 +179,30 @@ void makeSockAddrFromU32(u32 host_nbo, std::uint16_t port, ::sockaddr& out) {
     out.sa_family = static_cast<u8>(kAfInet);
     out.sa_port   = nn::socket::InetHtons(port);
     out.sa_addr.s_addr = host_nbo;
+}
+
+u32 localAddress() {
+    using GetSockName = s32 (*)(s32, ::sockaddr*, u32*);
+    static const auto getSockName = [] {
+        auto address = hk::ro::lookupSymbol("_ZN2nn6socket11GetSockNameEiP8sockaddrPj");
+        if (!address) address = hk::ro::lookupSymbol("getsockname");
+        return reinterpret_cast<GetSockName>(address);
+    }();
+    if (!getSockName) return 0;
+    const s32 fd = openUdpSocket();
+    if (fd < 0) return 0;
+
+    // Connecting a UDP socket selects a route without sending a packet.
+    // Use the route to a documentation address to get the LAN source IP.
+    ::sockaddr route{};
+    makeSockAddrFromU32(0x010200C0u, 17776, route); // 192.0.2.1
+    ::sockaddr local{};
+    u32 length = sizeof(local);
+    const bool ok = nn::socket::Connect(fd, &route, sizeof(route)) == 0 &&
+        getSockName(fd, &local, &length) == 0 &&
+        length >= sizeof(local) && local.sa_family == kAfInet;
+    closeSocket(fd);
+    return ok ? local.sa_addr.s_addr : 0;
 }
 
 bool oneProbeLiteral(s32 fd, const char* probe_data, std::size_t probe_len,
@@ -311,10 +337,8 @@ bool resolveBridge(BridgeTarget& out, std::uint16_t discovery_port) {
     }
 
     // ---- Step 2: subnet sweep ----
-    // When built with a specific LAN IP (-DBRIDGE_HOST=192.168.x.y), sweep
-    // that /24 first. When built as a prebuilt release (-DBRIDGE_HOST=127.0.0.1)
-    // or if the baked /24 gets no reply, sweep the most common home-LAN /24
-    // subnets so real Switch hardware discovers SMOClient without a local build.
+    // Try common home subnets if the configured and local networks do
+    // not produce an answer.
     static constexpr const char* kCommonLanSeeds[] = {
         "192.168.1.1",
         "192.168.0.1",
@@ -323,15 +347,11 @@ bool resolveBridge(BridgeTarget& out, std::uint16_t discovery_port) {
         "172.16.0.1",
     };
 
-    u32 tried_prefixes[1 + (sizeof(kCommonLanSeeds) / sizeof(kCommonLanSeeds[0]))]{};
+    u32 tried_prefixes[2 + (sizeof(kCommonLanSeeds) / sizeof(kCommonLanSeeds[0]))]{};
     std::size_t tried_count = 0;
 
-    auto trySeed = [&](const char* seed_str) -> bool {
-        ::in_addr seed_ia{};
-        if (nn::socket::InetAton(seed_str, &seed_ia) == 0) {
-            return false;
-        }
-        const u32 seed_nbo = seed_ia.s_addr;
+    auto trySeed = [&](u32 seed_nbo) -> bool {
+        if (seed_nbo == 0) return false;
         // Skip loopback (127.x.x.x) — Step 1 already probed 127.0.0.1.
         if ((seed_nbo & 0xFFu) == 127u) {
             return false;
@@ -374,11 +394,17 @@ bool resolveBridge(BridgeTarget& out, std::uint16_t discovery_port) {
         return false;
     };
 
-    if (trySeed(BRIDGE_HOST_STRING)) {
+    ::in_addr configured{};
+    if (nn::socket::InetAton(BRIDGE_HOST_STRING, &configured) != 0 &&
+        trySeed(configured.s_addr)) {
+        return true;
+    }
+    if (trySeed(localAddress())) {
         return true;
     }
     for (const char* fallback_seed : kCommonLanSeeds) {
-        if (trySeed(fallback_seed)) {
+        ::in_addr fallback{};
+        if (nn::socket::InetAton(fallback_seed, &fallback) != 0 && trySeed(fallback.s_addr)) {
             return true;
         }
     }

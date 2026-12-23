@@ -19,7 +19,7 @@ import asyncio
 import logging
 import socket
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
 from . import protocol
@@ -246,6 +246,13 @@ class _SwitchConn:
     writer: asyncio.StreamWriter
     writer_lock: asyncio.Lock
     hello: dict
+    # The save this Switch has loaded: its last snapshot messages, with the
+    # moons and goal reported since, and its last pay_snapshot. The mod sends a
+    # snapshot once per connection and reconnects on every save load, so this
+    # is what the guard checks when the seed or the active Switch changes.
+    save_msgs: list[dict] = field(default_factory=list)
+    snapshot_complete: bool = False
+    pay_msg: dict | None = None
 
 
 def _compare_versions(a: str, b: str) -> int:
@@ -390,6 +397,11 @@ class SwitchServer:
         # "no buffered snapshot" (distinct from [] — a valid empty snapshot).
         self._pending_snapshot_entries: list[dict] | None = None
         self._pending_snapshot_goal: bool = False
+        self._pending_snapshot_device_id: str = ""
+        self._pending_pay_snapshot: dict | None = None
+        # True once the guard has checked a snapshot from the current
+        # connection. Buffered telemetry waits for that.
+        self._save_checked: bool = False
         # Live `check` messages buffered during the AP-handshake window. The
         # Switch's outbound check ring drains queued offline collects on
         # reconnect; without buffering they hit the same "no AP id" race as
@@ -400,6 +412,7 @@ class SwitchServer:
         # in drain_pending_snapshot — same window as buffered live checks.
         # (AP-form kingdom, dest_stage) pairs.
         self._pending_kingdom_exits: list[tuple[str, str]] = []
+        self._pending_live_goal: bool = False
         # /confirm_snapshot gate. When the classifier ("would this snapshot
         # credit any NEW AP location?") returns auto_confirm=False, the
         # snapshot lands here instead of being forwarded. The operator types
@@ -844,7 +857,8 @@ class SwitchServer:
         On rebind: send `KickMsg(reason="unbound")` to the previously-active
         Switch and run the full post-HELLO replay sequence against the
         newly-active one (OutstandingMsg + non-Moon ItemMsg backlog +
-        shine palette + ApStateMsg + capturesanity unlocks).
+        shine palette + ApStateMsg + capturesanity unlocks). Its save then
+        goes through the save guard.
 
         device_id=None unbinds the current active (rare; mostly for tests
         and shutdown paths).
@@ -865,11 +879,19 @@ class SwitchServer:
         # bleed item replays to the wrong Switch.
         self._active_device_id = device_id
         self._state.set_active_switch(device_id)
+        self._forget_save_of_previous_switch()
+        self._queue_loaded_save()
         if old_conn is not None:
             await self._send_to_conn(old_conn, KickMsg(reason="unbound"))
         if new_conn is not None:
             await self._send_to_conn(new_conn, ActivateMsg())
-            await self._run_post_hello_replay(new_conn)
+            try:
+                await self._send_hello_ack(new_conn)
+                await self._run_post_hello_replay(new_conn)
+            except Exception:
+                log.exception("activation replay failed for %r", device_id)
+            if self._ap_ready():
+                await self.drain_pending_snapshot()
         self._notify_switches_changed()
         return True
 
@@ -1013,6 +1035,9 @@ class SwitchServer:
                 self._active_device_id = effective_id
                 self._state.set_active_switch(effective_id)
                 self._state.set_switch_conn("connecting")
+                if self._save_bindings is not None:
+                    self._forget_save_of_previous_switch()
+                self._save_checked = False
                 log.info(
                     "switch %r connected from %s (active%s)", effective_id, peer,
                     "" if is_first else " — same-id reconnect, replaying",
@@ -1313,8 +1338,11 @@ class SwitchServer:
         Active Switch: full dispatch. Inactive Switch: only safe / read-only
         message kinds are processed (ping/pong, log surfacing); AP-mutating
         kinds (check, goal, death, state_*, pay_snapshot) are dropped to
-        keep AP state authoritative against the user's chosen active.
+        keep AP state authoritative against the user's chosen active. Its
+        save is still remembered, for the guard to check on promotion.
         """
+        if self._connections.get(conn.device_id) is not conn:
+            return
         is_active = (conn.device_id == self._active_device_id)
         t = msg.get("t")
 
@@ -1338,6 +1366,8 @@ class SwitchServer:
             )
             return
 
+        self._remember_save(conn, msg)
+
         # Everything below mutates AP / per-slot state — gate on active.
         if not is_active:
             log.debug(
@@ -1346,6 +1376,14 @@ class SwitchServer:
             return
 
         if t == "check":
+            if self._telemetry_must_wait():
+                self._pending_live_checks.append(msg)
+                log.info(
+                    "live check buffered (kind=%s stage=%s obj=%s) — "
+                    "AP not ready or save not checked yet",
+                    msg.get("kind"), msg.get("stage_name"), msg.get("object_id"),
+                )
+                return
             if self._save_guard_state == "held":
                 if len(self._held_live_checks) < 256:
                     self._held_live_checks.append(msg)
@@ -1363,15 +1401,12 @@ class SwitchServer:
                     msg.get("kind"), msg.get("stage_name"), msg.get("object_id"),
                 )
                 return
-            if self._is_ap_ready is not None and not self._is_ap_ready():
-                self._pending_live_checks.append(msg)
-                log.info(
-                    "live check buffered (kind=%s stage=%s obj=%s) — AP not ready",
-                    msg.get("kind"), msg.get("stage_name"), msg.get("object_id"),
-                )
-                return
             await self._dispatch_check(msg)
         elif t == "goal":
+            if self._telemetry_must_wait():
+                self._pending_live_goal = True
+                log.info("live goal buffered — AP not ready or save not checked yet")
+                return
             if self._save_guard_state == "held":
                 self._held_live_goal = True
                 log.warning(
@@ -1400,6 +1435,13 @@ class SwitchServer:
             if not kingdom:
                 log.warning("kingdom_exit without kingdom from %r: %s", conn.device_id, msg)
                 return
+            if self._telemetry_must_wait():
+                self._pending_kingdom_exits.append((kingdom, dest_stage))
+                log.info(
+                    "kingdom_exit buffered (kingdom=%s) — "
+                    "AP not ready or save not checked yet", kingdom,
+                )
+                return
             if self._save_guard_state == "held":
                 if len(self._held_kingdom_exits) < 32:
                     self._held_kingdom_exits.append((kingdom, dest_stage))
@@ -1417,33 +1459,30 @@ class SwitchServer:
             log.info("switch %r left kingdom %r -> %r", conn.device_id, kingdom, dest_stage)
             if self._on_kingdom_exit is None:
                 return
-            if self._is_ap_ready is not None and not self._is_ap_ready():
-                self._pending_kingdom_exits.append((kingdom, dest_stage))
-                log.info("kingdom_exit buffered (kingdom=%s) — AP not ready", kingdom)
-                return
             await self._on_kingdom_exit(kingdom, dest_stage)
         elif t == "effect_done":
             if self._on_effect_done is not None:
                 await self._on_effect_done(int(msg.get("seq") or 0), int(msg.get("amount") or 0))
         elif t == "coin_delta":
-            if self._on_coin_delta is not None and self._save_guard_state == "ok":
+            if (
+                self._on_coin_delta is not None
+                and self._save_guard_state == "ok"
+                and not self._telemetry_must_wait()
+            ):
                 await self._on_coin_delta(int(msg.get("delta") or 0))
         elif t == "state_begin":
-            self._state.begin_snapshot(save_slot=msg.get("save_slot"))
+            self._save_checked = False
             log.info("snapshot begin: mod_ver=%s save_slot=%s",
                      msg.get("mod_ver"), msg.get("save_slot"))
-        elif t == "state_chunk":
-            stage = msg.get("stage_name", "")
-            if stage == "_meta":
-                self._state.add_snapshot_chunk_meta(
-                    captures=msg.get("captures"),
-                    goal_reached=msg.get("goal_reached"),
-                )
-            else:
-                self._state.add_snapshot_chunk_shines(stage, msg.get("shines") or [])
         elif t == "state_end":
-            await self._on_state_end()
+            if conn.snapshot_complete:
+                await self._on_state_end(conn)
+        elif t == "state_chunk":
+            pass  # The connection owns the snapshot until state_end.
         elif t == "pay_snapshot":
+            if self._telemetry_must_wait():
+                self._pending_pay_snapshot = msg
+                return
             if self._save_guard_state == "held":
                 self._held_pay_snapshot = msg
                 log.info(
@@ -1549,24 +1588,131 @@ class SwitchServer:
         )
         return loc_id
 
-    async def _on_state_end(self) -> None:
-        entries, goal_reached = self._state.end_snapshot()
+    async def _on_state_end(self, conn: _SwitchConn) -> None:
+        entries, goal_reached = self._read_loaded_save(conn)
         log.info("snapshot end: %d entries goal=%s", len(entries), goal_reached)
-        if self._is_ap_ready is not None and not self._is_ap_ready():
-            self._pending_snapshot_entries = list(entries)
-            self._pending_snapshot_goal = bool(goal_reached)
+        if not self._ap_ready():
+            self._set_pending_snapshot(entries, goal_reached)
             log.info(
                 "snapshot buffered (%d entries) — AP not ready; will drain on Connected",
                 len(entries),
             )
             return
+        # This one is newer than anything queued, and the mod follows it with a
+        # new pay_snapshot.
+        self._pending_snapshot_entries = None
         await self._gate_or_dispatch_snapshot(entries, goal_reached, from_reconcile=False)
+        await self._flush_pending_pay_snapshot()
+        await self._flush_pending_telemetry()
+
+    # ---- the save loaded on each Switch ----
+
+    def _ap_ready(self) -> bool:
+        return self._is_ap_ready is None or self._is_ap_ready()
+
+    def _telemetry_must_wait(self) -> bool:
+        """True while AP can't take checks, or a snapshot is waiting for the
+        guard. drain_pending_snapshot() settles both."""
+        return (
+            not self._ap_ready()
+            or self._pending_snapshot_entries is not None
+            or (self._save_bindings is not None and not self._save_checked)
+        )
+
+    def _remember_save(self, conn: _SwitchConn, msg: dict) -> None:
+        """Keep `conn.save_msgs` and `conn.pay_msg` in step with the game."""
+        t = msg.get("t")
+        if t == "state_begin":
+            conn.save_msgs = [msg]
+            conn.snapshot_complete = False
+            conn.pay_msg = None
+        elif t == "pay_snapshot":
+            conn.pay_msg = msg
+        elif not conn.save_msgs:
+            return
+        elif t == "state_chunk" and not conn.snapshot_complete:
+            conn.save_msgs.append(msg)
+        elif t == "state_end":
+            conn.snapshot_complete = True
+        elif conn.snapshot_complete:
+            self._remember_live_save_event(conn, msg)
+
+    def _remember_live_save_event(self, conn: _SwitchConn, msg: dict) -> None:
+        t = msg.get("t")
+        if t == "check" and (msg.get("kind") or "moon") == "moon":
+            conn.save_msgs.append({
+                "t": "state_chunk",
+                "stage_name": msg.get("stage_name") or "",
+                "shines": [{
+                    "object_id": msg.get("object_id"),
+                    "shine_uid": msg.get("shine_uid"),
+                }],
+            })
+        elif t == "goal":
+            conn.save_msgs.append({
+                "t": "state_chunk", "stage_name": "_meta", "goal_reached": True,
+            })
+
+    def _add_snapshot_chunk(self, msg: dict) -> None:
+        stage = msg.get("stage_name", "")
+        if stage == "_meta":
+            self._state.add_snapshot_chunk_meta(
+                captures=msg.get("captures"),
+                goal_reached=msg.get("goal_reached"),
+            )
+        else:
+            self._state.add_snapshot_chunk_shines(stage, msg.get("shines") or [])
+
+    def _set_pending_snapshot(self, entries: "list[dict]", goal_reached: bool) -> None:
+        self._pending_snapshot_entries = list(entries)
+        self._pending_snapshot_goal = bool(goal_reached)
+        self._pending_snapshot_device_id = self._active_device_id or ""
+
+    def _queue_loaded_save(self) -> None:
+        """Line up the active Switch's save for another pass through the guard.
+
+        Checks wait until drain_pending_snapshot() has run it. Does nothing if
+        that Switch has not sent a complete snapshot yet: the guard runs when
+        it arrives.
+        """
+        self._save_checked = False
+        conn = self._active_conn()
+        if conn is None or not conn.snapshot_complete:
+            return
+        entries, goal_reached = self._read_loaded_save(conn)
+        self._set_pending_snapshot(entries, goal_reached)
+        self._pending_pay_snapshot = conn.pay_msg
+
+    def _read_loaded_save(self, conn: _SwitchConn) -> tuple[list[dict], bool]:
+        self._state.begin_snapshot(save_slot=conn.save_msgs[0].get("save_slot"))
+        for msg in conn.save_msgs:
+            if msg.get("t") == "state_chunk":
+                self._add_snapshot_chunk(msg)
+        return self._state.end_snapshot()
+
+    def _forget_save_of_previous_switch(self) -> None:
+        """Drop the guard state, buffers and paid totals of the last active
+        Switch, so none of it is applied to the save of the new one."""
+        self._reset_guard()
+        dropped = len(self._pending_live_checks) + len(self._pending_kingdom_exits)
+        if dropped:
+            log.warning(
+                "[save-guard] dropping %d buffered event(s) from the previous Switch",
+                dropped,
+            )
+        self._pending_snapshot_entries = None
+        self._pending_pay_snapshot = None
+        self._pending_live_checks = []
+        self._pending_kingdom_exits = []
+        self._pending_live_goal = False
+        self._state.clear_pay_snapshot()
 
     async def _gate_or_dispatch_snapshot(
         self,
         entries: "list[dict]",
         goal_reached: bool,
         from_reconcile: bool,
+        device_id: str = "",
     ) -> None:
         """Route a snapshot through seed-to-save binding + /confirm_snapshot gate.
 
@@ -1584,7 +1730,8 @@ class SwitchServer:
         exits, and pay snapshots are gated until the player confirms or loads
         a fresh / matching save.
         """
-        device_id = self._active_device_id or ""
+        self._save_checked = True
+        device_id = device_id or self._active_device_id or ""
         save_slot = self._state.last_snapshot_save_slot
         binding_check: BindingCheckResult | None = None
         if self._save_bindings is not None:
@@ -1617,10 +1764,7 @@ class SwitchServer:
             )
             # Auto-confirm supersedes any prior held/rejected snapshot — a fresh
             # state_end is authoritative for current Switch state.
-            self._clear_held_state()
-            self._save_guard_state = "ok"
-            self._save_guard_reason = ""
-            self._save_guard_detail = ""
+            self._reset_guard()
             if self._save_bindings is not None and binding_check is not None:
                 self._save_bindings.bind(
                     device_id=device_id,
@@ -1710,6 +1854,12 @@ class SwitchServer:
         self._held_kingdom_exits = []
         self._held_pay_snapshot = None
 
+    def _reset_guard(self) -> None:
+        self._clear_held_state()
+        self._save_guard_state = "ok"
+        self._save_guard_reason = ""
+        self._save_guard_detail = ""
+
     async def confirm_pending_snapshot(self) -> bool:
         """Apply the held snapshot (and any buffered live telemetry) to AP,
         rebind the save to the current (seed, slot), and re-enable checks.
@@ -1729,10 +1879,7 @@ class SwitchServer:
         kingdom_exits = list(self._held_kingdom_exits)
         pay_snapshot = self._held_pay_snapshot
 
-        self._clear_held_state()
-        self._save_guard_state = "ok"
-        self._save_guard_reason = ""
-        self._save_guard_detail = ""
+        self._reset_guard()
 
         if self._save_bindings is not None:
             fp, moon_count = compute_save_fingerprint(entries, goal_reached)
@@ -1790,11 +1937,13 @@ class SwitchServer:
         return True
 
     def reset_save_guard_for_seed_change(self) -> None:
-        """Reset in-memory save guard state when AP switches to a new seed/slot."""
-        self._clear_held_state()
-        self._save_guard_state = "ok"
-        self._save_guard_reason = ""
-        self._save_guard_detail = ""
+        """Reset in-memory save guard state when AP switches to a new seed/slot.
+
+        The save that is already loaded is checked against the new seed by the
+        drain_pending_snapshot() at the end of Connected.
+        """
+        self._reset_guard()
+        self._queue_loaded_save()
 
     def unbind_active_save(self) -> bool:
         """Remove persisted seed-to-save binding(s) for the active Switch."""
@@ -1892,34 +2041,60 @@ class SwitchServer:
                 await self.try_fire_reconcile_cappy()
 
     async def drain_pending_snapshot(self) -> None:
-        """Drain anything buffered because AP wasn't ready."""
+        """Drain anything buffered because AP wasn't ready or the save had to
+        be checked again. The guard decides first: live telemetry can come from
+        a wrong save too, when that save was loaded before AP connected."""
+        entries = self._pending_snapshot_entries
+        self._pending_snapshot_entries = None
+        if entries is not None:
+            log.info("draining %d buffered snapshot entries", len(entries))
+            await self._gate_or_dispatch_snapshot(
+                entries, self._pending_snapshot_goal, from_reconcile=True,
+                device_id=self._pending_snapshot_device_id,
+            )
+        await self._flush_pending_pay_snapshot()
+        await self._flush_pending_telemetry()
+
+    async def _flush_pending_pay_snapshot(self) -> None:
+        if self._telemetry_must_wait():
+            return
+        msg = self._pending_pay_snapshot
+        self._pending_pay_snapshot = None
+        if msg is None:
+            return
+        if self._save_guard_state == "held":
+            self._held_pay_snapshot = msg
+        elif self._save_guard_state == "ok":
+            await self._on_pay_snapshot_msg(msg)
+
+    async def _flush_pending_telemetry(self) -> None:
+        """Send buffered live checks, goal and kingdom exits, or hand them to
+        the guard. They stay buffered until the guard has seen the save."""
+        if self._save_bindings is not None and not self._save_checked:
+            return
+        live_checks = self._pending_live_checks
+        live_goal = self._pending_live_goal
         exits = self._pending_kingdom_exits
+        self._pending_live_checks = []
+        self._pending_live_goal = False
         self._pending_kingdom_exits = []
+        if self._save_guard_state != "ok":
+            if self._save_guard_state == "held":
+                self._held_live_checks.extend(live_checks)
+                self._held_live_goal = self._held_live_goal or live_goal
+                self._held_kingdom_exits.extend(exits)
+            return
+        if live_checks:
+            log.info("draining %d buffered live checks", len(live_checks))
+            await self._dispatch_snapshot_entries(
+                live_checks, goal_reached=False, from_reconcile=True, live=True,
+            )
+        if live_goal:
+            await self._on_goal()
         if exits and self._on_kingdom_exit is not None:
             log.info("draining %d buffered kingdom_exit events", len(exits))
             for kingdom, dest_stage in exits:
                 await self._on_kingdom_exit(kingdom, dest_stage)
-        live_checks = self._pending_live_checks
-        self._pending_live_checks = []
-        if live_checks:
-            log.info("draining %d buffered live checks", len(live_checks))
-            # Live checks are gameplay events the player actually triggered
-            # while online — they're not subject to the wrong-save gate.
-            # The save-load-with-no-prior-checks path can only produce a
-            # state_end, never a live `check`.
-            await self._dispatch_snapshot_entries(
-                live_checks, goal_reached=False, from_reconcile=True, live=True,
-            )
-        if self._pending_snapshot_entries is None:
-            return
-        entries = self._pending_snapshot_entries
-        goal_reached = self._pending_snapshot_goal
-        self._pending_snapshot_entries = None
-        self._pending_snapshot_goal = False
-        log.info("draining %d buffered snapshot entries", len(entries))
-        await self._gate_or_dispatch_snapshot(
-            entries, goal_reached, from_reconcile=True,
-        )
 
     async def try_fire_reconcile_cappy(self) -> None:
         """Pump pending reconciled loc_ids through the Cappy speech bubble."""

@@ -6,10 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 # Cancel in-flight runs for the same branch when a new commit lands.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -203,14 +204,6 @@ jobs:
             switch-mod/tests/test_shine_lookup.cpp \
             -Iswitch-mod/src -o test_shine_lookup
           ./test_shine_lookup
-
-  # NOTE: the PR-time `windows-path-strip` job was removed 2026-05-22
-  # because cold-cache LLVM download + extract consistently blew through
-  # the 20-min job timeout (~700 MB tar.xz → ~1.5 GB extract on a
-  # windows-2022 runner). The release.yml `clean-windows-audit` job is
-  # the load-bearing equivalent and runs on tag push (or workflow_dispatch
-  # against a tag). Trigger it manually before cutting a release if you
-  # want a Windows build sanity-check without tagging.
 
   hakkun-bare-shellouts:
     # Guard against a LibHakkun upstream pull adding a new bare-name

@@ -80,7 +80,14 @@ static int moonGrantAmount(const Item& item) {
 }
 
 void ApState::applyOnFrame() {
-    if (drop_pending_captures.exchange(false, std::memory_order_acq_rel)) {
+    const auto generation = seed_generation.load(std::memory_order_acquire);
+    const bool seed_changed = generation != applied_seed_generation;
+    if (seed_changed) {
+        captures_unlocked.reset();
+        locations_checked.reset();
+        applied_seed_generation = generation;
+    }
+    if (drop_pending_captures.exchange(false, std::memory_order_acq_rel) || seed_changed) {
         while (pending_capture_grant.peekRef()) pending_capture_grant.popDiscard();
     }
 
@@ -105,9 +112,13 @@ void ApState::applyOnFrame() {
     constexpr std::size_t kDrainCap = 16;
     std::size_t drained = 0;
     while (drained < kDrainCap) {
-        const Item* item_ptr = inbound.peekRef();
-        if (!item_ptr) break;
-        const Item& item = *item_ptr;
+        const auto* pending = inbound.peekRef();
+        if (!pending || pending->generation > generation) break;
+        if (pending->generation != generation) {
+            inbound.popDiscard();
+            continue;
+        }
+        const Item& item = pending->message;
         Check synth{};
         synth.kind = item.kind;
         copyCheckField(synth.kingdom, item.kingdom);

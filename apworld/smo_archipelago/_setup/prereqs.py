@@ -1186,7 +1186,10 @@ def check_all(
     """
     if require_build_tools is None:
         from .build import prebuilt_exefs_dir
-        require_build_tools = prebuilt_exefs_dir() is None
+        try:
+            require_build_tools = prebuilt_exefs_dir() is None
+        except (RuntimeError, OSError) as exc:
+            return [PrereqResult("bundled_mod", "Bundled mod", False, str(exc))]
 
     results = [
         check_msvc_runtime(),

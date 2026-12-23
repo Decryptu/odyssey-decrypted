@@ -214,8 +214,8 @@ void openOtherBranch(void* gdh) {
     for (const auto& fork : kForks) {
         if (std::strcmp(here, fork[0]) != 0) continue;
         const int other = worldIdFromKingdomShort(fork[1]);
-        const void* progress = field<void*>(file, kFileProgressData);
-        if (other < 0 || !progress || s_isUnlockWorld(progress, other)) return;
+        if (other < 0 || !field<void*>(file, kFileProgressData) ||
+            isGameWorldUnlocked(gdh, other)) return;
         SMOAP_LOG_INFO("[forks] in %s: unlocking %s", fork[0], fork[1]);
         s_unlockWorld({gdh}, other);
         return;
@@ -223,6 +223,13 @@ void openOtherBranch(void* gdh) {
 }
 
 }  // namespace
+
+bool isGameWorldUnlocked(void* holder, int world_id) {
+    if (!holder || world_id < 0 || !s_isUnlockWorld) return false;
+    void* file = field<void*>(holder, kHolderGameDataFile);
+    const void* progress = file ? field<void*>(file, kFileProgressData) : nullptr;
+    return progress && s_isUnlockWorld(progress, world_id);
+}
 
 void installSeedEffectSymbols() {
     resolve(s_getCoinNum, "_ZN16GameDataFunction10getCoinNumE22GameDataHolderAccessor");

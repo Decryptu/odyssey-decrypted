@@ -20,7 +20,7 @@ git tag -a vX.Y.Z -m vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-The Release workflow cross-compiles the mod for Super Mario Odyssey v1.4.0 and v1.4.1, packages the files, runs the bundle checks, and publishes the release with setup instructions. Wait for the workflow to finish and check that all three downloads and their SHA-256 files are attached.
+The Release workflow verifies the tag against the source versions, cross-compiles the mod for Super Mario Odyssey v1.4.0 and v1.4.1, and packages the downloads. Publication requires the test workflow and bundle checks to pass. Wait for the workflow to finish and check that all three downloads and their SHA-256 files are attached.
 
 | Download | Contents |
 |---|---|

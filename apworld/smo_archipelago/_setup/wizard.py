@@ -1194,7 +1194,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         # Bridge IP is now captured silently via detect_lan_ip() at startup
         # and baked into the build as a fallback; runtime UDP discovery
         # handles the common case. Skip straight to the build step.
-        nav, _, next_btn = _nav_row(lambda: goto("nsp"), lambda: goto("build"))
+        nav, back_btn, next_btn = _nav_row(lambda: goto("nsp"), lambda: goto("build"))
         next_btn.disabled = True
         retry_btn = Button(text="Retry", size_hint_y=None, height=40, disabled=True)
         root.add_widget(retry_btn)
@@ -1219,7 +1219,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
         }
 
         def _log_to_file(line: str) -> None:
-            f = _state["log_file"]
+            f = _state.get("log_file")
             if f is not None:
                 try:
                     import time
@@ -1250,17 +1250,16 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             _state["last_output_ts"] = time.monotonic()
             streamer.on_line(line)
 
-        def _heartbeat() -> None:
+        def _heartbeat(worker) -> None:
             """Emit "still running" lines to BOTH the file log and the
             Kivy widget every 10s of subprocess silence. Lets the user
             distinguish "wizard hung" from "subprocess working silently".
             Exits when the worker thread terminates."""
             import time
-            while True:
-                worker = _state.get("worker_thread")
-                if worker is None or not worker.is_alive():
+            while worker.is_alive():
+                worker.join(timeout=5)
+                if not worker.is_alive():
                     return
-                time.sleep(5)
                 last = _state.get("last_output_ts")
                 if last is None:
                     continue
@@ -1365,14 +1364,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                     "SMO Base NSP/XCI."
                 )
                 on_line(f"[wizard] {msg}")
-                from kivy.clock import Clock as _Clock
-                _Clock.schedule_once(
-                    lambda dt: status.setter("text")(status, msg)
-                )
-                _Clock.schedule_once(
-                    lambda dt: setattr(retry_btn, "disabled", False)
-                )
-                _close_log()
+                finish_failure(msg)
                 return
             if not short_circuit and update_nsp is not None and not update_nsp.is_file():
                 msg = (
@@ -1380,14 +1372,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                     f"to the previous step and re-pick or clear it."
                 )
                 on_line(f"[wizard] {msg}")
-                from kivy.clock import Clock as _Clock
-                _Clock.schedule_once(
-                    lambda dt: status.setter("text")(status, msg)
-                )
-                _Clock.schedule_once(
-                    lambda dt: setattr(retry_btn, "disabled", False)
-                )
-                _close_log()
+                finish_failure(msg)
                 return
             if short_circuit:
                 status.text = (
@@ -1430,7 +1415,9 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 # Start the heartbeat *after* we've laid down the header so
                 # the first few lines aren't drowned out by "no output" pings.
                 import threading as _threading
-                hb = _threading.Thread(target=_heartbeat, daemon=True)
+                hb = _threading.Thread(
+                    target=_heartbeat, args=(_threading.current_thread(),), daemon=True,
+                )
                 _state["heartbeat_thread"] = hb
                 hb.start()
                 # Delegate the orchestration (subprocess + maps_ready
@@ -1449,14 +1436,12 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 )
             except Exception as e:  # pragma: no cover
                 on_line(f"[wizard] EXCEPTION: {type(e).__name__}: {e}")
-                from kivy.clock import Clock as _Clock
-                _Clock.schedule_once(lambda dt: status.setter("text")(
-                    status, f"Failed: {e}"))
-                _close_log()
+                finish_failure(f"Failed: {e}")
                 return
             from kivy.clock import Clock as _Clock
 
             def finish(_dt):
+                back_btn.disabled = False
                 if outcome.ok:
                     status.text = "Extraction complete."
                     next_btn.disabled = False
@@ -1485,8 +1470,8 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                         f"Extraction failed (exit {outcome.returncode})."
                     )
                     retry_btn.disabled = False
-            _Clock.schedule_once(finish)
             _close_log()
+            _Clock.schedule_once(finish)
 
         def _close_log() -> None:
             f = _state.pop("log_file", None)
@@ -1495,6 +1480,17 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                     f.close()
                 except Exception:
                     pass
+
+        def finish_failure(message: str) -> None:
+            from kivy.clock import Clock
+
+            def finish(_dt):
+                status.text = message
+                back_btn.disabled = False
+                retry_btn.disabled = False
+
+            _close_log()
+            Clock.schedule_once(finish)
 
         def start_worker() -> None:
             # Refuse to spawn yet another subprocess after MAX_STEP_ATTEMPTS
@@ -1520,6 +1516,7 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
                 f"{_state['attempt_count']}/{MAX_STEP_ATTEMPTS} ==="
             )
             streamer.clear()
+            back_btn.disabled = True
             next_btn.disabled = True
             retry_btn.disabled = True
             import threading as _threading
@@ -1973,12 +1970,6 @@ def run_setup_wizard(smoap_path: str | None = None) -> bool:
             if target_kind == "sd" and not target_path.exists():
                 status.text = f"SD card path does not exist: {target_path}"
                 return
-            if target_kind == "custom" and not target_path.parent.exists():
-                status.text = (
-                    f"Custom folder parent does not exist: {target_path.parent}"
-                )
-                return
-
             wizard_log(f"run_deploy target={target_kind} path={target_path}")
             from . import wizard_cli
             outcome = wizard_cli.run_deploy(

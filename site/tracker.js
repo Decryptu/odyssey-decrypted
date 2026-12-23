@@ -284,11 +284,13 @@ export function parseSpoiler(text, known) {
   if (!ours.length) throw new Error(`No ${GAME} player is in this spoiler log.`);
   const multi = players.length > 1;
   const byName = new Map(ours.map(p => [p.name, { name: p.name, items: new Map() }]));
+  const playersBySuffix = ours.map(({ name }) => [name, ` (${name})`])
+    .sort((a, b) => b[1].length - a[1].length);
   for (index++; index < lines.length; index++) {
     const line = lines[index];
     if (!line.trim()) continue;
     if (/^[A-Z][A-Za-z ]*:\s*$/.test(line)) break;
-    const entry = splitEntry(line, multi, byName, known);
+    const entry = splitEntry(line, multi, playersBySuffix, known);
     if (entry) byName.get(entry.player).items.set(entry.location, entry.item);
   }
   const result = [...byName.values()].filter(p => p.items.size);
@@ -297,19 +299,21 @@ export function parseSpoiler(text, known) {
 }
 
 // "Location (Player): Item (Player)" in a multiworld, "Location: Item" alone. Names contain ": ".
-function splitEntry(line, multi, byName, known) {
+function splitEntry(line, multi, playersBySuffix, known) {
   let at = line.indexOf(": ");
   while (at !== -1) {
     const left = line.slice(0, at);
     const item = line.slice(at + 2).trim();
     if (multi) {
-      const match = left.match(/^(.*) \((.+)\)$/);
-      if (match && byName.has(match[2]) && known.has(match[1])) {
-        const own = ` (${match[2]})`;
-        return { player: match[2], location: match[1], item: item.endsWith(own) ? item.slice(0, -own.length) : item };
+      for (const [player, suffix] of playersBySuffix) {
+        if (!left.endsWith(suffix)) continue;
+        const location = left.slice(0, -suffix.length);
+        if (known.has(location)) {
+          return { player, location, item: item.endsWith(suffix) ? item.slice(0, -suffix.length) : item };
+        }
       }
     } else if (known.has(left)) {
-      return { player: [...byName.keys()][0], location: left, item };
+      return { player: playersBySuffix[0][0], location: left, item };
     }
     at = line.indexOf(": ", at + 2);
   }
