@@ -16,7 +16,7 @@ from Utils import async_start
 from .commands import parse_command
 from .config import ColorsConfig
 from .datapackage import ClassifiedItem, DataPackage
-from .effects import EffectManager
+from .effects import MAX_COINS, EffectManager
 from .display import format_moon_label, format_shop_moon_label
 from .maps import CaptureMap, ShineMap
 from .reachability import TalkatooReachability, owned_counts_from_item_names
@@ -221,10 +221,10 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
             self.output("(not connected to Archipelago)")
         elif ctx.switch is None or not ctx.switch.is_connected():
             self.output("(no Switch connected)")
-        elif not amount.isdigit() or int(amount) == 0:
+        elif not amount.isdecimal() or int(amount) == 0:
             self.output("(give a number of coins, for example: 100)")
         else:
-            return int(amount)
+            return min(int(amount), MAX_COINS)
         return None
 
     def _cmd_energy(self) -> bool:

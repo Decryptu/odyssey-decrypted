@@ -268,7 +268,7 @@ Switch side: LISTEN ─→ ACCEPTED ─→ HELLO_OK ─→ READY
 ## Coin sharing with other games
 
 - **RingLink**: `coin_delta` becomes a `Bounce` with the `RingLink` tag. Incoming amounts are summed into one coins effect. Coins that change while the client is closed are not shared.
-- **EnergyLink**: the pool is the standard `EnergyLink<team>` key. One coin is worth 10,000,000 J (`ENERGY_PER_COIN` in `client/effects.py`).
+- **EnergyLink**: the pool is the standard `EnergyLink<team>` key. One coin is worth 10,000,000 J (`ENERGY_PER_COIN` in `client/effects.py`). Each change to the pool is sent together with an id stored under `smo_energy_<team>_<slot>`. After a reconnect that id says whether the change arrived, so it is neither lost nor made twice. Energy that is not settled yet is kept in `%APPDATA%/SMOArchipelago/energy_link.json`.
 
 ## Future-compatible fields
 
