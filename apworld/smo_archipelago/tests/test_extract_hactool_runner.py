@@ -394,7 +394,8 @@ def test_resolve_hactool_finds_new_appdata_root_location(extract_mod, tmp_path):
     APPDATA location), `resolve_hactool(None)` returns it."""
     new_loc = tmp_path / "hactool.exe"
     new_loc.write_bytes(b"")
-    with patch.object(extract_mod, "DEFAULT_HACTOOL_FALLBACK", new_loc), \
+    with patch.object(extract_mod.os, "name", "nt"), \
+         patch.object(extract_mod, "DEFAULT_HACTOOL_FALLBACK", new_loc), \
          patch.object(extract_mod, "LEGACY_HACTOOL_FALLBACK",
                       tmp_path / "bundled" / "hactool.exe"), \
          patch.object(extract_mod.shutil, "which", return_value=None):
@@ -409,7 +410,8 @@ def test_resolve_hactool_falls_back_to_legacy_bundled_location(extract_mod, tmp_
     legacy = tmp_path / "bundled" / "hactool.exe"
     legacy.parent.mkdir()
     legacy.write_bytes(b"")
-    with patch.object(extract_mod, "DEFAULT_HACTOOL_FALLBACK",
+    with patch.object(extract_mod.os, "name", "nt"), \
+         patch.object(extract_mod, "DEFAULT_HACTOOL_FALLBACK",
                       tmp_path / "hactool.exe"), \
          patch.object(extract_mod, "LEGACY_HACTOOL_FALLBACK", legacy), \
          patch.object(extract_mod.shutil, "which", return_value=None):
@@ -422,7 +424,8 @@ def test_resolve_hactool_error_mentions_both_locations(extract_mod, tmp_path):
     user staring at it can figure out where to drop the file."""
     new_loc = tmp_path / "hactool.exe"
     legacy = tmp_path / "bundled" / "hactool.exe"
-    with patch.object(extract_mod, "DEFAULT_HACTOOL_FALLBACK", new_loc), \
+    with patch.object(extract_mod.os, "name", "nt"), \
+         patch.object(extract_mod, "DEFAULT_HACTOOL_FALLBACK", new_loc), \
          patch.object(extract_mod, "LEGACY_HACTOOL_FALLBACK", legacy), \
          patch.object(extract_mod.shutil, "which", return_value=None):
         with pytest.raises(SystemExit) as exc_info:
