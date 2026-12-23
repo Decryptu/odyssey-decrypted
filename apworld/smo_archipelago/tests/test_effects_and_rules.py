@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -82,6 +83,7 @@ def _ctx(*item_names: str):
     ctx.send_msgs = send_msgs
     ctx.switch = FakeSwitch()
     ctx.team, ctx.slot = 0, 1
+    ctx.server = SimpleNamespace(socket=SimpleNamespace(open=True, closed=False))
     ctx.state.set_ap_conn("ready")
     ctx.state.apply_pay_snapshot({"Cap": 0})
     _receive(ctx, *item_names)
@@ -234,6 +236,21 @@ async def test_energy_deposited_during_an_outage_reaches_the_pool_on_reconnect()
     await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
     values = [m["operations"][0]["value"] for m in _sets(sent, "EnergyLink0")]
     assert values == [100 * ENERGY_PER_COIN]  # once, not once per reconnect
+
+
+@pytest.mark.asyncio
+async def test_energy_deposited_while_the_socket_is_closing_is_kept():
+    ctx, sent = _ctx()
+    ctx.effects.energy_link = True
+    await ctx.effects.deposit(100)
+    ctx.server.socket.open = False  # the slot is only cleared once it has closed
+    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, -100)
+    assert not _sets(sent, "EnergyLink0")
+
+    ctx.server.socket.open = True
+    await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
+    values = [m["operations"][0]["value"] for m in _sets(sent, "EnergyLink0")]
+    assert values == [100 * ENERGY_PER_COIN]
 
 
 @pytest.mark.asyncio

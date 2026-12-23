@@ -129,8 +129,8 @@ class EffectManager:
 
     async def _flush_energy(self) -> None:
         # send_msgs silently drops everything while disconnected, and Mario has
-        # already paid for this energy. The slot is only set while logged in.
-        if not self._owed_energy or self._ctx.slot is None:
+        # already paid for this energy, so hold it until it can be sent.
+        if not self._owed_energy or not self._ctx.can_send_to_ap():
             return
         joules, self._owed_energy = self._owed_energy, 0
         await self._ctx.send_msgs([{
