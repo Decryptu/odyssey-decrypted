@@ -221,6 +221,11 @@ async def test_seed_rules_carry_owned_passes_and_goal_thresholds():
     ctx._goal_option = 0  # thresholds stay vanilla for the other goals
     await ctx._push_seed_rules()
     assert ctx.switch.rules[1].dark_side_moons == 0
+    assert ctx.switch.rules[1].kaizo_mode == 0  # seed made before the option existed
+
+    ctx._slot_data = {"kaizo_mode": 3, "kaizo_seed": 1234}
+    await ctx._push_seed_rules()
+    assert (ctx.switch.rules[2].kaizo_mode, ctx.switch.rules[2].kaizo_seed) == (3, 1234)
 
 
 @pytest.mark.asyncio

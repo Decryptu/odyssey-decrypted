@@ -6,6 +6,7 @@
 #include <hk/svc/cpu.h>
 
 #include "../game/CaptureGate.hpp"
+#include "../game/Kaizo.hpp"
 #include "../game/KingdomUnlock.hpp"
 #include "../hooks/DeathHook.hpp"
 #include "../ui/CappyMessenger.hpp"
@@ -210,11 +211,13 @@ void ApState::flushPendingCaptureGrants() {
 void ApState::maybeApplyInboundKill() {
     if (!inbound_kill_pending.load(std::memory_order_acquire)) return;
     // Hold the kill until Mario is in live gameplay (same gate as the state
-    // snapshot), so one that lands during a stage load is applied afterwards.
+    // snapshot) and out of cutscenes and menus, so one that lands during those
+    // or a stage load is applied afterwards.
     // SaveLoadHook drops anything still pending from before a save load.
     void* gdh = game_data_holder_cache.load(std::memory_order_relaxed);
     if (!gdh || !scene_cache.load(std::memory_order_relaxed) ||
-        !smoap::ui::CappyMessenger::instance().hasDispatchedSinceReset()) {
+        !smoap::ui::CappyMessenger::instance().hasDispatchedSinceReset() ||
+        !smoap::kaizo::canMarioDie()) {
         return;
     }
     if (!inbound_kill_pending.exchange(false, std::memory_order_acq_rel)) return;

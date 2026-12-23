@@ -11,6 +11,7 @@
 #include "../ui/CappyMessenger.hpp"
 #include "../util/Log.hpp"
 #include "../util/SymLookup.hpp"
+#include "Kaizo.hpp"
 #include "KingdomUnlock.hpp"
 
 namespace smoap::game {
@@ -121,11 +122,11 @@ bool applyEffect(void* gdh, const smoap::ap::Effect& e, int& applied) {
         applied = changeCoins(gdh, e.amount);
         if (s_coin_baseline >= 0) s_coin_baseline += applied;
     } else if (std::strcmp(e.kind, "life_up") == 0) {
-        if (auto* hp = smoap::hooks::currentHitPointData(gdh)) lifeUp(hp);
+        auto* hp = smoap::hooks::currentHitPointData(gdh);
+        if (hp && !smoap::kaizo::tryGiveShield()) lifeUp(hp);
     } else if (std::strcmp(e.kind, "damage") == 0) {
-        if (auto* hp = smoap::hooks::currentHitPointData(gdh)) {
-            applied = damage(hp, e.amount);
-        }
+        auto* hp = smoap::hooks::currentHitPointData(gdh);
+        if (hp && !smoap::kaizo::tryStartShadowTrap()) applied = damage(hp, e.amount);
     } else if (std::strcmp(e.kind, "cappy") == 0) {
         st.cappy_trap_until_ms = ApState::nowMs() + e.amount * 1000LL;
     } else if (std::strcmp(e.kind, "checkpoint") == 0) {

@@ -25,4 +25,7 @@ PlayerHitPointData* currentHitPointData(void* game_data_holder);
 // is desired (set ApState::synthetic_death_this_frame before calling).
 void synthKillMario(PlayerHitPointData* hp);
 
+// Kill Mario as if the game did it: the death is reported to DeathLink.
+void killMario(PlayerHitPointData* hp);
+
 }  // namespace smoap::hooks

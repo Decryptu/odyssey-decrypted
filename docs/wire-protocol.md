@@ -164,8 +164,9 @@ is a no-op.
 
 // M4.6: Inbound DeathLink. Forwarded from another DeathLink-tagged slot;
 // the Switch kills Mario via DeathHook::Orig. Single-bit pending queue +
-// 15s debounce. A kill that lands during a stage load waits until Mario is
-// back in live gameplay; loading a save drops it. Bridge-side `cfg.deathlink.enabled` controls whether the
+// 15s debounce. A kill that lands during a stage load, a cutscene or a menu
+// waits until Mario can move again (a death started in a cutscene never ends);
+// loading a save drops it. Bridge-side `cfg.deathlink.enabled` controls whether the
 // Switch ACTS on it (toggle communicated via hello_ack.deathlink_enabled).
 {"t":"kill","source":"Bob","cause":"Bob died."}
 
@@ -224,14 +225,19 @@ is a no-op.
 //   kingdom_order: 0 linear, 1 open_forks, 2 kingdom_passes
 //   passes: owned passes, in Switch-form kingdom names
 //   dark_side_moons / darker_side_moons: 0 keeps the game's own total
+//   kaizo_mode: 0 off, 1 light, 2 kaizo, 3 grand
+//   kaizo_seed: picks the curse of each room (switch-mod/src/game/KaizoRules.hpp)
 {"t":"seed_rules","kingdom_order":2,"passes":["Bowser","Lake"],
- "dark_side_moons":250,"darker_side_moons":0,"shop_checks":true,"coin_link":false}
+ "dark_side_moons":250,"darker_side_moons":0,"shop_checks":true,"coin_link":false,
+ "kaizo_mode":0,"kaizo_seed":0}
 
 // Apply one filler or trap effect once Mario is in live gameplay. One is in
 // flight at a time: the bridge waits for effect_done, and resends the same seq
 // after a reconnect. A seq the Switch applied last is only acknowledged again.
 //   coins: amount may be negative    life_up: no amount
 //   damage: amount = health, never the last one
+//   In Kaizo mode, damage starts a Shadow Trap instead (amount is ignored), and
+//   life_up gives a one-hit shield wherever Mario has one health.
 //   cappy: amount = seconds without cap throws    checkpoint: no amount
 {"t":"effect","seq":1731536401,"kind":"coins","amount":50}
 ```

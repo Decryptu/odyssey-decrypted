@@ -840,6 +840,11 @@ TEST(decode_seed_rules) {
     EXPECT_EQ_I(m.seed_rules.dark_side_moons, 120);
     EXPECT(m.seed_rules.shop_checks);
     EXPECT(!m.seed_rules.coin_link);
+    EXPECT_EQ_I(m.seed_rules.kaizo_mode, 0);
+
+    EXPECT(decodeFrom(R"({"t":"seed_rules","kaizo_mode":3,"kaizo_seed":2147483647})", m));
+    EXPECT_EQ_I(m.seed_rules.kaizo_mode, 3);
+    EXPECT_EQ_I(m.seed_rules.kaizo_seed, 2147483647);
     // A new message replaces the old one completely.
     EXPECT(decodeFrom(R"({"t":"seed_rules"})", m));
     EXPECT_EQ_I(m.seed_rules.pass_count, 0u);

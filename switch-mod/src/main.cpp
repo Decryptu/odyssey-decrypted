@@ -19,6 +19,7 @@
 #include "ui/CappyMessenger.hpp"
 #include "util/Log.hpp"
 
+#include "game/Kaizo.hpp"
 #include "game/System/GameSystem.h"
 
 #ifdef SMOAP_HAS_DEBUG_RENDERER
@@ -184,6 +185,7 @@ HkTrampoline<void, const HakoniwaSequence*> drawMainHook =
         smoap::util::drainPendingToFile();
         drawMainHook.orig(self);
 
+        const al::Scene* live_scene = nullptr;
         if (self) {
             constexpr std::size_t kCurSceneOffset       = 0xB0;
             constexpr std::size_t kGameDataHolderOffset = 0xB8;
@@ -199,6 +201,7 @@ HkTrampoline<void, const HakoniwaSequence*> drawMainHook =
                 // scene that is still being set up doesn't have one yet.
                 if (holder->getSceneObjHolder()) {
                     scene_holder = static_cast<void*>(holder);
+                    live_scene = scene_obj;
                 }
             }
             auto& st = smoap::ap::ApState::instance();
@@ -214,6 +217,7 @@ HkTrampoline<void, const HakoniwaSequence*> drawMainHook =
         // (not throttled) so it's responsive; cheap when no warp is pending.
         smoap::game::tickPendingWarp();
         smoap::game::tickSeedEffects();
+        smoap::kaizo::tickKaizo(live_scene);
 
         // Lost Kingdom softlock sweep — see game/OdysseyRescue.hpp. Throttled
         // to once per 60 frames (~1s @ 60fps). Pattern + cadence mirror
@@ -345,6 +349,8 @@ extern "C" void hkMain() {
     SMOAP_LOG_INFO("installing SeedRuleHooks (goal moon totals, Cappy trap)");
     smoap::game::installSeedEffectSymbols();
     smoap::hooks::installSeedRuleHooks();
+    SMOAP_LOG_INFO("installing Kaizo hooks (Mario movement, quick retry)");
+    smoap::kaizo::installKaizoHooks();
 
 #ifdef SMOAP_HAS_DEBUG_RENDERER
     // Install the Nvn bootstrap trampoline so ImGuiBackendNvn auto-wires

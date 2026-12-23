@@ -16,6 +16,7 @@
 
 #include "ApDebugConsole.hpp"
 #include "ApHudOverlay.hpp"
+#include "KaizoOverlay.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -226,7 +227,9 @@ void drawDebugConsole() {
 #ifdef SMOAP_HAS_DEBUG_RENDERER
     const bool show_debug = overlayShouldShow();
     const bool show_hud = shouldDrawHudOverlay();
-    if (!show_debug && !show_hud) return;
+    smoap::kaizo::Frame kaizo;
+    const bool show_kaizo = smoap::kaizo::currentFrame(kaizo);
+    if (!show_debug && !show_hud && !show_kaizo) return;
 
     auto* backend = hk::gfx::ImGuiBackendNvn::instance();
     // Lazy-setup on first eligible draw, once NVN has come up. If NVN
@@ -242,6 +245,7 @@ void drawDebugConsole() {
     if (!drawContext) return;
 
     ImGui::NewFrame();
+    if (show_kaizo) renderKaizoOverlay(kaizo);
     if (show_debug) renderOverlayWindow();
     if (show_hud)   renderHudOverlayWindow();
     ImGui::Render();

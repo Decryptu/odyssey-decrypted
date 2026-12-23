@@ -586,6 +586,8 @@ struct SeedRules {
     int darker_side_moons = 0;
     bool shop_checks = false;
     bool coin_link = false;
+    int kaizo_mode = 0;         // kaizo::Level
+    int kaizo_seed = 0;
 };
 
 // Bridge -> Switch: one filler or trap effect. See docs/wire-protocol.md.

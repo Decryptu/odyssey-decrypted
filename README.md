@@ -139,6 +139,36 @@ This is the default. The `kingdom_order` option changes it:
   `/deposit 100` stores coins, `/withdraw 100` takes them out and `/energy`
   shows what is there.
 
+### Kaizo mode
+
+`kaizo_mode` is for players who find the game too easy. It works with every
+goal and every other option. Your health drops to one hit, a death puts you back
+at the last checkpoint in about two seconds instead of four, and the challenge
+rooms behind doors, pipes and paintings are cursed. Each seed deals its own curses, and a
+room keeps its curse on every attempt:
+
+| Curse | What it does |
+| --- | --- |
+| The Shadow | a dark twin of Cappy walks the path you walked a few seconds ago; touching it is a hit. Glowing eyes at the edge of the screen mean it is close but out of view |
+| Lights Out | you only see a small circle around Mario |
+| Blackout | the lights fade out for a few seconds, then come back |
+| Tired Cappy | Cappy needs 2.5 seconds of rest after each throw |
+
+The curses never make a room impossible, so logic stays the same.
+
+| Level | Health | Curses | Shadow |
+| --- | --- | --- | --- |
+| `light` | normal, one hit in challenge rooms | about half of the rooms | 4 s behind |
+| `kaizo` | one hit everywhere | one per room | 3 s behind |
+| `grand` | one hit everywhere | two per room | three in a row, the first 2.25 s behind |
+
+- A few races and puzzle rooms are never cursed.
+- A Damage Trap becomes a **Shadow Trap**: the Shadow hunts you for 30 seconds,
+  wherever you are.
+- A Life-Up Heart becomes a **shield** that takes one extra hit.
+- With DeathLink on, your group only gets one death for every
+  `kaizo_deaths_per_death_link` of yours (10 by default).
+
 ### Crazy Cap checks
 
 With `shop_checks`, 80 Crazy Cap purchases are checks: every regional-coin

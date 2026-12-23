@@ -234,6 +234,31 @@ class DifficultMode(Toggle):
     ONLY FOR EXPERIENCED PLAYERS!!!"""
     display_name = "Difficult Mode"
 
+class KaizoMode(Choice):
+    """One hit, quick retries, and a curse in the challenge rooms behind doors and pipes.
+    Curses are dealt per seed and never make a room impossible: The Shadow (your own past
+    chases you), Lights Out, Blackout, and Tired Cappy (he rests between throws). Damage Traps
+    become Shadow Traps, and Life-Up Hearts become a shield that takes one hit. Logic does not
+    change.
+
+    light: normal health outside challenge rooms, and about half of the rooms are cursed.
+    kaizo: one hit everywhere, and every room is cursed except a few races and puzzles.
+    grand: two curses per room, and three faster Shadows in a row."""
+    display_name = "Kaizo Mode"
+    option_off = 0
+    option_light = 1
+    option_kaizo = 2
+    option_grand = 3
+    default = 0
+
+class KaizoDeathsPerDeathLink(Range):
+    """In Kaizo Mode, send one DeathLink for every this many deaths, so your group survives
+    your attempts. Does nothing when Kaizo Mode or DeathLink is off."""
+    display_name = "Kaizo Deaths per DeathLink"
+    range_start = 1
+    range_end = 50
+    default = 10
+
 
 # Per-kingdom Moon-item-count caps.
 #
@@ -375,6 +400,8 @@ def before_options_defined(options: dict) -> dict:
     options["capturesanity"] = Capturesanity
     options["talkatoo_mode"] = TalkatooMode
     options["difficult_mode"] = DifficultMode
+    options["kaizo_mode"] = KaizoMode
+    options["kaizo_deaths_per_death_link"] = KaizoDeathsPerDeathLink
     options["sweep_kingdom_on_exit"] = SweepKingdomOnExit
     options["shop_checks"] = ShopChecks
     options["filler_traps"] = FillerTraps

@@ -191,6 +191,8 @@ def multiserver():
             str(REPO / "scripts" / "ap_server.py"),
             "--port", str(port),
             "--loglevel", "info",
+            # A save left next to the seed would make the check a replay.
+            "--disable_save",
             str(seed),
         ],
         stdout=subprocess.PIPE,

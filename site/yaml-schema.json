@@ -107,6 +107,16 @@
         "capturesanity": true,
         "death_link": true
       }
+    },
+    {
+      "id": "kaizo",
+      "name": "Kaizo",
+      "summary": "One hit, instant retries, cursed challenge rooms, and Shadow Traps in the filler.",
+      "values": {
+        "kaizo_mode": "kaizo",
+        "shop_checks": true,
+        "filler_traps": 25
+      }
     }
   ],
   "options": [
@@ -191,6 +201,30 @@
       "description": "Difficult Mode: For non-beginners who know how to do certain 'hard' tricks, aka Dino Skip, jump long gaps with good movement, skip certain captures that are otherwise 'required' in a casual playthrough, and other things that any casual player might not do in their first playthrough. ONLY FOR EXPERIENCED PLAYERS!!!",
       "type": "toggle",
       "default": false
+    },
+    {
+      "key": "kaizo_mode",
+      "display_name": "Kaizo Mode",
+      "group": "core",
+      "description": "One hit, quick retries, and a curse in the challenge rooms behind doors and pipes. Curses are dealt per seed and never make a room impossible: The Shadow (your own past chases you), Lights Out, Blackout, and Tired Cappy (he rests between throws). Damage Traps become Shadow Traps, and Life-Up Hearts become a shield that takes one hit. Logic does not change. light: normal health outside challenge rooms, and about half of the rooms are cursed. kaizo: one hit everywhere, and every room is cursed except a few races and puzzles. grand: two curses per room, and three faster Shadows in a row.",
+      "type": "choice",
+      "choices": [
+        "off",
+        "light",
+        "kaizo",
+        "grand"
+      ],
+      "default": "off"
+    },
+    {
+      "key": "kaizo_deaths_per_death_link",
+      "display_name": "Kaizo Deaths per DeathLink",
+      "group": "links",
+      "description": "In Kaizo Mode, send one DeathLink for every this many deaths, so your group survives your attempts. Does nothing when Kaizo Mode or DeathLink is off.",
+      "type": "range",
+      "min": 1,
+      "max": 50,
+      "default": 10
     },
     {
       "key": "sweep_kingdom_on_exit",

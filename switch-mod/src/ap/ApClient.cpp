@@ -1150,9 +1150,12 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
         st.darker_side_moons.store(sr.darker_side_moons, std::memory_order_relaxed);
         st.shop_checks.store(sr.shop_checks, std::memory_order_relaxed);
         st.coin_link.store(sr.coin_link, std::memory_order_relaxed);
-        SMOAP_LOG_INFO("[seed-rules] order=%d passes=0x%x dark=%d darker=%d shop=%d coins=%d",
+        st.kaizo_seed.store(static_cast<std::uint32_t>(sr.kaizo_seed), std::memory_order_relaxed);
+        st.kaizo_mode.store(sr.kaizo_mode, std::memory_order_relaxed);
+        SMOAP_LOG_INFO("[seed-rules] order=%d passes=0x%x dark=%d darker=%d shop=%d coins=%d kaizo=%d",
                        sr.kingdom_order, passes, sr.dark_side_moons,
-                       sr.darker_side_moons, sr.shop_checks, sr.coin_link);
+                       sr.darker_side_moons, sr.shop_checks, sr.coin_link,
+                       sr.kaizo_mode);
     } else if (eq(m.t, "effect")) {
         if (!ApState::instance().inbound_effects.push(m.effect)) {
             SMOAP_LOG_WARN("[effect] queue full, dropping seq=%d", m.effect.seq);

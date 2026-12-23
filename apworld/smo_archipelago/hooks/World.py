@@ -333,6 +333,9 @@ def before_fill_slot_data(slot_data: dict, world: World, multiworld: MultiWorld,
 
 # This is called after slot data is set and provides the slot data at the time, in case you want to check and modify it after the world fills it
 def after_fill_slot_data(slot_data: dict, world: World, multiworld: MultiWorld, player: int) -> dict:
+    if slot_data.get("kaizo_mode"):
+        # Decides which curse each room gets. Fits a signed 32-bit int.
+        slot_data["kaizo_seed"] = world.random.getrandbits(31)
     # When talkatoo_mode is on, ship a per-kingdom sphere-safe ordered list
     # of AP-pool moon shine_ids so the bridge can keep a per-kingdom cursor
     # + window of 3. Without this, fresh-start seeds can soft-lock when all

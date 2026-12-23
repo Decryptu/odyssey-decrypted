@@ -660,6 +660,8 @@ public:
     std::atomic<int> darker_side_moons{0};
     std::atomic<bool> shop_checks{false};
     std::atomic<bool> coin_link{false};
+    std::atomic<int> kaizo_mode{0};                // kaizo::Level
+    std::atomic<std::uint32_t> kaizo_seed{0};
 
     // Effects wait here for live gameplay. The bridge sends one at a time and
     // repeats it after a reconnect.

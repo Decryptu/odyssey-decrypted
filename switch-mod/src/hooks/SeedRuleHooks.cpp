@@ -5,6 +5,7 @@
 #include "hk/types.h"
 
 #include "../ap/ApState.hpp"
+#include "../game/Kaizo.hpp"
 #include "../util/Log.hpp"
 
 class GameDataHolder;
@@ -35,7 +36,7 @@ HkTrampoline<bool, const PlayerInput*> isTriggerSpinCapHook =
         const auto now = smoap::ap::ApState::nowMs();
         st.last_spin_input_ms = now;
         const bool pressed = isTriggerSpinCapHook.orig(self);
-        return pressed && now >= st.cappy_trap_until_ms;
+        return pressed && now >= st.cappy_trap_until_ms && smoap::kaizo::allowCapThrow();
     });
 
 }  // namespace

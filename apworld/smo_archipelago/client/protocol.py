@@ -478,6 +478,8 @@ class SeedRulesMsg:
     darker_side_moons: int = 0
     shop_checks: bool = False
     coin_link: bool = False
+    kaizo_mode: int = 0  # KaizoMode option value
+    kaizo_seed: int = 0
 
 
 @dataclass

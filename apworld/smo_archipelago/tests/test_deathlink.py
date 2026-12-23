@@ -127,6 +127,22 @@ async def test_report_death_enabled_sends_bounce():
     assert pkt["data"]["time"] == pytest.approx(42.0)
 
 
+@pytest.mark.asyncio
+async def test_kaizo_sends_one_bounce_per_several_deaths():
+    ctx, state, _ = _make_ctx(deathlink=True)
+    ctx._slot_data = {"kaizo_mode": 2, "kaizo_deaths_per_death_link": 3}
+    sent: list = []
+
+    async def fake_send_msgs(msgs):
+        sent.extend(msgs)
+
+    ctx.send_msgs = fake_send_msgs  # type: ignore[assignment]
+    for _ in range(7):
+        await ctx.report_death(ts_ms=1)
+    assert state.death_count == 7
+    assert len(sent) == 2
+
+
 # ---------- inbound: another slot died, AP sent us a Bounce ---------------
 
 

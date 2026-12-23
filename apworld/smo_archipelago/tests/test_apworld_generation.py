@@ -228,6 +228,7 @@ def _new_feature_cases() -> list[tuple[str, dict[str, object]]]:
                                      "shop_checks": True}),
         ("shop_checks", {"shop_checks": True}),
         ("all_traps", {"filler_traps": 100, "shop_checks": True}),
+        ("kaizo", {"kaizo_mode": "grand", "filler_traps": 25, "shop_checks": True}),
         ("everything", {"goal": "darker_side", "kingdom_order": "kingdom_passes",
                         "shop_checks": True, "filler_traps": 50, "ring_link": True,
                         "energy_link": True}),

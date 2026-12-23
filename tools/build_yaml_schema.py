@@ -93,6 +93,16 @@ PRESETS = [
             "death_link": True,
         },
     },
+    {
+        "id": "kaizo",
+        "name": "Kaizo",
+        "summary": "One hit, instant retries, cursed challenge rooms, and Shadow Traps in the filler.",
+        "values": {
+            "kaizo_mode": "kaizo",
+            "shop_checks": True,
+            "filler_traps": 25,
+        },
+    },
 ]
 
 
@@ -103,7 +113,7 @@ def classify_group(key: str) -> str:
         return "clusters"
     if key in ("dark_side_moons", "darker_side_moons", "moon_hunt_moons"):
         return "goal_moons"
-    if key in ("filler_traps", "ring_link", "energy_link"):
+    if key in ("filler_traps", "ring_link", "energy_link", "kaizo_deaths_per_death_link"):
         return "links"
     if key.endswith("_moon_count"):
         return "counts"

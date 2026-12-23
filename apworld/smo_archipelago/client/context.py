@@ -505,6 +505,7 @@ class SMOContext(CommonContext):
         # The `goal` option value, and the received-moon total that wins a
         # moon hunt. None before Connected and for seeds without the option.
         self._goal_option: int | None = None
+        self._kaizo_deaths = 0  # since the last DeathLink sent
         self._moon_hunt_moons: int = 0
         # slot_data of the current connection, for rebuilding SeedRulesMsg
         # when a Kingdom Pass arrives.
@@ -880,6 +881,8 @@ class SMOContext(CommonContext):
             darker_side_moons=int(sd.get("darker_side_moons", 0)) if self._goal_option == 3 else 0,
             shop_checks=bool(sd.get("shop_checks", 0)),
             coin_link=self.effects.ring_link,
+            kaizo_mode=int(sd.get("kaizo_mode", 0)),
+            kaizo_seed=int(sd.get("kaizo_seed", 0)),
         ))
 
     def _parse_received_item(self, ni):
@@ -2106,11 +2109,18 @@ class SMOContext(CommonContext):
 
     async def report_death(self, ts_ms: int = 0) -> None:
         """Mario died. State tally bumps unconditionally; DeathLink bounce
-        only fires if enabled.
+        only fires if enabled. Kaizo mode sends one bounce per several deaths.
         """
         self.state.bump_death_count()
         if not self.deathlink_enabled:
             return
+        if self._slot_data.get("kaizo_mode"):
+            self._kaizo_deaths += 1
+            needed = int(self._slot_data.get("kaizo_deaths_per_death_link", 1))
+            if self._kaizo_deaths < needed:
+                log.info("DeathLink: kaizo death %d of %d", self._kaizo_deaths, needed)
+                return
+            self._kaizo_deaths = 0
         import time
         wall_time = (ts_ms / 1000.0) if ts_ms else time.time()
         await self.send_msgs([{

@@ -100,3 +100,14 @@ _ZN16GameDataFunction19missAndRestartStageE20GameDataHolderWriter = 0x4d3050
 _ZNK14GameDataHolder18findUnlockShineNumEPbi = 0x4dbe90
 _ZNK16GameProgressData13isUnlockWorldEi = 0x4e0ee0
 _ZNK11PlayerInput16isTriggerSpinCapEv = 0x3efb60
+
+// Kaizo mode
+_ZN19PlayerActorHakoniwa8movementEv = 0x3c06b0
+_ZN19PlayerActorHakoniwa15getPlayerPuppetEv = 0x3c50e0
+_ZNK12PlayerPuppet9isBindingEv = 0x402950
+_ZN14PlayerFunction21isPlayerDeadWipeStartEPKN2al9LiveActorE = 0x3ea3b0
+_ZN19StageSceneStateMiss7exeMissEv = 0x48ebb0
+_ZNK19PlayerActorHakoniwa19getPlayerHackKeeperEv = 0x3cc590
+_ZN2rs12isActiveDemoEPKN2al9LiveActorE = 0x4f4bc0
+_ZN2al13getViewMtxPtrEPKNS_10IUseCameraEi = 0x5b3ce0
+_ZN2al16getProjectionMtxEPKNS_10IUseCameraEi = 0x5b3d20

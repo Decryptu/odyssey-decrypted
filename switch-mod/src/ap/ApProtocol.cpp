@@ -545,6 +545,8 @@ bool parseSeedRules(Reader& r, SeedRules& out) {
         else if (key == "darker_side_moons") { if (!readIntoInt(r, out.darker_side_moons)) return false; }
         else if (key == "shop_checks")       { if (!r.nextBool(out.shop_checks)) return false; }
         else if (key == "coin_link")         { if (!r.nextBool(out.coin_link)) return false; }
+        else if (key == "kaizo_mode")        { if (!readIntoInt(r, out.kaizo_mode)) return false; }
+        else if (key == "kaizo_seed")        { if (!readIntoInt(r, out.kaizo_seed)) return false; }
         else if (key == "passes") {
             if (!r.enterArray()) return false;
             while (r.hasMoreInArray()) {

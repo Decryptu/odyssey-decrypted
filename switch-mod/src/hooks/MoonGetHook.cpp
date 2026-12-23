@@ -9,6 +9,7 @@
 #include "../ap/ApFrameBridge.hpp"
 #include "../ap/ApState.hpp"
 #include "../ap/shine_lookup.hpp"
+#include "../game/Kaizo.hpp"
 #include "../game/ShineInfoLayout.hpp"
 #include "../util/Log.hpp"
 
@@ -104,6 +105,7 @@ HkTrampoline<void, GameDataFile*, const ShineInfo*> moonGetHook =
         }
 
         moonGetHook.orig(self, info);
+        smoap::kaizo::onMoonCollected();
         if (!info) return;
         const int uid = smoap::game::shine_info_layout::shineId(info);
 

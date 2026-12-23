@@ -17,6 +17,7 @@
 
 #include "../ap/ApFrameBridge.hpp"
 #include "../ap/ApState.hpp"
+#include "../game/Kaizo.hpp"
 #include "../util/Log.hpp"
 #include "../util/SymLookup.hpp"
 
@@ -39,6 +40,7 @@ HkTrampoline<void, PlayerHitPointData*> deathHook =
         // Stamp AFTER orig so the timestamp reflects "Mario is now dead".
         st.last_observed_death_ms.store(smoap::ap::ApState::nowMs(),
                                         std::memory_order_relaxed);
+        smoap::kaizo::onDeath();
         if (st.synthetic_death_this_frame) return;
         smoap::ap::reportDeath();  // debounced inside reportDeath
     });
@@ -73,6 +75,15 @@ void synthKillMario(PlayerHitPointData* hp) {
     // invocation. Caller is responsible for setting synthetic_death_this_frame
     // (already done by maybeApplyInboundKill) and for non-null hp.
     deathHook.orig(hp);
+    smoap::kaizo::onDeath();
+}
+
+void killMario(PlayerHitPointData* hp) {
+    deathHook.orig(hp);
+    smoap::ap::ApState::instance().last_observed_death_ms.store(
+        smoap::ap::ApState::nowMs(), std::memory_order_relaxed);
+    smoap::kaizo::onDeath();
+    smoap::ap::reportDeath();
 }
 
 }  // namespace smoap::hooks
