@@ -274,6 +274,8 @@ async def main(args: argparse.Namespace) -> None:
     )
     ctx.auth = cfg.ap.slot or None
 
+    ctx.save_bindings = SaveBindingStore()
+
     # ----- SwitchServer
     sw = SwitchServer(
         host=cfg.switch.listen_host,
@@ -340,8 +342,8 @@ async def main(args: argparse.Namespace) -> None:
         # /confirm_snapshot gate — combined with the snapshot's
         # `goal_reached` meta to decide whether a goal-reaching snapshot is
         # a fresh goal (hold) or a redundant reconfirmation of one we
-        # already shipped this session (auto-confirm).
-        is_goal_finished=lambda: ctx._goal_reported or not ctx.credits_are_goal(),
+        # already shipped (auto-confirm).
+        is_goal_finished=lambda: ctx.goal_already_reported() or not ctx.credits_are_goal(),
         # Version policing: compared against the Switch mod's HELLO mod_ver.
         # Mismatch refuses the connection with a clear hello_ack(ok=false)
         # + an [version mismatch] log line surfaced in the Kivy UI naming
@@ -355,7 +357,7 @@ async def main(args: argparse.Namespace) -> None:
         get_capture_table=ctx.build_capture_table_for_switch,
         get_shine_table_rows=ctx.build_shine_table_for_switch,
         # Persisted seed-to-save binding store under %APPDATA%/SMOArchipelago/.
-        save_bindings=SaveBindingStore(),
+        save_bindings=ctx.save_bindings,
     )
     ctx.switch = sw
     ctx.effects.energy_store = EnergyStore()

@@ -67,6 +67,7 @@ pytest.importorskip(
 from client.context import SMOContext  # noqa: E402
 from client.datapackage import DataPackage  # noqa: E402
 from client.maps import CaptureMap, ShineMap  # noqa: E402
+from client.save_binding import SaveBindingStore  # noqa: E402
 from client.state import BridgeState  # noqa: E402
 
 
@@ -125,3 +126,54 @@ async def test_both_empty_returns_empty():
     ctx.checked_locations = set()
     ctx.locations_checked = set()
     assert ctx.already_checked_loc_ids() == set()
+
+
+# ---- resolve_entry_to_loc_id: only this slot's locations count ------------
+
+
+def _moon(kingdom: str, shine_id: str) -> dict:
+    return {"kind": "moon", "kingdom": kingdom, "shine_id": shine_id}
+
+
+@pytest.mark.asyncio
+async def test_moons_outside_the_slot_are_not_new_progress():
+    """The server never marks them as checked, so they held the save again
+    after every client restart."""
+    ctx = _make_ctx()
+    ctx.dp.location_name_to_id.update({"Cap: In": 501, "Cap: Out": 502})
+    assert ctx.resolve_entry_to_loc_id(_moon("Cap", "Out")) == 502  # not connected yet
+    ctx.server_locations = {501}
+    assert ctx.resolve_entry_to_loc_id(_moon("Cap", "In")) == 501
+    assert ctx.resolve_entry_to_loc_id(_moon("Cap", "Out")) is None
+
+
+@pytest.mark.asyncio
+async def test_goal_moon_is_new_until_the_goal_was_reported(tmp_path):
+    """The goal moon has no server location, but it does report the goal."""
+    path = tmp_path / "save_bindings.json"
+
+    def connected_ctx() -> SMOContext:
+        ctx = _make_ctx()
+        ctx.dp.location_name_to_id["Metro: A Traditional Festival!"] = 503
+        ctx.server_locations = {501}
+        ctx._goal_location_name = "Metro: A Traditional Festival!"
+        ctx.state.seed, ctx.state.slot = "SEED_A", "Mario"
+        ctx.save_bindings = SaveBindingStore(path)
+
+        async def send_msgs(_msgs):
+            pass
+
+        ctx.send_msgs = send_msgs
+        return ctx
+
+    festival = _moon("Metro", "A Traditional Festival!")
+    ctx = connected_ctx()
+    assert ctx.resolve_entry_to_loc_id(festival) == 503
+    await ctx.report_goal()
+    assert ctx.resolve_entry_to_loc_id(festival) is None
+
+    restarted = connected_ctx()
+    assert restarted.goal_already_reported() is True
+    assert restarted.resolve_entry_to_loc_id(festival) is None
+    restarted.state.slot = "Luigi"
+    assert restarted.resolve_entry_to_loc_id(festival) == 503
