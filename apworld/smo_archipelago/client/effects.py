@@ -61,6 +61,8 @@ class EffectManager:
         self._extras: deque[tuple[str, int, OnDone | None]] = deque()
         self._pending_ring = 0
         self._withdrawals: dict[int, int] = {}
+        # Joules for the EnergyLink pool that the server doesn't have yet.
+        self._owed_energy = 0
 
     # ---- AP side ----
 
@@ -87,6 +89,7 @@ class EffectManager:
         await ctx.send_msgs([{"cmd": "Get", "keys": [self._storage_key]}])
         if self.energy_link:
             ctx.set_notify(self.energy_key)
+            await self._flush_energy()
 
     async def on_package(self, cmd: str, args: dict[str, Any]) -> None:
         if cmd == "Retrieved":
@@ -94,6 +97,9 @@ class EffectManager:
             if self._storage_key in keys:
                 stored = int(keys[self._storage_key] or 0)
                 self.applied_index = max(stored, self.applied_index or 0)
+                if self.applied_index > stored:
+                    # Effects finished while the server was unreachable.
+                    await self._save_progress()
                 await self.pump()
         elif cmd == "Bounced" and self.ring_link and "RingLink" in (args.get("tags") or []):
             data = args.get("data") or {}
@@ -118,9 +124,24 @@ class EffectManager:
             await self.pump()
 
     async def _add_energy(self, joules: int) -> None:
+        self._owed_energy += joules
+        await self._flush_energy()
+
+    async def _flush_energy(self) -> None:
+        # send_msgs silently drops everything while disconnected, and Mario has
+        # already paid for this energy. The slot is only set while logged in.
+        if not self._owed_energy or self._ctx.slot is None:
+            return
+        joules, self._owed_energy = self._owed_energy, 0
         await self._ctx.send_msgs([{
             "cmd": "Set", "key": self.energy_key, "default": 0, "want_reply": False,
             "operations": [{"operation": "add", "value": joules}],
+        }])
+
+    async def _save_progress(self) -> None:
+        await self._ctx.send_msgs([{
+            "cmd": "Set", "key": self._storage_key, "default": 0, "want_reply": False,
+            "operations": [{"operation": "max", "value": self.applied_index}],
         }])
 
     def _queue_withdrawn(self, coins: int) -> None:
@@ -214,10 +235,7 @@ class EffectManager:
         self._in_flight = None
         if index is not None:
             self.applied_index = index + 1
-            await self._ctx.send_msgs([{
-                "cmd": "Set", "key": self._storage_key, "default": 0, "want_reply": False,
-                "operations": [{"operation": "max", "value": self.applied_index}],
-            }])
+            await self._save_progress()
         if done is not None:
             await done(amount)
         await self.pump()

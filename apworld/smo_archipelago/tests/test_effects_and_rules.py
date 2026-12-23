@@ -37,7 +37,7 @@ pytest.importorskip(
     reason="Archipelago checkout not present; init the vendor/Archipelago submodule.",
 )
 
-from client.context import SMOContext  # noqa: E402
+from client.context import SMOClientCommandProcessor, SMOContext  # noqa: E402
 from client.datapackage import DataPackage  # noqa: E402
 from client.effects import ENERGY_PER_COIN  # noqa: E402
 from client.maps import CaptureMap, ShineMap  # noqa: E402
@@ -204,6 +204,63 @@ async def test_energy_withdraw_uses_what_the_pool_gave_and_refunds_the_rest():
     # Another client's change to the pool is not ours.
     await ctx.effects.on_package("SetReply", {"original_value": 10**12, "value": 0})
     assert len(ctx.switch.effects) == 1
+
+
+def _drop_connection(ctx, sent):
+    """Lose the AP socket the way CommonClient does: the slot is cleared and
+    send_msgs discards everything until the next Connected."""
+    online = ctx.send_msgs
+
+    async def send_msgs(msgs):
+        if ctx.slot is not None:
+            await online(msgs)
+
+    ctx.send_msgs = send_msgs
+    ctx.slot = None
+    sent.clear()
+
+
+@pytest.mark.asyncio
+async def test_energy_deposited_during_an_outage_reaches_the_pool_on_reconnect():
+    ctx, sent = _ctx()
+    ctx.effects.energy_link = True
+    await ctx.effects.deposit(100)
+    _drop_connection(ctx, sent)
+    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, -100)
+    assert not _sets(sent, "EnergyLink0")
+
+    ctx.slot = 1
+    await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
+    await ctx.effects.on_connected({"energy_link": 1, "filler_traps": 0})
+    values = [m["operations"][0]["value"] for m in _sets(sent, "EnergyLink0")]
+    assert values == [100 * ENERGY_PER_COIN]  # once, not once per reconnect
+
+
+@pytest.mark.asyncio
+async def test_progress_made_during_an_outage_is_saved_on_reconnect():
+    ctx, sent = _ctx("Damage Trap")
+    await _retrieved(ctx, 0)
+    _drop_connection(ctx, sent)
+    await ctx.effects.on_effect_done(ctx.switch.effects[0].seq, 1)
+    assert sent == []
+
+    ctx.slot = 1
+    await _retrieved(ctx, 0)
+    assert [m["operations"][0]["value"] for m in _sets(sent, "smo_effects_0_1")] == [1]
+    assert len(ctx.switch.effects) == 1
+
+
+@pytest.mark.asyncio
+async def test_energy_commands_are_refused_while_disconnected():
+    ctx, _ = _ctx()
+    ctx.effects.energy_link = True
+    commands = SMOClientCommandProcessor(ctx)
+    lines: list[str] = []
+    commands.output = lines.append
+    assert commands._parse_coins("100") == 100
+    ctx.slot = None
+    assert commands._parse_coins("100") is None
+    assert lines == ["(not connected to Archipelago)"]
 
 
 @pytest.mark.asyncio
