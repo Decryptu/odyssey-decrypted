@@ -1239,7 +1239,8 @@ class SMOContext(CommonContext):
                     self.switch.set_deathlink_enabled(dl_enabled)
                 # The mod also uses this acknowledgement to identify the
                 # active seed and slot, including worlds without DeathLink.
-                await self.switch.push_deathlink_helloack()
+                if dl_from_slot is not None or (cur_seed and new_slot):
+                    await self.switch.push_deathlink_helloack()
                 # Flush synthetic unlocks for an already-running Switch
                 # that HELLO'd before this Connected handler — its initial
                 # replay ran with the default (locked) flag. No-op when
