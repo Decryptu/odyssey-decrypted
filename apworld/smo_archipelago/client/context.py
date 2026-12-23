@@ -217,7 +217,7 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         ctx: SMOContext = self.ctx  # type: ignore[assignment]
         if not ctx.effects.energy_link:
             self.output("(EnergyLink is off for this slot)")
-        elif ctx.slot is None:
+        elif not ctx.can_send_to_ap():
             self.output("(not connected to Archipelago)")
         elif ctx.switch is None or not ctx.switch.is_connected():
             self.output("(no Switch connected)")
@@ -1990,6 +1990,19 @@ class SMOContext(CommonContext):
         bridge-side ClientGoal trigger when the festival moon is checked.
         """
         return self._goal_location_name == "Metro: A Traditional Festival!"
+
+    def can_send_to_ap(self) -> bool:
+        """True iff we are logged in and send_msgs would really send.
+
+        The slot outlives the socket while a connection is closing, and
+        send_msgs silently drops everything in that window.
+        """
+        return (
+            self.slot is not None
+            and self.server is not None
+            and self.server.socket is not None
+            and self.server.socket.open
+        )
 
     def is_ap_ready(self) -> bool:
         """True iff the AP datapackage has been loaded — the only state
