@@ -216,6 +216,12 @@ class BridgeState:
                 str(k): max(0, int(v)) for k, v in totals.items()
             }
 
+    def clear_pay_snapshot(self) -> None:
+        """Forget the paid-moon totals. They belong to one save file, so they
+        mean nothing once another Switch becomes active."""
+        with self._lock:
+            self.pay_shine_num_by_kingdom = None
+
     def compute_outstanding(self) -> dict[str, int] | None:
         """Derive per-kingdom outstanding = lifetime_received − PayShineNum.
 

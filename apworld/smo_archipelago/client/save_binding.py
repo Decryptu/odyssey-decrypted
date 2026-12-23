@@ -132,6 +132,8 @@ class SaveBindingStore:
         self._path = Path(path) if path is not None else default_save_bindings_path()
         self._lock = threading.RLock()
         self._bindings: dict[str, SaveBinding] = {}
+        # (seed, slot) pairs whose goal has been reported to AP.
+        self._goals: set[tuple[str, str]] = set()
         self.load()
 
     @property
@@ -141,6 +143,7 @@ class SaveBindingStore:
     def load(self) -> None:
         with self._lock:
             self._bindings = {}
+            self._goals = set()
             if not self._path.exists():
                 return
             try:
@@ -150,6 +153,10 @@ class SaveBindingStore:
                 return
             if not isinstance(raw, dict):
                 return
+            goals = raw.get("goals")
+            for goal in goals if isinstance(goals, list) else []:
+                if isinstance(goal, list) and len(goal) == 2:
+                    self._goals.add((str(goal[0]), str(goal[1])))
             entries = raw.get("bindings", raw)
             if not isinstance(entries, dict):
                 return
@@ -173,6 +180,7 @@ class SaveBindingStore:
         payload = {
             "version": 1,
             "bindings": {k: asdict(v) for k, v in sorted(self._bindings.items())},
+            "goals": [list(goal) for goal in sorted(self._goals)],
         }
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -246,6 +254,19 @@ class SaveBindingStore:
             if removed:
                 self._persist_locked()
             return removed
+
+    def mark_goal_reported(self, seed: str, slot: str) -> None:
+        """Remember that this slot's goal was reported, so a finished save is
+        not held as new progress after SMOClient restarts."""
+        goal = ((seed or "").strip(), (slot or "").strip())
+        with self._lock:
+            if all(goal) and goal not in self._goals:
+                self._goals.add(goal)
+                self._persist_locked()
+
+    def is_goal_reported(self, seed: str, slot: str) -> bool:
+        with self._lock:
+            return ((seed or "").strip(), (slot or "").strip()) in self._goals
 
     def check_binding(
         self,
