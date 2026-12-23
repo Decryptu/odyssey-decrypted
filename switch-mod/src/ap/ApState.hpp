@@ -171,6 +171,12 @@ struct PendingMoonLabel {
     std::atomic<int> published_seq{0}; // 0 = empty / never set
 };
 
+template <typename Message>
+struct SaveEvent {
+    std::uint32_t generation = 0;
+    Message message{};
+};
+
 class ApState {
 public:
     static ApState& instance();
@@ -179,10 +185,14 @@ public:
     std::atomic<std::int64_t> last_rx_ns{0};
 
     // socket -> frame
-    SpscRing<Item, 256> inbound;
+    SpscRing<SaveEvent<Item>, 256> inbound;
+    std::atomic<std::uint32_t> seed_generation{0};
     // frame -> socket
-    SpscRing<Check, 256> outbound_checks;
-    SpscRing<KingdomExit, 16> outbound_kingdom_exits;
+    SpscRing<SaveEvent<Check>, 256> outbound_checks;
+    SpscRing<SaveEvent<KingdomExit>, 16> outbound_kingdom_exits;
+    // The frame thread advances this after a save load. Zero is reserved
+    // for the goal's empty mailbox.
+    std::atomic<std::uint32_t> save_generation{1};
     // any-thread -> socket. Mirror of every smoap::util::log() call above
     // SMOAP_LOG_FORWARD_MIN_LEVEL — surfaced in the PC client's "Switch" tab
     // so we can diagnose retail-Switch behaviour without `lm` capture.
@@ -213,6 +223,7 @@ public:
     // frame-thread-only state below
 
     std::bitset<128> captures_unlocked;     // 43 used; index from capture_table.h
+    std::uint32_t applied_seed_generation = 0;
     FlatHashSet<4096> locations_checked;    // session dedupe (hash of message body)
     // Goal-once latch: CreditsStartHook (inline patch on StaffRollScene::init)
     // flips this true when the post-wedding credits roll starts — vanilla SMO
@@ -222,7 +233,7 @@ public:
     // meta so the bridge can suppress a stale snapshot re-fire on HELLO.
     // SaveLoadHook clears it on reload so a different save can re-trigger the
     // goal.
-    bool goal_sent = false;
+    std::atomic<bool> goal_sent{false};
     bool synthetic_grant_this_frame = false;
 
     // M7: set immediately before we invoke the deferred capture-release
@@ -530,7 +541,8 @@ public:
     // Set by the frame thread, cleared by the socket worker once the message
     // ships. Flags rather than queue entries, so they can't be crowded out.
     std::atomic<bool> death_pending_send{false};
-    std::atomic<bool> goal_pending_send{false};
+    std::atomic<bool> ap_connected{false};
+    std::atomic<std::uint32_t> goal_pending_generation{0};
 
     // ---- Inbound DeathLink (bridge -> mod) ----------------------------------
     //

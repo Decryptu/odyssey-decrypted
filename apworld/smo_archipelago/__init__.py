@@ -629,6 +629,7 @@ def add_client_to_launcher() -> None:
         component_type=Type.CLIENT,
         file_identifier=SuffixIdentifier('.odysseyap'),
         game_name=game_name,
+        supports_uri=True,
     ))
 
 

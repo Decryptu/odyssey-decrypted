@@ -533,17 +533,20 @@ class SMOContext(CommonContext):
         await super().connect(address)
 
     async def disconnect(self, allow_autoreconnect: bool = False) -> None:
-        """Broadcast 'disconnected' to the Switch, then disconnect normally.
+        await self._notify_ap_disconnected()
+        await super().disconnect(allow_autoreconnect=allow_autoreconnect)
 
-        Idempotency-guarded: a no-op disconnect (already in 'disconnected')
-        does NOT re-emit, keeping reconnect-loop churn off the bubble queue.
-        """
-        prev_ap_conn = self.state.ap_conn
-        if prev_ap_conn != "disconnected":
+    async def connection_closed(self) -> None:
+        try:
+            await self._notify_ap_disconnected()
+        finally:
+            await super().connection_closed()
+
+    async def _notify_ap_disconnected(self) -> None:
+        if self.state.ap_conn != "disconnected":
             self.state.set_ap_conn("disconnected")
             if self.switch is not None:
                 await self.switch.send_ap_state("disconnected")
-        await super().disconnect(allow_autoreconnect=allow_autoreconnect)
 
     async def prepare_data_package(self, relevant_games, remote_data_package_checksums):
         """Stash the seed's games list so server_auth can validate against it.
@@ -1231,6 +1234,7 @@ class SMOContext(CommonContext):
                     # kills (ApState::maybeApplyInboundKill gates on the
                     # value set by hello_ack).
                     self.switch.set_deathlink_enabled(dl_enabled)
+                if dl_from_slot is not None or slot_changed or seed_changed:
                     await self.switch.push_deathlink_helloack()
                 # Flush synthetic unlocks for an already-running Switch
                 # that HELLO'd before this Connected handler — its initial

@@ -18,6 +18,46 @@ concurrency:
   cancel-in-progress: false  # don't cancel: a released artifact is durable
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  validate-version:
+    name: Verify release version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Compare release tag and source versions
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          manifest = Path("apworld/smo_archipelago/archipelago.json")
+          client = Path("apworld/smo_archipelago/client/__init__.py")
+          mod = Path("switch-mod/CMakeLists.txt")
+          schema = Path("site/yaml-schema.json")
+          version = json.loads(manifest.read_text(encoding="utf-8"))["world_version"]
+          tag = os.environ["RELEASE_TAG"]
+          expected = tag.removeprefix("v") if tag else version
+          versions = {
+              manifest: version,
+              client: re.search(r'^__version__\s*=\s*"([^"]+)"',
+                                client.read_text(encoding="utf-8"), re.MULTILINE).group(1),
+              mod: re.search(r'^set\(SMO_AP_MOD_VERSION\s+"([^"]+)"',
+                             mod.read_text(encoding="utf-8"), re.MULTILINE).group(1),
+              schema: json.loads(schema.read_text(encoding="utf-8"))["world_version"],
+          }
+          mismatches = [f"{path} has {actual}, expected {expected}"
+                        for path, actual in versions.items() if actual != expected]
+          if mismatches:
+              raise SystemExit("\n".join(mismatches))
+          PY
+
   verify-switch-mod-v140:
     name: Build SMO v1.4.0/v1.4.1 switch-mod (prebuilt subsdk9 + main.npdm)
     runs-on: ubuntu-latest
@@ -74,7 +114,7 @@ jobs:
 
   build-apworld:
     name: Build release apworld + prebuilt mod zip + PopTracker pack
-    needs: [verify-switch-mod-v140]
+    needs: [validate-version, verify-switch-mod-v140]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -115,15 +155,7 @@ jobs:
       # no extra deps to install.
       - name: Build PopTracker pack zip
         run: |
-          # Strip the leading 'v' off the tag for the in-manifest version
-          # (workflow_dispatch falls back to the generator's auto-detect).
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            VERSION="${{ github.ref_name }}"
-            VERSION="${VERSION#v}"
-            python scripts/build_poptracker_pack.py --zip --version "$VERSION"
-          else
-            python scripts/build_poptracker_pack.py --zip
-          fi
+          python scripts/build_poptracker_pack.py --zip
           ls -lah poptracker/build/
 
       - name: Stage release artifacts + checksums
@@ -137,8 +169,8 @@ jobs:
           EX_STAGE="${MOD_STAGE}/atmosphere/contents/0100000000010000/exefs"
           mkdir -p "${EX_STAGE}"
           cp prebuilt-exefs/subsdk9 prebuilt-exefs/main.npdm "${EX_STAGE}/"
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            MOD_ZIP="odyssey-decrypted-switch-mod-${{ github.ref_name }}.zip"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            MOD_ZIP="odyssey-decrypted-switch-mod-${GITHUB_REF_NAME}.zip"
           else
             MOD_ZIP="odyssey-decrypted-switch-mod-dev.zip"
           fi
@@ -192,12 +224,12 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-apworld]
+    needs: [test, build-apworld]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # workflow_dispatch runs don't create a release — they only produce
     # the build artifact (downloadable from the Actions UI for testing).
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:

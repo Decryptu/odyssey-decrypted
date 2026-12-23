@@ -8,6 +8,9 @@ namespace smoap::game {
 
 void installSeedEffectSymbols();
 
+// Query persisted world unlocks from the current GameDataHolder.
+bool isGameWorldUnlocked(void* holder, int world_id);
+
 // Frame thread only. Does nothing until Mario is in live gameplay.
 void tickSeedEffects();
 

@@ -28,6 +28,7 @@ bool canMarioDie();
 
 // Mario just died, whatever the cause.
 void onDeath();
+void onSaveLoad();
 // Mario just collected a moon.
 void onMoonCollected();
 

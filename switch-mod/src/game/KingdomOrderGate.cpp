@@ -4,6 +4,7 @@
 
 #include "../ap/ApState.hpp"
 #include "KingdomUnlock.hpp"
+#include "SeedEffects.hpp"
 
 namespace smoap::game {
 
@@ -62,6 +63,10 @@ OrderGateDecision evaluateOrderGateForKingdom(const char* kingdom_short) {
 
     for (const auto& r : kRules) {
         if (std::strcmp(kingdom_short, r.picked) != 0) continue;
+        if (isGameWorldUnlocked(state.game_data_holder_cache.load(std::memory_order_relaxed),
+                                worldIdFromKingdomShort(kingdom_short))) {
+            return d;
+        }
 
         // Release condition: the prereq kingdom must be either
         //   (a) sticky-visited in this session (Mario flew there via a
@@ -78,8 +83,7 @@ OrderGateDecision evaluateOrderGateForKingdom(const char* kingdom_short) {
         const std::uint8_t prereq_bit = kingdomBitFor(r.prereq);
         if (prereq_bit >= 17) return d;
 
-        auto& st = smoap::ap::ApState::instance();
-        if (st.isKingdomBitVisited(static_cast<int>(prereq_bit))) {
+        if (state.isKingdomBitVisited(static_cast<int>(prereq_bit))) {
             return d;  // (a) visited — released
         }
         if (currentKingdomBit() == prereq_bit) {

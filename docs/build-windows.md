@@ -77,7 +77,6 @@ After updating `apworld/smo_archipelago/data/items.json`, regenerate the bit-ind
 python C:\Users\maxwe\Documents\smo_archipelago\scripts\sync_capture_table.py
 ```
 
-(There's also a PowerShell version `sync_capture_table.ps1` if your execution policy permits it.)
 
 ## Tests
 

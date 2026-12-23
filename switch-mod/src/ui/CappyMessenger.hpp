@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -67,7 +68,8 @@ public:
 
     // Each on-screen balloon lives ~3s; if rs::tryShowCapMessagePriorityLow
     // returns false for this many consecutive frames we drop the head item
-    // with a log line rather than queueing indefinitely.
+    // after Cappy has already shown a message on this save. Keep the first
+    // message queued until the director becomes available.
     //
     // Was 1800 (~30s). Bumped 2026-05-18 after a Ryujinx repro showed AP
     // items arriving DURING the new-game intro — Cappy doesn't actually join
@@ -169,8 +171,12 @@ public:
     // SaveLoadHook clears this latch alongside its other session-state
     // resets, so a re-HELLO defers snapshot until the new save's first
     // Cappy dispatch lands.
-    bool hasDispatchedSinceReset() const { return dispatched_since_reset_; }
-    void clearDispatchLatch() { dispatched_since_reset_ = false; }
+    bool hasDispatchedSinceReset() const {
+        return dispatched_since_reset_.load(std::memory_order_acquire);
+    }
+    void clearDispatchLatch() {
+        dispatched_since_reset_.store(false, std::memory_order_release);
+    }
 
     // Test-only knobs ------------------------------------------------------
     std::size_t pendingCount() const { return live_count_; }
@@ -205,12 +211,8 @@ private:
     char16_t buffer_[kBufferUtf16Words]{};
     bool buffer_in_use_ = false;
 
-    // Sticky "first dispatch since reset" latch — see hasDispatchedSinceReset.
-    // Single-threaded (frame-thread only), no atomic needed; the snapshot path
-    // reads this via hasDispatchedSinceReset() from the worker thread, but a
-    // stale false there only defers the snapshot one more loop iteration
-    // (worker re-checks every ~200ms), which is benign.
-    bool dispatched_since_reset_ = false;
+    // Written by the frame thread and read by the snapshot worker.
+    std::atomic<bool> dispatched_since_reset_{false};
 };
 
 // Filter rules (free function, exercised by host tests) -----------------------

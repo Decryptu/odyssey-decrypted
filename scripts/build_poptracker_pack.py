@@ -607,12 +607,16 @@ def location_out_of_festival_scope(loc: dict) -> bool:
 def location_blocked_by_talkatoo(loc: dict) -> bool:
     """True if Talkatoo% mode would prevent collection of this location.
 
-    Mirrors MoonGetHook.cpp's `talkatoo-block` branch: a moon is blocked iff
-    it's an AP-tracked moon that lacks `progression: true`. Captures use a
+    Mirrors MoonGetHook.cpp's `talkatoo-block` branch: a moon is blocked if
+    it's an AP-tracked moon that lacks `progression: true` in a kingdom
+    with a Talkatoo. Captures use a
     different hook and aren't gated; victory locations fire via CreditsStartHook
     or are flagged progression and bypass the block."""
     name = loc.get("name", "")
     if name.startswith(("Capture:", "Shop:")):
+        return False
+    # Keep in sync with NO_TALKATOO_KINGDOMS in talkatoo_order.py.
+    if name.partition(":")[0] == "Ruined":
         return False
     if loc.get("victory"):
         return False
@@ -888,14 +892,16 @@ def emit_locations(
             own_dnf = _and_dnfs(region_dnf, own_dnf)
         # AND with category-option gates (location only exists when each
         # gating option is ON)
-        opt_terms: list[str] = []
         for cat in loc.get("category", []):
-            for opt in cat_gates.get(cat, []):
-                term = f"$is_opt|{opt}"
-                if term not in opt_terms:
-                    opt_terms.append(term)
-        if opt_terms:
-            own_dnf = [clause + [t for t in opt_terms if t not in clause] for clause in own_dnf]
+            if cat == "Snow/Seaside Peace":
+                # Either kingdom can supply access to these Secret Paths.
+                own_dnf = _and_dnfs(own_dnf, [
+                    ["$is_opt|include_snow_peace_moons"],
+                    ["$is_opt|include_seaside_peace_moons"],
+                ])
+            elif cat in cat_gates:
+                terms = [f"$is_opt|{opt}" for opt in cat_gates[cat]]
+                own_dnf = _and_dnfs(own_dnf, [terms])
         def _and_term(dnf: list[list[str]], term: str) -> list[list[str]]:
             return [clause if term in clause else clause + [term] for clause in dnf]
 
@@ -1357,24 +1363,8 @@ def self_test() -> int:
 
 
 def detect_version(root: Path) -> str:
-    """Best-effort: read world_version from apworld/__init__.py; fallback to git short sha; else 0.0.0+dev."""
-    init = root / "apworld" / "smo_archipelago" / "__init__.py"
-    if init.exists():
-        for line in init.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\s*world_version\s*=\s*[\"']([^\"']+)[\"']", line)
-            if m:
-                return m.group(1)
-    # Try git short sha
-    try:
-        import subprocess
-        sha = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=root, text=True,
-            stderr=subprocess.DEVNULL).strip()
-        if sha:
-            return f"0.0.0+g{sha}"
-    except Exception:
-        pass
-    return "0.0.0+dev"
+    manifest = root / "apworld" / "smo_archipelago" / "archipelago.json"
+    return json.loads(manifest.read_text(encoding="utf-8"))["world_version"]
 
 
 def main(argv: list[str] | None = None) -> int:

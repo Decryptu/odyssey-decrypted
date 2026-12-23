@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 import Utils
-from CommonClient import gui_enabled, get_base_parser, server_loop
+from CommonClient import gui_enabled, get_base_parser, handle_url_arg, server_loop
 
 from . import __version__, logging_setup
 from .config import Config
@@ -100,6 +100,7 @@ def _settings_str(smo_settings, attr: str) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = get_base_parser(description="Odyssey Decrypted — SMO Archipelago Client")
     p.prog = "SMOClient"
+    p.add_argument("url", nargs="?", help="Archipelago room link")
     p.add_argument("--name", default=None, help="AP slot name to connect as")
     p.add_argument("--config", type=Path, default=None,
                    help="Optional TOML config (legacy bridge format)")
@@ -115,7 +116,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Enable DeathLink")
     p.add_argument("--log-level", default=None, help="DEBUG|INFO|WARNING|ERROR")
     p.add_argument("--version", action="version", version=__version__)
-    return p.parse_args(argv)
+    args = handle_url_arg(p.parse_args(argv), p)
+    if args.url:
+        # CommonClient returns the full authority, including credentials.
+        args.connect = args.url.netloc.rsplit("@", 1)[-1]
+    return args
 
 
 async def _listen_for_switch(
@@ -176,6 +181,10 @@ async def main(args: argparse.Namespace) -> None:
         cfg.switch.listen_host = args.switch_host
     if args.switch_port:
         cfg.switch.listen_port = args.switch_port
+    if args.shine_map:
+        cfg.bridge.shine_map_path = args.shine_map
+    if args.capture_map:
+        cfg.bridge.capture_map_path = args.capture_map
     if args.deathlink:
         cfg.deathlink.enabled = True
     # CLI --password beats env beats config.

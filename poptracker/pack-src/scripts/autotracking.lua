@@ -47,6 +47,12 @@ function onClear(slot_data)
     end
   end
   recompute_all_credits()
+  for _, code in pairs(LOCATION_MAPPING) do
+    local obj = Tracker:FindObjectForCode(code)
+    if obj then
+      obj.AvailableChestCount = obj.ChestCount
+    end
+  end
 
   if slot_data then
     -- Each apworld option key arrives as 0/1 (Toggle / DefaultOnToggle) or

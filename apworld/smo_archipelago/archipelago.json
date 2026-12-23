@@ -3,6 +3,6 @@
     "version": 7,
     "game": "Odyssey Decrypted",
     "world_version": "0.5.0",
-    "minimum_ap_version": "0.5.0",
+    "minimum_ap_version": "0.6.8",
     "authors": ["Decryptu", "Odyssey Decrypted contributors"]
 }

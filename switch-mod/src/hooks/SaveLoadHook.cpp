@@ -11,6 +11,7 @@
 
 #include "../ap/ApClient.hpp"
 #include "../ap/ApState.hpp"
+#include "../game/Kaizo.hpp"
 #include "../ui/CappyMessenger.hpp"
 #include "../util/Log.hpp"
 
@@ -42,7 +43,6 @@ HkTrampoline<void, GameDataFile*> saveLoadHook =
         auto& st = smoap::ap::ApState::instance();
         st.save_load_passthrough.store(true, std::memory_order_release);
         saveLoadHook.orig(self);
-        st.save_load_passthrough.store(false, std::memory_order_release);
 
         const std::int64_t prev_side_effect =
             g_last_side_effect_ms.load(std::memory_order_relaxed);
@@ -52,14 +52,19 @@ HkTrampoline<void, GameDataFile*> saveLoadHook =
                            static_cast<unsigned long long>(fire_n),
                            static_cast<long long>(now_ms - prev_side_effect),
                            static_cast<long long>(kSaveLoadDebounceMs));
+            st.save_load_passthrough.store(false, std::memory_order_release);
             return;
         }
         g_last_side_effect_ms.store(now_ms, std::memory_order_relaxed);
 
         SMOAP_LOG_INFO("SaveLoadHook: clearing session state + requesting re-HELLO");
         st.locations_checked.reset();
+        st.visited_kingdoms.store(0, std::memory_order_relaxed);
         st.captures_unlocked.reset();
         st.goal_sent = false;
+        st.goal_pending_generation.store(0, std::memory_order_relaxed);
+        st.save_generation.fetch_add(1, std::memory_order_release);
+        smoap::kaizo::onSaveLoad();
         st.death_pending_send.store(false, std::memory_order_release);
         st.inbound_kill_pending.store(false, std::memory_order_release);
         st.coin_baseline_stale.store(true, std::memory_order_release);
@@ -72,6 +77,7 @@ HkTrampoline<void, GameDataFile*> saveLoadHook =
         smoap::ap::ApClient::instance().requestRehello();
 
         smoap::ap::ApClient::instance().deferSaveLoadStatusBubble();
+        st.save_load_passthrough.store(false, std::memory_order_release);
     });
 
 }  // namespace

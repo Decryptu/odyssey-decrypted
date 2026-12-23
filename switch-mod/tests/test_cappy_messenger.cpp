@@ -28,6 +28,11 @@
 using namespace smoap::ap;
 using namespace smoap::ui;
 
+namespace smoap::ui {
+void setCappyMessengerRsCalls(bool (*tryShow)(const void*, const char*, int, int),
+                              bool (*isActive)(const void*));
+}
+
 // Host-test stub for smoap::ap::ApState::nowMs(). CappyMessenger uses a
 // frame-count + wallclock-ms combined settle gate; the full ApState.cpp
 // pulls in hk:: services we don't link here, so provide a deterministic
@@ -538,6 +543,30 @@ TEST(enqueue_system_truncates_oversize_text) {
 // --------------------------------------------------------------------------
 // Shared state helpers from ApState.hpp
 // --------------------------------------------------------------------------
+
+TEST(first_bubble_remains_queued_until_cappy_can_speak) {
+    auto& messenger = CappyMessenger::instance();
+    messenger.resetForTest();
+    messenger.enqueueSystem("Connected to Archipelago");
+    const int scene = 0;
+    const auto notActive = +[](const void*) { return false; };
+    const auto refuse = +[](const void*, const char*, int, int) { return false; };
+    setCappyMessengerRsCalls(refuse, notActive);
+
+    for (unsigned frame = 0; frame < 2 * CappyMessenger::kMaxRetryFrames; ++frame) {
+        messenger.tryPump(&scene);
+    }
+    EXPECT_EQ_I(messenger.pendingCount(), 1);
+    EXPECT(!messenger.hasDispatchedSinceReset());
+
+    const auto accept = +[](const void*, const char*, int, int) { return true; };
+    setCappyMessengerRsCalls(accept, notActive);
+    messenger.tryPump(&scene);
+    EXPECT_EQ_I(messenger.pendingCount(), 0);
+    EXPECT(messenger.hasDispatchedSinceReset());
+    setCappyMessengerRsCalls(nullptr, nullptr);
+    messenger.resetForTest();
+}
 
 TEST(check_dedupe_can_be_queried_without_inserting) {
     smoap::ap::FlatHashSet<4> set;

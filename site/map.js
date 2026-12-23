@@ -10,6 +10,7 @@ const state = {
   show: "all",
   query: "",
   checked: new Set(),
+  seedLocations: null,
   items: new Map(),
   recent: new Map(), // name -> time found
   live: false,
@@ -97,7 +98,12 @@ function zoom(factor, cx, cy) {
   draw();
 }
 
+function inSeed(name) {
+  return state.seedLocations === null || state.seedLocations.has(name);
+}
+
 function visible(m) {
+  if (!inSeed(m.name)) return false;
   const done = state.checked.has(m.name);
   if (state.show === "open" && done) return false;
   if (state.show === "done" && !done) return false;
@@ -247,11 +253,13 @@ view.addEventListener("pointerleave", ev => {
   if (ev.pointerType === "mouse") setHover(null);
 });
 view.addEventListener("wheel", ev => {
+  if (!ev.deltaY || Math.abs(ev.deltaX) > Math.abs(ev.deltaY) || ev.ctrlKey || ev.metaKey) return;
   ev.preventDefault();
   const rect = view.getBoundingClientRect();
   zoom(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - rect.left, ev.clientY - rect.top);
 }, { passive: false });
 view.addEventListener("keydown", ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const step = 40;
   if (ev.key === "+" || ev.key === "=") zoom(1.25);
   else if (ev.key === "-") zoom(0.8);
@@ -282,11 +290,13 @@ function renderLists() {
   list.innerHTML = "";
   let all = 0;
   let found = 0;
+  let kingdomProgress = "";
   state.data.kingdoms.forEach((k, i) => {
-    const names = k.moons.map(m => m.name);
+    const names = k.moons.map(m => m.name).filter(inSeed);
     const done = count(names);
     all += names.length;
     found += done;
+    if (i === state.kingdom) kingdomProgress = `${done}/${names.length} moons found`;
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.type = "button";
@@ -299,13 +309,13 @@ function renderLists() {
     li.append(btn);
     list.append(li);
   });
-  const others = state.data.unplaced;
+  const others = state.data.unplaced.filter(inSeed);
   found += count(others);
   all += others.length;
   $("total-progress").textContent = `${found}/${all}`;
   const k = kingdom();
   $("kingdom-title").textContent = k.name;
-  $("kingdom-progress").textContent = `${count(k.moons.map(m => m.name))}/${k.moons.length} moons found`;
+  $("kingdom-progress").textContent = kingdomProgress;
 
   const other = $("other-list");
   other.innerHTML = "";
@@ -337,6 +347,7 @@ function selectKingdom(i) {
 }
 
 function refresh() {
+  setHover(null);
   renderLists();
   draw();
 }
@@ -361,7 +372,14 @@ function onRoomStatus(kind, message) {
   const live = kind === "connected" || kind === "connecting" || kind === "retrying";
   $("room-connect").hidden = live;
   $("room-disconnect").hidden = !live;
-  if (!live) state.live = false;
+  if (!live && state.live) {
+    state.live = false;
+    state.seedLocations = null;
+    state.checked = new Set();
+    state.recent.clear();
+    state.items = spoiler[$("spoiler-player").selectedIndex]?.items ?? new Map();
+    refresh();
+  }
 }
 
 const tracker = new RoomTracker({
@@ -369,6 +387,7 @@ const tracker = new RoomTracker({
   onChange: s => {
     state.live = true;
     state.checked = s.checked;
+    state.seedLocations = new Set([...s.checked, ...s.missing]);
     state.items = s.items;
     const now = Date.now();
     for (const name of s.recent) state.recent.set(name, now);
