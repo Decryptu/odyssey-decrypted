@@ -217,6 +217,8 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         ctx: SMOContext = self.ctx  # type: ignore[assignment]
         if not ctx.effects.energy_link:
             self.output("(EnergyLink is off for this slot)")
+        elif ctx.slot is None:
+            self.output("(not connected to Archipelago)")
         elif ctx.switch is None or not ctx.switch.is_connected():
             self.output("(no Switch connected)")
         elif not amount.isdigit() or int(amount) == 0:
