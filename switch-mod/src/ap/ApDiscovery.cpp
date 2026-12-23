@@ -53,7 +53,7 @@ struct pollfd { s32 fd; short events; short revents; };
 
 namespace nn::socket {
     s32 Socket(s32, s32, s32);
-    s32 Connect(s32, const ::sockaddr*, u32);
+    u32 Connect(s32, const ::sockaddr*, u32);
     s32 SendTo(s32, const void*, unsigned long, s32, const ::sockaddr*, u32);
     s32 RecvFrom(s32, void*, unsigned long, s32, ::sockaddr*, u32*);
     u32 Close(s32);
@@ -183,8 +183,11 @@ void makeSockAddrFromU32(u32 host_nbo, std::uint16_t port, ::sockaddr& out) {
 
 u32 localAddress() {
     using GetSockName = s32 (*)(s32, ::sockaddr*, u32*);
-    static const auto getSockName = reinterpret_cast<GetSockName>(
-        hk::ro::lookupSymbol("_ZN2nn6socket11GetSockNameEiP8sockaddrPj"));
+    static const auto getSockName = [] {
+        auto address = hk::ro::lookupSymbol("_ZN2nn6socket11GetSockNameEiP8sockaddrPj");
+        if (!address) address = hk::ro::lookupSymbol("getsockname");
+        return reinterpret_cast<GetSockName>(address);
+    }();
     if (!getSockName) return 0;
     const s32 fd = openUdpSocket();
     if (fd < 0) return 0;
@@ -196,7 +199,8 @@ u32 localAddress() {
     ::sockaddr local{};
     u32 length = sizeof(local);
     const bool ok = nn::socket::Connect(fd, &route, sizeof(route)) == 0 &&
-        getSockName(fd, &local, &length) == 0 && local.sa_family == kAfInet;
+        getSockName(fd, &local, &length) == 0 &&
+        length >= sizeof(local) && local.sa_family == kAfInet;
     closeSocket(fd);
     return ok ? local.sa_addr.s_addr : 0;
 }
