@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <new>
 #include <string_view>
@@ -1083,6 +1084,15 @@ void ApClient::handleLine(char* line, std::size_t line_len) {
     } else if (eq(m.t, "kill")) {
         SMOAP_LOG_INFO("[deathlink in] queued source=%s cause=%s",
                        m.kill.source, m.kill.cause);
+        char dl_bubble[96];
+        if (m.kill.cause[0] != '\0') {
+            std::snprintf(dl_bubble, sizeof(dl_bubble), "DeathLink: %.72s", m.kill.cause);
+        } else if (m.kill.source[0] != '\0') {
+            std::snprintf(dl_bubble, sizeof(dl_bubble), "DeathLink from %.64s!", m.kill.source);
+        } else {
+            std::snprintf(dl_bubble, sizeof(dl_bubble), "DeathLink!");
+        }
+        smoap::ap::enqueueSystemBubble(dl_bubble);
         ApState::instance().inbound_kill_pending.store(true, std::memory_order_release);
     } else if (eq(m.t, "warp")) {
         // PC /warp escape. Map the dest selector to an allowlisted hub home

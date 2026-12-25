@@ -87,23 +87,23 @@
       ],
       platform_eden: [
         'Install the mod in Eden',
-        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and build the v1.4.0 / v1.4.1 <code>subsdk9</code> mod. Deploy the <code>0100000000010000</code> mod folder into Eden\'s Atmosphere/mod directory (right-click Super Mario Odyssey in Eden → <strong>Open Mod Data Location</strong>).'
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and deploy the prebuilt v1.4.0 / v1.4.1 <code>subsdk9</code> mod into Eden\'s mod directory for title <code>0100000000010000</code>.'
       ],
       platform_ryujinx: [
         'Install the mod in Ryujinx',
-        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables, build the v1.4.0 / v1.4.1 mod, and deploy it to Ryujinx\'s Atmosphere/mods folder for title <code>0100000000010000</code>.'
+        'Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher and run <code>/setup</code> to extract moon/capture tables and deploy the prebuilt v1.4.0 / v1.4.1 mod into Ryujinx\'s Atmosphere/mods folder for title <code>0100000000010000</code>.'
       ],
       platform_switch: [
         'Deploy the mod to your Switch SD card',
-        'Make sure your Switch (Atmosphere CFW) is on the same LAN as your PC. Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher, run <code>/setup</code> to bake your PC\'s LAN subnet and build the v1.4.0 / v1.4.1 <code>subsdk9</code> mod, then copy <code>atmosphere/contents/0100000000010000/</code> onto your Switch SD card.'
+        'Make sure your Switch (Atmosphere CFW) is on the same LAN as your PC (the mod discovers your PC automatically over LAN). Open <strong>Odyssey Decrypted Client</strong> from the Archipelago Launcher, run <code>/setup</code> to prepare the prebuilt v1.4.0 / v1.4.1 mod, and copy <code>atmosphere/contents/0100000000010000/</code> onto your Switch SD card.'
       ],
       poptracker: [
         'Install the PopTracker pack',
         `Download <a href="https://github.com/black-sliver/PopTracker/releases">PopTracker</a> and grab the latest SMO PopTracker pack from <a href="${RELEASES_URL}">Releases</a>. Load it and click the AP icon to connect with the same room address and slot name.`
       ],
       new_save: [
-        'Boot SMO and start a fresh save BEFORE opening Odyssey Decrypted Client',
-        '<strong>Important:</strong> Launch Super Mario Odyssey (v1.4.0 / v1.4.1) and start a brand-new save file first. Loading a save with existing progress while the client is listening can replay old moons as fresh checks.'
+        'Boot SMO and start a fresh save BEFORE connecting',
+        '<strong>Important:</strong> Launch Super Mario Odyssey (v1.4.0 / v1.4.1) and start a brand-new save file for this seed. If you load an older save by mistake, the client\'s save guard will pause check reporting until you switch to the right save or start a New Game.'
       ],
       connect: [
         'Connect in Odyssey Decrypted Client and play',
