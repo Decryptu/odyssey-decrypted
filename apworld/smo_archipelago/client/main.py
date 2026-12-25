@@ -400,6 +400,7 @@ async def main(args: argparse.Namespace) -> None:
     # CommonContext.suggested_address so the user just has to confirm.
     if args.connect:
         asyncio.create_task(ctx.connect(), name="initial-connect")
+    update_task = asyncio.create_task(_check_for_updates(), name="update-check")
 
     if gui_enabled:
         ctx.run_gui()
@@ -414,10 +415,67 @@ async def main(args: argparse.Namespace) -> None:
         # return) and then closes the listener. Order matters: do this
         # before ctx.shutdown() so any tasks still in flight on the asyncio
         # loop have a chance to wind down cleanly.
+        update_task.cancel()
         listen_task.cancel()
         await sw.stop()
         discovery.stop()
         await ctx.shutdown()
+
+
+_RELEASES_API = "https://api.github.com/repos/Decryptu/odyssey-decrypted/releases/latest"
+
+
+def _parse_semver(raw: str) -> tuple[int, int, int] | None:
+    if not raw:
+        return None
+    core = raw.strip().lstrip("vV").split("-", 1)[0].split("+", 1)[0]
+    parts = core.split(".")
+    if len(parts) < 2:
+        return None
+    try:
+        return (int(parts[0]), int(parts[1]), int(parts[2]) if len(parts) >= 3 else 0)
+    except ValueError:
+        return None
+
+
+def _fetch_latest_release(current: str) -> tuple[str, str] | None:
+    import json as _json
+    import urllib.request as _req
+
+    request = _req.Request(
+        _RELEASES_API,
+        headers={
+            "User-Agent": f"OdysseyDecrypted/{current}",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with _req.urlopen(request, timeout=8) as resp:
+        data = _json.loads(resp.read().decode("utf-8"))
+    if data.get("draft") or data.get("prerelease"):
+        return None
+    tag = str(data.get("tag_name") or "").strip().lstrip("vV")
+    url = str(data.get("html_url") or "").strip()
+    cand = _parse_semver(tag)
+    curr = _parse_semver(current)
+    if cand and curr and cand > curr:
+        return (tag, url)
+    return None
+
+
+async def _check_for_updates() -> None:
+    from . import __version__ as _ver
+
+    try:
+        result = await asyncio.to_thread(_fetch_latest_release, _ver)
+    except Exception as exc:
+        log.debug("update check skipped: %s", exc)
+        return
+    if not result:
+        return
+    latest, url = result
+    msg = f"Update available: Odyssey Decrypted v{latest} (you have v{_ver}) — {url}"
+    log.info(msg)
+    logging.getLogger("Client").info(msg)
 
 
 def launch(*launch_args: str) -> None:

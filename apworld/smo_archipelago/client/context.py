@@ -359,6 +359,27 @@ class SMOClientCommandProcessor(ClientCommandProcessor):
         )
         return True
 
+    def _cmd_stats(self) -> bool:
+        """Show current run statistics."""
+        ctx: SMOContext = self.ctx  # type: ignore[assignment]
+        self.output(ctx.format_run_summary())
+        return True
+
+    def _cmd_support_bundle(self) -> bool:
+        """Export a password-redacted ZIP support bundle for troubleshooting."""
+        ctx: SMOContext = self.ctx  # type: ignore[assignment]
+        try:
+            path = ctx.export_support_bundle()
+            self.output(f"Support bundle exported to {path}")
+            return True
+        except Exception as exc:
+            self.output(f"Could not export support bundle: {exc}")
+            return False
+
+    def _cmd_diagnostics(self) -> bool:
+        """Alias for /support_bundle."""
+        return self._cmd_support_bundle()
+
 
 class SMOContext(CommonContext):
     """AP-side context for the SMO client.
@@ -2123,12 +2144,105 @@ class SMOContext(CommonContext):
         if self._goal_reported:
             return
         self._goal_reported = True
-        log.info("reporting goal to AP")
+        summary = self.format_run_summary()
+        log.info("reporting goal to AP | %s", summary)
+        logging.getLogger("Client").info("Goal complete! %s", summary)
         await self.send_msgs([
             {"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}
         ])
         if self.save_bindings is not None:
             self.save_bindings.mark_goal_reported(self.state.seed, self.state.slot)
+        if self.switch is not None and hasattr(self.switch, "send_cappy"):
+            try:
+                await self.switch.send_cappy(
+                    f"Goal complete! {len(self.checked_locations)}/{len(self.server_locations)} checks"
+                )
+            except Exception:
+                pass
+
+    def format_run_summary(self) -> str:
+        elapsed = max(0, int(time.monotonic() - getattr(self.state, "started_at", time.monotonic())))
+        hours, rem = divmod(elapsed, 3600)
+        minutes, seconds = divmod(rem, 60)
+        time_str = f"{hours}h {minutes:02d}m" if hours else f"{minutes}m {seconds:02d}s"
+        checked = len(getattr(self, "checked_locations", ()))
+        total = len(getattr(self, "server_locations", ()))
+        moons_recv = sum(self.state.moons_received_by_kingdom.values())
+        moons_chk = sum(self.state.moons_checked_by_kingdom.values())
+        caps = len(self.state.captures_unlocked)
+        deaths = getattr(self.state, "death_count", 0)
+        dl_recv = getattr(self.state, "deathlinks_received", 0)
+        return (
+            f"Checks: {checked}/{total} | Moons: {moons_recv} recv / {moons_chk} checked | "
+            f"Captures: {caps} | Time: {time_str} | Deaths: {deaths} (DL recv: {dl_recv})"
+        )
+
+    def export_support_bundle(self) -> str:
+        import json as _json
+        import os as _os
+        import platform as _platform
+        import sys as _sys
+        import zipfile as _zipfile
+        from datetime import datetime as _dt, timezone as _tz
+        from . import __version__ as _client_ver
+        from .setup_state import _user_data_dir
+
+        stamp = _dt.now(_tz.utc).strftime("%Y%m%d-%H%M%SZ")
+        base_dir = _os.path.dirname(_user_data_dir())
+        out_dir = _os.path.join(base_dir, "diagnostics")
+        _os.makedirs(out_dir, exist_ok=True)
+        zip_path = _os.path.join(out_dir, f"odyssey-support-{stamp}.zip")
+
+        snap = self.state.snapshot()
+        diag = {
+            "exported_utc": _dt.now(_tz.utc).isoformat(),
+            "version": _client_ver,
+            "platform": _platform.platform(),
+            "python": _sys.version,
+            "server_address": str(self.server_address or "").split("@")[-1],
+            "goal_option": self._goal_option,
+            "goal_reported": self._goal_reported,
+            "checked_count": len(self.checked_locations),
+            "total_locations": len(self.server_locations),
+            "run_summary": self.format_run_summary(),
+            "state": snap,
+            "switches": self.state.get_switches(),
+            "save_guard": self.switch.save_guard_status() if self.switch and hasattr(self.switch, "save_guard_status") else None,
+        }
+
+        with _zipfile.ZipFile(zip_path, "w", compression=_zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("diagnostics.json", _json.dumps(diag, indent=2, default=str))
+            bindings_path = _os.path.join(base_dir, "save_bindings.json")
+            if _os.path.isfile(bindings_path):
+                try:
+                    zf.write(bindings_path, arcname="save_bindings.json")
+                except OSError:
+                    pass
+            try:
+                import Utils as _Utils
+                logs_dir = _Utils.user_path("logs")
+                if _os.path.isdir(logs_dir):
+                    log_files = sorted(
+                        (
+                            _os.path.join(logs_dir, n)
+                            for n in _os.listdir(logs_dir)
+                            if n.startswith("SMOClient") and n.endswith(".txt")
+                        ),
+                        key=lambda p: _os.path.getmtime(p),
+                        reverse=True,
+                    )
+                    for lf in log_files[:2]:
+                        try:
+                            with open(lf, "rb") as f:
+                                f.seek(0, _os.SEEK_END)
+                                sz = f.tell()
+                                f.seek(max(0, sz - 512 * 1024))
+                                zf.writestr(f"logs/{_os.path.basename(lf)}", f.read())
+                        except OSError:
+                            pass
+            except Exception:
+                pass
+        return zip_path
 
     def set_active_switch(self, device_id: str | None) -> bool:
         """Promote `device_id` to active (or unbind if None). Shim for

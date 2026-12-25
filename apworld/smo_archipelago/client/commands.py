@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 HELP_TEXT = """\
 SMO Client commands (type with leading /):
   /smo_status                       show client-side tracker state
+  /stats                            show current run statistics
+  /support_bundle                   export a password-redacted ZIP support bundle
   /confirm_snapshot                 confirm a held save and bind it to this seed
   /reject_snapshot                  discard a held save (keeps checks paused until
                                     you load the right save or start New Game)

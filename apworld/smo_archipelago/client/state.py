@@ -73,6 +73,8 @@ class BridgeState:
         self.pay_shine_num_by_kingdom: dict[str, int] | None = None
         self.last_messages: list[str] = []  # PrintJSON-style log (cap 200)
         self.death_count: int = 0  # M4 DeathLink: how many times Mario died
+        self.deathlinks_received: int = 0
+        self.started_at: float = time.monotonic()
         # AP-classification moon coloring. Populated when AP's LocationInfo
         # reply lands (scouted at Connected) and replayed to the Switch on
         # every (re)connect via SwitchServer._on_hello. Key is SMO's

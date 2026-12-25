@@ -117,6 +117,7 @@ class SMOWorld(World):
     settings: typing.ClassVar[SMOSettings]
     data_version = 2
     required_client_version = (0, 3, 4)
+    ut_can_gen_without_yaml = True
 
     # These properties are set from the imports of the same name above.
     item_table = item_table
@@ -140,17 +141,31 @@ class SMOWorld(World):
         self.item_counts: dict[int, dict[str, int]] = {}
         self.start_inventory: dict[str, int] = {}
 
-    def interpret_slot_data(self, slot_data: dict[str, any]):
-        #this is called by tools like UT
-
-        regen = False
+    def generate_early(self) -> None:
+        re_gen_passthrough = getattr(self.multiworld, "re_gen_passthrough", None)
+        if not isinstance(re_gen_passthrough, dict) or self.game not in re_gen_passthrough:
+            return
+        slot_data = re_gen_passthrough[self.game]
+        if not isinstance(slot_data, dict):
+            return
         for key, value in slot_data.items():
-            if key in self.options_dataclass.type_hints:
-                getattr(self.options, key).value = value
-                regen = True
+            if key not in self.options_dataclass.type_hints:
+                continue
+            opt = getattr(self.options, key, None)
+            if opt is None:
+                continue
+            if isinstance(value, str) and hasattr(opt, "options") and value in opt.options:
+                opt.value = opt.options[value]
+            elif isinstance(value, bool):
+                opt.value = int(value)
+            elif isinstance(opt.value, set) and isinstance(value, (list, tuple, set)):
+                opt.value = set(value)
+            else:
+                opt.value = value
+        hook_interpret_slot_data(self, self.player, slot_data)
 
-        regen = hook_interpret_slot_data(self, self.player, slot_data) or regen
-        return regen
+    def interpret_slot_data(self, slot_data: dict[str, any]):
+        return slot_data
 
     @classmethod
     def stage_assert_generate(cls, multiworld) -> None:
