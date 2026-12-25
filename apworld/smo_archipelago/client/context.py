@@ -2161,7 +2161,8 @@ class SMOContext(CommonContext):
                 pass
 
     def format_run_summary(self) -> str:
-        elapsed = max(0, int(time.monotonic() - getattr(self.state, "started_at", time.monotonic())))
+        import time as _time
+        elapsed = max(0, int(_time.monotonic() - getattr(self.state, "started_at", _time.monotonic())))
         hours, rem = divmod(elapsed, 3600)
         minutes, seconds = divmod(rem, 60)
         time_str = f"{hours}h {minutes:02d}m" if hours else f"{minutes}m {seconds:02d}s"
