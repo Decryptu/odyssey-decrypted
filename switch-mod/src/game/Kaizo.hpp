@@ -62,6 +62,8 @@ struct Frame {
     int attempt = 1;
     int trap_seconds = 0;
     const Banner* banner = nullptr;
+    float banner_alpha = 0.0f;  // 0..1 smooth fade-in / fade-out
+    float banner_slide = 1.0f;  // 0..1 ease-out entrance progress
     const float* view_mtx = nullptr;  // 3x4, row major
     const float* proj_mtx = nullptr;  // 4x4, row major
 };

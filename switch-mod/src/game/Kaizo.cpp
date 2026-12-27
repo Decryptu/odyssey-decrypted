@@ -83,6 +83,7 @@ bool s_shield = false;
 int s_saved_health = 0;     // hearts to give back after a one-hit stage
 
 Banner s_banner;
+std::int64_t s_banner_start_ms = 0;
 std::int64_t s_banner_until_ms = 0;
 
 template <typename T>
@@ -104,7 +105,9 @@ void* holder() {
 void showBanner(const char* title, const char* text) {
     std::snprintf(s_banner.title, sizeof(s_banner.title), "%s", title);
     std::snprintf(s_banner.text, sizeof(s_banner.text), "%s", text);
-    s_banner_until_ms = ApState::nowMs() + kBannerMs;
+    const std::int64_t now = ApState::nowMs();
+    s_banner_start_ms = now;
+    s_banner_until_ms = now + kBannerMs;
 }
 
 void announceCurses() {
@@ -372,7 +375,23 @@ bool currentFrame(Frame& out) {
     }
     out = Frame{};
     out.attempt = s_attempt;
-    if (ApState::nowMs() < s_banner_until_ms) out.banner = &s_banner;
+    const std::int64_t now_ms = ApState::nowMs();
+    if (now_ms < s_banner_until_ms) {
+        out.banner = &s_banner;
+        const float elapsed = static_cast<float>(now_ms - s_banner_start_ms);
+        const float rem = static_cast<float>(s_banner_until_ms - now_ms);
+        constexpr float kFadeInMs = 260.0f;
+        constexpr float kFadeOutMs = 450.0f;
+        float t_in = elapsed / kFadeInMs;
+        if (t_in < 0.0f) t_in = 0.0f;
+        if (t_in > 1.0f) t_in = 1.0f;
+        float t_out = rem / kFadeOutMs;
+        if (t_out < 0.0f) t_out = 0.0f;
+        if (t_out > 1.0f) t_out = 1.0f;
+        const float inv = 1.0f - t_in;
+        out.banner_slide = 1.0f - inv * inv * inv;
+        out.banner_alpha = t_in < t_out ? t_in : t_out;
+    }
     const auto* camera = static_cast<const al::IUseCamera*>(s_scene);
     if (s_getViewMtx && s_getProjMtx && camera->getCameraDirector()) {
         out.view_mtx = s_getViewMtx(camera, 0);

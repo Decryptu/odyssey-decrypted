@@ -2,9 +2,11 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #ifdef SMOAP_HAS_DEBUG_RENDERER
 #  include "imgui.h"
+#  include "OdysseyStyle.hpp"
 #endif
 
 namespace smoap::ui {
@@ -290,30 +292,228 @@ void drawShadow(ImDrawList* dl, const smoap::kaizo::Frame& f,
     }
 }
 
-float textWidth(float px, const char* text) {
-    return ImGui::GetFont()->CalcTextSizeA(px, 1.0e6f, 0.0f, text).x;
+enum class BannerKind {
+    Curse,
+    Shadow,
+    Cleared,
+    Shield,
+};
+
+BannerKind classifyBanner(const char* title) {
+    if (!title) return BannerKind::Curse;
+    if (std::strcmp(title, "Cleared") == 0) return BannerKind::Cleared;
+    if (std::strcmp(title, "Shield") == 0) return BannerKind::Shield;
+    if (std::strstr(title, "Shadow") != nullptr) return BannerKind::Shadow;
+    return BannerKind::Curse;
 }
 
-// Text on a dark plate, readable on snow and in the dark alike.
-void drawText(ImDrawList* dl, const ImVec2& pos, float px, ImU32 color, const char* text) {
-    const float pad = px * 0.3f;
-    dl->AddRectFilled(ImVec2(pos.x - pad, pos.y - pad * 0.4f),
-                      ImVec2(pos.x + textWidth(px, text) + pad, pos.y + px + pad * 0.4f),
-                      IM_COL32(0, 0, 0, 150), pad);
-    dl->AddText(ImGui::GetFont(), px, pos, color, text);
+void drawKaizoBanner(ImDrawList* dl, const ImVec2& size, float u,
+                     const smoap::kaizo::Frame& f) {
+    if (!f.banner || f.banner_alpha <= 0.01f) return;
+
+    const float alpha = f.banner_alpha;
+    const float slide_y = (1.0f - f.banner_slide) * (-14.0f * u);
+    const float cx = size.x * 0.5f;
+
+    const BannerKind kind = classifyBanner(f.banner->title);
+    ImU32 accent = theme::kOdysseyRedSoft;
+    ImU32 title_col = theme::kTextPrimary;
+    switch (kind) {
+        case BannerKind::Cleared:
+            accent = theme::kMoonGold;
+            title_col = theme::kMoonGold;
+            break;
+        case BannerKind::Shield:
+            accent = theme::kLifeCyan;
+            title_col = theme::kLifeCyan;
+            break;
+        case BannerKind::Shadow:
+            accent = theme::kShadowViolet;
+            title_col = theme::kTextPrimary;
+            break;
+        case BannerKind::Curse:
+            accent = theme::kOdysseyRedSoft;
+            title_col = theme::kTextPrimary;
+            break;
+    }
+
+    const float f_title = 36.0f * u;
+    const float f_sub   = 18.5f * u;
+    const ImVec2 title_sz = measureText(f_title, f.banner->title);
+    const ImVec2 sub_sz   = measureText(f_sub, f.banner->text);
+
+    const float text_w = title_sz.x > sub_sz.x ? title_sz.x : sub_sz.x;
+    const float band_w = (text_w + 150.0f * u) > (420.0f * u)
+                       ? (text_w + 150.0f * u)
+                       : (420.0f * u);
+    const float max_band_w = size.x * 0.86f;
+    const float final_w = band_w < max_band_w ? band_w : max_band_w;
+    const float feather = 78.0f * u;
+
+    const float top_y = 92.0f * u + slide_y;
+    const float pad_v = 14.0f * u;
+    const float rule_gap = 10.0f * u;
+    const float band_h = pad_v + title_sz.y + rule_gap + 2.0f * u + rule_gap + sub_sz.y + pad_v;
+
+    // SMO-style feathered horizontal ribbon.
+    drawFeatheredBand(dl, cx - final_w * 0.5f, cx + final_w * 0.5f,
+                      top_y, top_y + band_h, feather,
+                      withAlpha(IM_COL32(12, 14, 22, 208), alpha));
+
+    // Crisp feathered top & bottom hairlines.
+    drawFeatheredBand(dl, cx - final_w * 0.48f, cx + final_w * 0.48f,
+                      top_y, top_y + 1.5f * u, feather * 0.8f,
+                      withAlpha(accent, alpha * 0.72f));
+    drawFeatheredBand(dl, cx - final_w * 0.48f, cx + final_w * 0.48f,
+                      top_y + band_h - 1.5f * u, top_y + band_h, feather * 0.8f,
+                      withAlpha(theme::kBorder, alpha * 0.85f));
+
+    // Title
+    const float title_y = top_y + pad_v;
+    drawCenteredText(dl, cx, title_y, f_title, title_col, f.banner->title, alpha);
+
+    // Accent rule with center emblem between title and subtitle.
+    const float rule_y = title_y + title_sz.y + rule_gap;
+    const float rule_half = (final_w * 0.32f) < (180.0f * u) ? (final_w * 0.32f) : (180.0f * u);
+    const float gap_mid = 14.0f * u;
+    drawFeatheredBand(dl, cx - rule_half, cx - gap_mid,
+                      rule_y, rule_y + 2.0f * u, 36.0f * u,
+                      withAlpha(accent, alpha * 0.90f));
+    drawFeatheredBand(dl, cx + gap_mid, cx + rule_half,
+                      rule_y, rule_y + 2.0f * u, 36.0f * u,
+                      withAlpha(accent, alpha * 0.90f));
+
+    const ImVec2 mid(cx, rule_y + 1.0f * u);
+    if (kind == BannerKind::Cleared) {
+        drawMoonIcon(dl, mid, 6.5f * u, theme::kMoonGold, alpha);
+    } else if (kind == BannerKind::Shield) {
+        drawShieldHeartIcon(dl, mid, 6.0f * u, theme::kLifeCyan, alpha);
+    } else if (kind == BannerKind::Shadow) {
+        drawShadowEyeIcon(dl, mid, 6.5f * u, theme::kShadowViolet, alpha);
+    } else {
+        // Small Odyssey diamond pip
+        const float dr = 4.2f * u;
+        const ImVec2 pts[4] = {
+            ImVec2(mid.x, mid.y - dr), ImVec2(mid.x + dr, mid.y),
+            ImVec2(mid.x, mid.y + dr), ImVec2(mid.x - dr, mid.y),
+        };
+        dl->AddConvexPolyFilled(pts, 4, withAlpha(accent, alpha));
+    }
+
+    // Subtitle
+    const float sub_y = rule_y + 2.0f * u + rule_gap;
+    drawCenteredText(dl, cx, sub_y, f_sub, theme::kTextSecondary, f.banner->text, alpha);
 }
 
-void drawCentered(ImDrawList* dl, float cx, float y, float px, ImU32 color, const char* text) {
-    drawText(dl, ImVec2(cx - textWidth(px, text) * 0.5f, y), px, color, text);
+void drawKaizoHud(ImDrawList* dl, const ImVec2& size, float u,
+                  const smoap::kaizo::Frame& f) {
+    const float x = 24.0f * u;
+    const float pill_h = 30.0f * u;
+    const float pill_gap = 8.0f * u;
+    const float f_lbl = 13.0f * u;
+    const float f_val = 18.0f * u;
+    float y = size.y - 24.0f * u - pill_h;
+
+    // --- Row 1 (bottom): Attempt pill + optional Life-Up Shield pill ---
+    char num_s[16];
+    std::snprintf(num_s, sizeof(num_s), "%d", f.attempt);
+    const ImVec2 lbl_sz = measureText(f_lbl, "ATTEMPT");
+    const ImVec2 num_sz = measureText(f_val, num_s);
+    const float att_w = 14.0f * u + 8.0f * u + lbl_sz.x + 8.0f * u + num_sz.x + 14.0f * u;
+
+    const ImVec2 att_min(x, y);
+    const ImVec2 att_max(x + att_w, y + pill_h);
+    drawPill(dl, att_min, att_max, theme::kSurfacePill, theme::kBorder);
+
+    const float cy = y + pill_h * 0.5f;
+    dl->AddCircleFilled(ImVec2(x + 13.0f * u, cy), 3.6f * u, theme::kOdysseyRed, 12);
+    drawShadowText(dl, ImVec2(x + 22.0f * u, cy - f_lbl * 0.50f),
+                   f_lbl, theme::kTextMuted, "ATTEMPT");
+    drawShadowText(dl, ImVec2(x + 22.0f * u + lbl_sz.x + 8.0f * u, cy - f_val * 0.52f),
+                   f_val, theme::kTextPrimary, num_s);
+
+    if (f.shield) {
+        const float sx = att_max.x + 8.0f * u;
+        const ImVec2 sh_sz = measureText(f_lbl, "SHIELD");
+        const float sh_w = 14.0f * u + 16.0f * u + sh_sz.x + 14.0f * u;
+        drawPill(dl, ImVec2(sx, y), ImVec2(sx + sh_w, y + pill_h),
+                 IM_COL32(14, 42, 58, 224), withAlpha(theme::kLifeCyan, 0.72f));
+        drawShieldHeartIcon(dl, ImVec2(sx + 18.0f * u, cy), 6.8f * u, theme::kLifeCyan);
+        drawShadowText(dl, ImVec2(sx + 30.0f * u, cy - f_lbl * 0.50f),
+                       f_lbl, theme::kLifeCyan, "SHIELD");
+    }
+
+    // --- Row 2: Shadow Trap countdown pill ---
+    if (f.trap_seconds > 0) {
+        y -= pill_h + pill_gap;
+        const float tcy = y + pill_h * 0.5f;
+        char sec_s[16];
+        std::snprintf(sec_s, sizeof(sec_s), "%ds", f.trap_seconds);
+        const ImVec2 tlbl_sz = measureText(f_lbl, "SHADOW TRAP");
+        const ImVec2 tval_sz = measureText(f_val, sec_s);
+        const float tw = 16.0f * u + 18.0f * u + tlbl_sz.x + 8.0f * u + tval_sz.x + 14.0f * u;
+
+        const bool urgent = f.trap_seconds <= 5;
+        const float pulse = urgent
+            ? (0.5f + 0.5f * std::sin(static_cast<float>(ImGui::GetFrameCount()) * 0.25f))
+            : 0.0f;
+        const ImU32 border = urgent
+            ? IM_COL32(255, static_cast<int>(80 + 40 * pulse), static_cast<int>(100 + 80 * pulse), 220)
+            : withAlpha(theme::kShadowViolet, 0.72f);
+
+        drawPill(dl, ImVec2(x, y), ImVec2(x + tw, y + pill_h),
+                 IM_COL32(28, 12, 44, 226), border);
+        drawShadowEyeIcon(dl, ImVec2(x + 19.0f * u, tcy), 7.2f * u, theme::kShadowViolet);
+        drawShadowText(dl, ImVec2(x + 33.0f * u, tcy - f_lbl * 0.50f),
+                       f_lbl, theme::kTextSecondary, "SHADOW TRAP");
+        drawShadowText(dl, ImVec2(x + 33.0f * u + tlbl_sz.x + 8.0f * u, tcy - f_val * 0.52f),
+                       f_val, urgent ? theme::kOdysseyRedSoft : theme::kShadowViolet, sec_s);
+    }
+
+    // --- Row 3: Cappy Rests capsule meter pill ---
+    if (f.cappy_rest > 0.0f) {
+        y -= pill_h + pill_gap;
+        const float ccy = y + pill_h * 0.5f;
+        const ImVec2 clbl_sz = measureText(f_lbl, "CAPPY");
+        const float bar_w = 116.0f * u;
+        const float bar_h = 8.0f * u;
+        const float cw = 16.0f * u + 18.0f * u + clbl_sz.x + 10.0f * u + bar_w + 14.0f * u;
+
+        drawPill(dl, ImVec2(x, y), ImVec2(x + cw, y + pill_h),
+                 theme::kSurfacePill, withAlpha(theme::kMoonAmber, 0.60f));
+        drawCappyIcon(dl, ImVec2(x + 19.0f * u, ccy), 7.2f * u, theme::kOdysseyRed);
+        drawShadowText(dl, ImVec2(x + 34.0f * u, ccy - f_lbl * 0.50f),
+                       f_lbl, theme::kTextSecondary, "CAPPY");
+
+        const float bx = x + 34.0f * u + clbl_sz.x + 10.0f * u;
+        const float by = ccy - bar_h * 0.5f;
+        const float br = bar_h * 0.5f;
+        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + bar_w, by + bar_h),
+                          theme::kSurfaceDeep, br);
+        dl->AddRect(ImVec2(bx, by), ImVec2(bx + bar_w, by + bar_h),
+                    theme::kBorder, br, 0, 1.0f * u);
+
+        float ready = 1.0f - f.cappy_rest;
+        if (ready < 0.0f) ready = 0.0f;
+        if (ready > 1.0f) ready = 1.0f;
+        const float fill_w = bar_w * ready;
+        if (fill_w > 1.5f * u) {
+            dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + fill_w, by + bar_h),
+                              theme::kMoonGold, br);
+            // Subtle glossy top highlight on the capsule fill
+            dl->AddRectFilled(ImVec2(bx + br * 0.5f, by + 1.0f * u),
+                              ImVec2(bx + fill_w - br * 0.5f, by + bar_h * 0.42f),
+                              IM_COL32(255, 255, 255, 85), br * 0.5f);
+        }
+    }
 }
 
 }  // namespace
 
 void renderKaizoOverlay(const smoap::kaizo::Frame& f) {
-    ImVec2 size = ImGui::GetIO().DisplaySize;
-    if (size.x < 100.0f || size.y < 100.0f) size = ImVec2(1280.0f, 720.0f);
+    const ImVec2 size = displaySize();
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const float unit = size.y / 720.0f;
+    const float unit = uiUnit();
 
     if (f.darkness > 0.0f) {
         Vec3 chest = f.mario;
@@ -328,31 +528,8 @@ void renderKaizoOverlay(const smoap::kaizo::Frame& f) {
         drawOffscreenWarning(dl, f, f.shadows[i], size);
     }
 
-    const ImU32 white = IM_COL32(255, 255, 255, 235);
-    const float x = 28.0f * unit;
-    float y = size.y - 44.0f * unit;
-    char line[48];
-    std::snprintf(line, sizeof(line), f.shield ? "Attempt %d   + shield" : "Attempt %d", f.attempt);
-    drawText(dl, ImVec2(x, y), 24.0f * unit, white, line);
-    if (f.trap_seconds > 0) {
-        y -= 34.0f * unit;
-        std::snprintf(line, sizeof(line), "Shadow Trap: %ds", f.trap_seconds);
-        drawText(dl, ImVec2(x, y), 24.0f * unit, IM_COL32(210, 140, 255, 235), line);
-    }
-    if (f.cappy_rest > 0.0f) {
-        y -= 34.0f * unit;
-        drawText(dl, ImVec2(x, y), 24.0f * unit, IM_COL32(255, 200, 90, 235), "Cappy rests");
-        const float w = 140.0f * unit, bx = x + 140.0f * unit, by = y + 9.0f * unit;
-        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + w, by + 10.0f * unit),
-                          IM_COL32(0, 0, 0, 160), 4.0f);
-        dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + w * (1.0f - f.cappy_rest), by + 10.0f * unit),
-                          IM_COL32(255, 200, 90, 235), 4.0f);
-    }
-    if (f.banner) {
-        drawCentered(dl, size.x * 0.5f, 120.0f * unit, 46.0f * unit, IM_COL32(255, 90, 90, 255),
-                     f.banner->title);
-        drawCentered(dl, size.x * 0.5f, 180.0f * unit, 25.0f * unit, white, f.banner->text);
-    }
+    drawKaizoHud(dl, size, unit, f);
+    drawKaizoBanner(dl, size, unit, f);
 }
 
 #else
