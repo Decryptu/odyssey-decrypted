@@ -7,13 +7,8 @@ A reliable Super Mario Odyssey **v1.4.0 / v1.4.1** Archipelago multiworld experi
 
 ## In progress
 
-| Item | Notes |
-|---|---|
-| Full multiworld playtest on v1.4.0 / v1.4.1 | Run an end-to-end multiworld session on Eden / Ryujinx (v1.4.0 / v1.4.1) verifying moon sync, capturesanity locking, kingdom order gates, sweep-on-exit, Talkatoo mode, death link, and all five goals. Checked only with test commands in Eden, not in a real playthrough: open forks, Kingdom Passes, filler and traps, Crazy Cap checks. Not yet tried in the game: reaching Dark Side / Darker Side, and RingLink / EnergyLink with other players. |
-| Kaizo mode playtest | Play cursed rooms with a controller and tune the numbers in `switch-mod/src/game/KaizoRules.hpp` (Shadow delay and size, light radius, Cappy's rest) and its list of rooms that skip a curse. |
+None.
 
 ## Planned
 
-| Item | Notes |
-|---|---|
-| Real Switch (Atmosphere CFW) v1.4.0 / v1.4.1 validation | Verify SD deployment, LAN UDP discovery, and ImGui HUD overlay stability on real modded Switch hardware. |
+None.
